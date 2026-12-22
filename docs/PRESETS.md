@@ -1,0 +1,138 @@
+# Presets
+
+## Formato do ES3 (`.es3`)
+
+É um arquivo de texto, uma linha por parâmetro. Só o que difere do padrão precisa aparecer:
+
+```
+ES3 preset
+name = Baixo Redondo
+category = Baixos
+comment = Texto livre
+osc1_wave = Sawtooth
+env3_release = 250 ms
+```
+
+- Os IDs estão em [PARAMETROS.md](PARAMETROS.md). O valor pode ser um número cru ou o texto que o painel mostra (`30%`, `1/16`, `800 Hz`).
+- Linhas com IDs desconhecidos são **guardadas** e gravadas de volta: um preset de uma versão futura não perde dados.
+- Um `.es3bank` é uma sequência de presets no mesmo arquivo.
+- Os seus ficam em `Documentos\ES3\Presets`. Cada subpasta vira uma categoria no menu.
+
+O ES3 vem com **83 presets próprios** em 11 categorias, em `resources/presets/fabrica.es3bank`. Nenhum foi copiado do ES2.
+
+## Presets originais do ES2 (`.pst`)
+
+O ES3 **abre e converte** presets do ES2 gravados pelo Logic ou pelo GarageBand:
+
+- **um ou alguns arquivos:** menu ▾ do cabeçalho > *Abrir preset do ES2 (.pst)…*, ou arraste os arquivos para a janela;
+- **uma pasta inteira:** menu ▾ > *Converter uma pasta de presets do ES2…*. Os sons aparecem em *Meus presets*, separados por
+  subpasta. Repetir a conversão não duplica nem sobrescreve nada que você tenha alterado.
+
+No Mac, os presets salvos pelo usuário costumam ficar em `~/Music/Audio Music Apps/Plug-In Settings/ES2`. O ES3 não traz presets da
+Apple; use apenas arquivos que você tem o direito de usar.
+
+### O que esperar
+
+O som convertido é **o mais próximo que o ES3 consegue**, não uma cópia idêntica. Conferido com 257 arquivos `.pst` públicos, só para
+análise (eles não acompanham o projeto): todos abriram e produziram som. Destes, 155 converteram sem nenhuma ressalva e 102 com
+alguma, quase sempre (93) porque usam Digiwaves. Nenhum foi comparado de ouvido com o ES2 original.
+
+| Situação | O que o ES3 faz |
+|---|---|
+| Digiwaves | usa uma onda própria no lugar; o timbre muda |
+| Fontes "via" pouco usadas | usa a numeração deduzida e avisa |
+| Destino Diversity, posições surround, modo MIDI mono | não existem no ES3; avisa e ignora |
+| Parâmetro ausente em arquivos antigos | usa o valor padrão do ES2 |
+
+Os avisos aparecem na tela, acompanham o preset e ficam em `Documentos\ES3\Relatorios PST`, junto com **todos** os números do arquivo.
+
+### Como o arquivo é organizado
+
+A Apple não publica este formato. O mapa abaixo reúne medições de projetos abertos (créditos no fim), presets de tutorial com
+descrição pública e estatísticas dos 257 arquivos. Nenhum código de terceiros foi copiado.
+
+| Trecho | Conteúdo |
+|---|---|
+| Cabeçalho, 24 bytes | tamanho, versão, quantidade de números, assinatura de 8 letras, código do instrumento (**214 = ES2**) |
+| Assinatura `GAMETSPP` | números com o byte menos significativo primeiro |
+| Assinatura `EMAGPPST` | o inverso (Macs antigos) |
+| Variante mais antiga | um cabeçalho `GAMEPMAS` dentro do outro |
+| Números | 154 a 189, conforme a versão do Logic; o parâmetro *n* está na posição *n* + 1 |
+| Pontos do vetor | 15 grupos de 5 números: X, Y, Pad X, Pad Y, tempo em ms |
+| Blocos extras | `NPAL` (vazio) e `VENV` (os pontos de novo, agora 16) |
+
+### Mapa dos parâmetros
+
+| *n* | Parâmetro | Unidade no arquivo |
+|---|---|---|
+| 0, 1 | Glide, Analog | ms, 0–1 |
+| 2, 3 | Voices, modo (0 Poly, 1 Mono, 2 Legato) | |
+| 4, 174 | Bend para cima, para baixo (−1 = igual) | semitons |
+| 5, 6 | Tune, CBD | cents, 0–4 |
+| 7, 8, 10, 11 | Osc. 1: semitom, cents, onda (0–104), Digiwave (0–99) | |
+| 12–16, 17–21 | O mesmo para os osciladores 2 e 3 | |
+| 22, 23 | Posição no triângulo | 0–1, 0–1,1547 |
+| 24, 25 | Paralelo, Blend | |
+| 26–29 | Filtro 1: modo, corte, ressonância; Drive | 0–1 |
+| 30–34 | Filtro 2: inclinação, Fat, corte, ressonância, FM | 0–1 |
+| 35, 36 | Sine Level, Volume | 0–1, dB |
+| 37 + 5·*k* | Router *k* + 1: fonte, destino, via, intensidade, intensidade com via no máximo | |
+| 87, 89, 90 | LFO 1: EG, velocidade, onda | ±ms, Hz |
+| 91, 92 | LFO 2: velocidade (negativo = valor de compasso), onda | Hz |
+| 93–97 | ENV 1: ataque com velocity mínima, queda, tipo, disparo, ataque com velocity máxima | ms |
+| 98–104 | ENV 2: ataque mín., queda, tempo de sustentação, sustentação, soltura, ataque máx., Vel | ms |
+| 105–111 | ENV 3, na mesma ordem | ms |
+| 112–116 | Distortion, Tone, tipo de efeito, Speed, Intensity | dB, Hz, –, Hz, % |
+| 117, 118 | Pad X, Pad Y | ±1 |
+| 119–122 | Unison, osciladores 1, 2 e 3 ligados | |
+| 127 | Distortion Hard | |
+| 128–138 | Vetor: sustentação, loop (modo, vezes, ponto, velocidade), Env Mode, Solo, ponto selecionado, escala de tempo | |
+| 140–144 | Vector Mode; destino e intensidade X e Y | |
+| 145, 152, 153 | Filtro desligado, Flt Reset, Osc Start | |
+| 151 | Último ponto do vetor | |
+| 154 + 2·*k*, 155 + 2·*k* | Router *k* + 1: desligado, via invertido | |
+| 175 | Curva do vetor | −1 a +1 (deduzido) |
+| 176–181 | Ctrl A–F | número do CC |
+| 182–188 | Surround e MIDI mono (sem equivalente) | |
+
+Os números sem linha própria ficaram em zero em todos os arquivos, ou guardam só o estado da tela e do RND.
+
+### Numeração do Router
+
+**Fontes:** 0 LFO1 · 1 LFO2 · 2 ENV1 · 3 ENV2 · 4 ENV3 · 5 Max · 6 Kybd · 7 Velo · 8 Bender · 9 ModWhl · 10 Touch · 11 Ctrl A · 12 Ctrl B ·
+13 Pad-X · 14 Pad-Y · 15–18 Ctrl C–F · 19 Whl+To\* · 20 RndN01 · 21 RndN02 · 22 SideCh\*
+
+**Destinos:** 0 desligado · 1 Pitch123 · 2 Pitch 2 · 3 Pitch 3 · 4 Detune · 5 OscWaves · 6–8 Osc1–3Wave · 9 SineLev1 · 10 OscLScle ·
+11–13 Osc1–3Levl · 14 Cutoff 1 · 15 Reso 1 · 16 Cutoff 2 · 17 Reso 2 · 18 LPF FM · 19 Cut 1+2 · 20 Cut1inv2 · 21 Amp · 22 Pan · 23 Lfo1Rate ·
+24 Env2Dec · 25 Env2Time · 26 Env3Dec · 27 Env3Time · 28 Glide · 29 Pitch 1 · 30 FltBlend · 31–33 Osc1–3WaveB · 34 OscWaveB · 35 Env2Atck ·
+36 Env3Atck · 37 Env2Rel · 38 Env3Rel · 39 Lfo1Asym\* · 40 Lfo1Curve\* · 41 Diversity\*
+
+**Via:** 0 desligado · 1 Kybd · 2 Velo · 3 ModWhl · 4 Touch · 5 Ctrl A · 6 Ctrl B · 21 RndN02 · os demais\*
+
+\* deduzido por eliminação ou analogia.
+
+### Curvas conferidas
+
+Estas grades foram testadas contra os valores gravados nos 257 arquivos, e o ES3 usa as mesmas:
+
+| Controle | Curva | Acertos |
+|---|---|---|
+| Analog | posição², 127 passos | 79 de 79 |
+| Sustain das ENV 2 e 3 | posição², 127 passos | 73 de 73 e 47 de 47 |
+| Sine Level | posição², 100 passos | 49 de 50 |
+| Glide | 5000 ms · posição³, 127 passos | 25 de 25 |
+| Tempos de envelope | 10 000 ms · posição⁴, 127 passos | desvio médio de 0,18 passo |
+| Distortion, Tone, Speed | 0–20 dB; 2–20 kHz e 0,1–10 Hz logarítmicos | grade regular |
+
+### Conferência pelo volume
+
+Quem programa presets procura volumes parecidos. Por isso, um erro sistemático no motor aparece como um grupo de presets alto ou
+baixo demais. Comparando o volume dos 257 sons convertidos com as características de cada um, foi possível corrigir o ganho da
+distorção, o nível das Digiwaves e a mistura dos filtros em paralelo, e confirmar a soma das vozes no unison. O que resta é uma
+variação de **3,6 dB** entre presets, sem ligação clara com nenhum recurso. É um indício de coerência, não uma prova de fidelidade.
+
+### Créditos
+
+- [echoes-pro-studio](https://github.com/bramble-apps/echoes-pro-studio) (GPL-3.0): posições de vários parâmetros, medidas no Logic.
+- [wavelength](https://github.com/austinginder/wavelength) (MIT): parte do mapa e a calibração dos tempos com sons do GarageBand.
+- [logicxkit](https://github.com/phierceweb/logicxkit) (Apache-2.0): lista de parâmetros do instrumento 214.

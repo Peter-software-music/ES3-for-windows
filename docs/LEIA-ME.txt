@@ -47,7 +47,21 @@ Plugin VST3 para o FL Studio e programa independente
    digitar o valor.
 
 
-4. PROGRAMA INDEPENDENTE
+4. ABRIR PRESETS ORIGINAIS DO ES2 (.pst)
+
+   a) Clique na seta para baixo, ao lado do nome do preset.
+   b) Escolha "Abrir preset do ES2 (.pst)..." para um ou mais arquivos, ou
+      "Converter uma pasta de presets do ES2..." para a pasta inteira.
+      Também dá para arrastar os arquivos para dentro da janela do ES3.
+   c) Os sons convertidos de uma pasta aparecem em "Meus presets".
+
+   O som fica o mais próximo possível, mas não idêntico. A maior diferença
+   está nas Digiwaves: no ES3 elas são ondas próprias. Quando algo é
+   aproximado, o ES3 avisa.
+   O ES3 não traz presets da Apple. Ele abre os que você já tem.
+
+
+5. PROGRAMA INDEPENDENTE
 
    Abra "ES3" no menu Iniciar. Toque clicando no teclado da tela ou pelas
    teclas do computador (A, W, S, E, D, F, T, G, Y, H, U, J).
@@ -55,7 +69,7 @@ Plugin VST3 para o FL Studio e programa independente
    escolha a saída de áudio e o teclado MIDI.
 
 
-5. SE ALGO DER ERRADO
+6. SE ALGO DER ERRADO
 
    O ES3 não aparece no FL Studio
       Confira se existe C:\Program Files\Common Files\VST3\ES3.vst3.
@@ -82,7 +96,7 @@ Plugin VST3 para o FL Studio e programa independente
       reduz a proteção do computador; a decisão é sua.
 
 
-6. ATUALIZAR
+7. ATUALIZAR
 
    Feche o FL Studio e execute o instalador novo por cima. Projetos e
    presets salvos continuam funcionando. Se o FL Studio mostrar algo
@@ -90,14 +104,14 @@ Plugin VST3 para o FL Studio e programa independente
    verified plugins" ligado.
 
 
-7. DESINSTALAR
+8. DESINSTALAR
 
    Windows > Configurações > Aplicativos > ES3 > Desinstalar.
    Seus presets ficam em Documentos\ES3; a desinstalação pergunta se você
    quer apagá-los.
 
 
-8. INSTALAR SEM O INSTALADOR (pacote portátil)
+9. INSTALAR SEM O INSTALADOR (pacote portátil)
 
    Extraia ES3-(versão)-Portatil.zip e copie ES3.vst3 para
    C:\Program Files\Common Files\VST3. O ES3.exe funciona de qualquer pasta.

@@ -46,7 +46,8 @@ Image-Line. Elas aparecem apenas para indicar compatibilidade ou referência.
 
 - Nenhum código, preset, amostra, imagem ou forma de onda da Apple.
 - Nenhum trecho das gravações usadas como referência de análise. Elas não estão no repositório nem no programa.
-- Nenhum preset `.pst` de terceiros. O leitor de `.pst` abre apenas arquivos que o próprio usuário já possui.
+- Nenhum preset `.pst` de terceiros. O conversor de `.pst` abre apenas arquivos que o
+  próprio usuário já possui. Presets públicos foram lidos só para entender o formato; nenhum foi copiado para o projeto.
 
 ## Repositório público ou privado
 
