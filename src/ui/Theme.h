@@ -1,10 +1,13 @@
-// Aparencia do painel: cores medidas na imagem de referencia, fontes livres incorporadas e as pecas
-// desenhadas (botoes giratorios, visores, luzes, trilhos). Nenhuma imagem da Apple e usada.
+// Aparencia do painel: skins, letras, grade de pixels e as pecas desenhadas (botoes giratorios, visores, luzes,
+// trilhos). Tudo e desenhado por codigo; nenhuma imagem da Apple e usada.
 //
-// Todas as coordenadas da interface usam os pixels do painel original de 700 x 514.
+// As coordenadas sao as do painel original, de 700 x 514. O que tem borda reta e levado para a grade de pixels da tela,
+// e as pecas redondas sao calculadas ponto a ponto no tamanho exato: por isso a imagem fica nitida em qualquer escala.
 #pragma once
 
 #include <juce_gui_basics/juce_gui_basics.h>
+
+#include "plugin/Text.h"
 
 namespace ui
 {
@@ -15,77 +18,102 @@ using juce::String;
 using Point = juce::Point<float>;
 using Rect = juce::Rectangle<float>;
 
-constexpr int kWidth = 700, kHeight = 514;
+constexpr int kWidth = 700, kHeight = 514, kHeader = 40;
+
+// ==================================================================== skins
+struct Palette
+{
+    // vidro dos mostradores: osciladores, triangulo e quadrado
+    Colour glassTop, glassMid, glassLow, glassEdge, glassRim;
+    Colour glyph;                   // icones apagados
+    Colour lit;                     // o que esta selecionado
+    Colour wire, node, axis;        // linhas, cantos e letras do triangulo e do quadrado
+    Colour shutter, shutterEdge;    // cortinas dos osciladores desligados
+    Colour horn;                    // meia-lua ao redor do botao do mostrador
+
+    // faixa central: vetor e Router
+    Colour bandTop, bandMid, bandLow;
+    Colour strip, title, titleInk, box, boxText, boxDim, wellBack, rung;
+    Colour plateOn, plateOnInk, plateOff, plateOffInk, plateFrame;
+
+    // valores
+    Colour value, valueLight;       // arcos e trilhos
+    Colour track;                   // parte do anel que sobra
+};
+
+const Palette& look();              // a skin em uso
+bool darkSkin();
+void setDarkSkin (bool);
+Colour metal (juce::uint32 classic);          // chapas, curvas e relevos, escritos com a cor da skin classica
+Colour ink (juce::uint32 classic);            // textos e tracos sobre a chapa
 
 namespace col
 {
-const Colour label      { 0xff1e3a45 };      // textos sobre o metal
-const Colour labelSoft  { 0xff3d5b66 };
-const Colour lcdBack    { 0xff06130f };
-const Colour lcdText    { 0xffe2e33c };
-const Colour orange     { 0xffd9894a };
-const Colour orangeDark { 0xffa85c1e };
-const Colour teal       { 0xff4a7683 };      // aros e curvas escuras
-const Colour slate      { 0xff6b808a };      // faixas escuras dos osciladores
-const Colour navy       { 0xff011c28 };      // mostradores
-const Colour iconOff    { 0xff30677a };
-const Colour lime       { 0xff86d036 };
-const Colour vecBack    { 0xff011923 };
-const Colour vecStrip   { 0xff05708a };
-const Colour vecTitle   { 0xff0f6a7e };
-const Colour vecLine    { 0xff2f6576 };
-const Colour vecText    { 0xffd2e2e8 };
-const Colour vecDark    { 0xff03242f };
+const Colour lcdBack { 0xff050d0a }, lcdText { 0xffe2e33c };       // os visores sao iguais nas duas skins
+inline Colour label()     { return ink (0xff1e3a45); }             // textos sobre o metal
+inline Colour labelSoft() { return ink (0xff4a626c); }
 }
 
-enum class Face { Label, Lcd, Vector, VectorBold };
+// ==================================================================== grade de pixels da tela
+class Pixels
+{
+public:
+    explicit Pixels (Graphics& g) : k (std::max (0.1f, g.getInternalContext().getPhysicalPixelScaleFactor())) {}
+    float operator() (float v) const                 { return std::round (v * k) / k; }                 // a borda de pixel mais proxima
+    float mid (float v) const                        { return (std::floor (v * k) + 0.5f) / k; }        // o centro do pixel
+    float one (float n = 1.0f) const                 { return n / k; }
+    float line (float thickness = 1.0f) const        { return std::max (1.0f, std::round (thickness * k)) / k; }
+    Point operator() (Point p) const                 { return { (*this) (p.x), (*this) (p.y) }; }
+    Rect operator() (Rect r) const                   { return Rect::leftTopRightBottom ((*this) (r.getX()), (*this) (r.getY()), (*this) (r.getRight()), (*this) (r.getBottom())); }
+    const float k;                                   // pixels por unidade
+};
 
-// "cap" e a altura das letras maiusculas, em pixels do painel.
-juce::Font font (Face, float cap);
-
+// ==================================================================== texto
+enum class Face { Label, Small, Heavy, Lcd, Vector, VectorBold };
 enum class Align { Left, Centre, Right };
-void text (Graphics&, const String&, Point capCentre, float cap, Colour, Face = Face::Label, Align = Align::Centre, float degrees = 0.0f);
-float textWidth (const String&, float cap, Face);
 
-// ---- pecas
-void ball (Graphics&, Point centre, float radius, float brightness = 1.0f);
+// "cap" e a altura das maiusculas, em unidades do painel. Sem rotacao, as letras sao ajustadas a grade de pixels.
+// Com "room" maior que zero, o texto e estreitado para caber nessa largura.
+void text (Graphics&, const String&, Point capCentre, float cap, Colour, Face = Face::Label, Align = Align::Centre, float degrees = 0.0f, float room = 0.0f);
+float textWidth (const String&, float cap, Face);
+juce::Font font (Face, float cap);                   // para caixas de texto e janelas do JUCE
+
+// Texto corrido, quebrado em linhas. Devolve a altura usada; com paint = false, so mede.
+float paragraph (Graphics&, const String&, Rect area, float cap, float lineHeight, Colour, Face = Face::Vector, bool paint = true);
+
+// ==================================================================== pecas
+void sphere (Graphics&, Point centre, float radius);                       // esfera metalica dos trilhos
+void sliderThumb (Graphics&, Point centre, float radius = 6.0f, bool split = false);
 void lcd (Graphics&, Rect);
 void menuArrow (Graphics&, Rect);
 void radio (Graphics&, Point centre, bool on);
-void sliderThumb (Graphics&, Point centre, float radius = 6.0f, bool split = false);
 
 // Angulos em graus, 0 = para cima, sentido horario.
 Point polar (Point centre, float radius, float degrees);
+Point turned (Point, Point centre, float degrees);                         // gira um ponto em volta de outro
 void arc (Graphics&, Point centre, float radius, float fromDegrees, float toDegrees, float thickness, Colour, bool rounded = false);
 
-struct RingKnob     // botao metalico com anel, usado em osciladores, Volume, efeitos etc.
+struct RingKnob                 // botao metalico com anel: osciladores, Volume, efeitos...
 {
     Point centre; float radius = 19.5f; float arcFrom = -135.0f; bool showArc = true;
 };
-void ringKnobBody (Graphics&, const RingKnob&);                       // parte fixa
-void ringKnobValue (Graphics&, const RingKnob&, float degrees);       // arco laranja, ponteiro e esfera
+void ringKnobBody (Graphics&, const RingKnob&);                            // parte fixa: aro e sulco
+void ringKnobValue (Graphics&, const RingKnob&, float degrees);            // arco, sombra, cone e ponteiro
+void ringTick (Graphics&, Point centre, float degrees, float from, float to);        // risco em volta de um botao
 
-void flatKnob (Graphics&, Point centre, float degrees);               // botoes do circulo dos filtros
-void dialKnob (Graphics&, Point centre, float degrees);               // botao dos mostradores de onda
+void flatKnobSocket (Graphics&, Point centre);                             // botoes do circulo dos filtros
+void flatKnob (Graphics&, Point centre, float degrees);
+void dialKnob (Graphics&, Point centre, float degrees);                    // botao dos mostradores de onda
+
+// Botao da barra classica, das janelas e da pagina avancada
+void bevelButton (Graphics&, Rect, const String& caption, bool lit = false, bool enabled = true);
+void raisedPlate (Graphics&, Rect, float corner);                          // chapa com relevo
 
 enum class Icon { Sine, Pulse, Square, Saw, Triangle, ThinPulse, SawDown, SawUp, SquareUni, SquareBi, RandomStep, RandomSmooth };
 void icon (Graphics&, Icon, Point centre, float width, float height, Colour, float thickness = 1.0f);
 void chain (Graphics&, Point centre, float degrees, Colour);
+void discLogo (Graphics&, Point centre, float radius);                     // o simbolo do ES3: um disco
 
 juce::Path superEllipse (Point centre, float rx, float ry, float power);
-
-// ---- menus e caixas de dialogo no estilo da epoca
-class ClassicLook : public juce::LookAndFeel_V4
-{
-public:
-    ClassicLook();
-
-    void drawPopupMenuBackground (Graphics&, int, int) override;
-    void drawPopupMenuItem (Graphics&, const juce::Rectangle<int>&, bool separator, bool active, bool highlighted, bool ticked,
-                            bool subMenu, const String& text, const String& shortcut, const juce::Drawable*, const Colour*) override;
-    void drawCornerResizer (Graphics&, int, int, bool, bool) override;
-    juce::Font getPopupMenuFont() override;
-    void getIdealPopupMenuItemSize (const String&, bool separator, int standardHeight, int& width, int& height) override;
-};
 
 } // namespace ui

@@ -1,0 +1,46 @@
+// Tudo o que nao muda com os parametros: metal, faixas, visores, textos fixos e trilhos.
+#pragma once
+
+#include "Theme.h"
+
+namespace ui
+{
+
+// Desenho guardado em uma imagem com exatamente os pixels da tela, copiada sem redimensionar: e o que mantem a nitidez
+// em qualquer tamanho de janela. Enquanto a janela esta sendo esticada, a imagem anterior e aproveitada.
+class StillLayer : public juce::Component,
+                   private juce::Timer
+{
+public:
+    void paint (Graphics&) final;
+    void redraw() { image = {}; repaint(); }                 // algo no desenho mudou
+
+protected:
+    virtual void render (Graphics&) = 0;                     // em coordenadas do painel
+    bool still = true;                                       // falso durante uma animacao: desenha direto, sem guardar
+
+private:
+    void timerCallback() override { stopTimer(); settled = true; repaint(); }
+    juce::Image image;
+    float imageScale = 0.0f;
+    bool imageDark = false, settled = false;
+};
+
+class Background final : public StillLayer
+{
+public:
+    Background() { setInterceptsMouseClicks (false, false); setOpaque (true); }
+
+private:
+    void render (Graphics&) override;
+    void upperMetal (Graphics&);
+    void oscillators (Graphics&);
+    void filters (Graphics&);
+    void output (Graphics&);
+    void lower (Graphics&);
+};
+
+// Riscos horizontais do metal escovado, um por linha de pixels.
+void brushed (Graphics&, Rect area, float strength, int seed);
+
+} // namespace ui
