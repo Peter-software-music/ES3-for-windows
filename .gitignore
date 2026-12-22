@@ -1,0 +1,26 @@
+# compilacao
+/build*/
+/out/
+/external/
+/dist/
+*.obj
+*.o
+*.a
+*.lib
+*.pdb
+*.ilk
+
+# saidas de analise e de testes
+/reports/
+/renders/
+*.wav
+*.flac
+
+# ambientes
+.vs/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+__pycache__/
+CMakeUserPresets.json

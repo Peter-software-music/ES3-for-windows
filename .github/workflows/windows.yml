@@ -1,0 +1,91 @@
+name: Windows
+
+on:
+  push:
+    branches: [ "**" ]
+    paths-ignore: [ "docs/**", "README.md" ]
+  workflow_dispatch:
+
+concurrency:
+  group: windows-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  JUCE_COMMIT: ae9ad0d7bc5f7a96d11c69b23c1560132aadb99a      # JUCE 9.0.7
+  CATCH2_COMMIT: 08092139210881f01a34e60c5f2fd6afa0ea4024    # Catch2 3.16.1
+
+jobs:
+  build:
+    name: Compilar, testar e empacotar
+    runs-on: windows-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        shell: pwsh
+
+    steps:
+      - name: Obter o codigo do ES3
+        uses: actions/checkout@v7
+
+      - name: Obter o JUCE (versao fixada)
+        uses: actions/checkout@v7
+        with:
+          repository: juce-framework/JUCE
+          ref: ${{ env.JUCE_COMMIT }}
+          path: external/JUCE
+
+      - name: Obter o Catch2 (versao fixada)
+        uses: actions/checkout@v7
+        with:
+          repository: catchorg/Catch2
+          ref: ${{ env.CATCH2_COMMIT }}
+          path: external/Catch2
+
+      - name: Preparar o compilador da Microsoft
+        run: |
+          $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
+          $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
+          if (-not $vs) { throw "Visual Studio nao encontrado" }
+          cmd /c "`"$vs\VC\Auxiliary\Build\vcvars64.bat`" >nul && set" | ForEach-Object {
+            if ($_ -match '^(PATH|INCLUDE|LIB|LIBPATH|VC\w*|Windows\w*|UCRTVersion|UniversalCRTSdkDir|VS\w*)=(.*)$') {
+              "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+            }
+          }
+          & $vswhere -latest -property catalog_productDisplayVersion
+
+      - name: Configurar
+        run: >
+          cmake -S . -B build -G Ninja
+          -DCMAKE_BUILD_TYPE=Release
+          -DES3_JUCE_PATH="$env:GITHUB_WORKSPACE/external/JUCE"
+          -DES3_CATCH2_PATH="$env:GITHUB_WORKSPACE/external/Catch2"
+
+      - name: Compilar VST3, standalone e testes
+        run: cmake --build build
+
+      - name: Executar os testes automatizados
+        run: |
+          New-Item -ItemType Directory -Force reports | Out-Null
+          ctest --test-dir build --output-on-failure --output-junit "$env:GITHUB_WORKSPACE/reports/ctest.xml"
+
+      - name: Conferir os arquivos gerados
+        run: |
+          Get-ChildItem -Recurse build -Include ES3.exe, ES3.vst3 | ForEach-Object { $_.FullName }
+          foreach ($f in "build/ES3_artefacts/Release/VST3/ES3.vst3/Contents/x86_64-win/ES3.vst3",
+                         "build/ES3_artefacts/Release/Standalone/ES3.exe") {
+            if (-not (Test-Path $f)) { throw "Arquivo ausente: $f" }
+            $i = Get-Item $f; "{0}  {1:N0} bytes" -f $f, $i.Length
+          }
+
+      - name: Publicar o resultado
+        uses: actions/upload-artifact@v7
+        with:
+          name: ES3-Windows
+          path: |
+            build/ES3_artefacts/Release/VST3
+            build/ES3_artefacts/Release/Standalone/ES3.exe
+            reports
+          if-no-files-found: error
