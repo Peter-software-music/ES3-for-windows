@@ -36,11 +36,38 @@ Pitch bend com faixas separadas para cima e para baixo, roda de modulação, aft
 CC 120, 121 e 123 em diante, e seis controladores livres (Ctrl A–F). Suavização: 5 ms para parâmetros, 8 ms para CCs e
 3 ms para o bend (P), para não haver "degraus" audíveis.
 
+## Qualidade
+
+Em *Avançado* há três modos (P; o ES2 não tem essa opção). Os osciladores são os mesmos nos três: afinação, volume e timbre não mudam, e o
+Aliasing continua sendo um ajuste à parte.
+
+| Modo | O que muda | Quando usar |
+|---|---|---|
+| **Draft** | modulação recalculada a cada 32 amostras | muitos ES3 no mesmo projeto, computador mais simples |
+| **Default** | a cada 16 amostras | uso normal |
+| **HQ** | a cada 8 amostras; FM, filtros, saturação e Distortion no **dobro da taxa**, com bem menos dobras criadas por eles | som mais limpo e moderno, exportação final |
+
+*Exportar sempre em HQ* usa o HQ só quando o programa de música grava o arquivo, seja qual for o modo escolhido para tocar. A troca de modo faz um
+silêncio de cerca de um milésimo de segundo e nunca estala.
+
 ## Taxas e blocos
 
 Testado de 22,05 a 192 kHz e em blocos de 1 a 4096 amostras. Os cortes de filtro param em 47% da taxa de amostragem.
 
 ## Desempenho medido
 
-No servidor Windows do GitHub, a 44,1 kHz, um núcleo usa cerca de 3% com 8 vozes e 11% com 32 vozes. O valor depende do
-computador; os números de cada compilação estão no `RELATORIO-DE-TESTES.html` que acompanha a versão.
+Uso de **um núcleo** do processador, a 44,1 kHz, com três osciladores e os dois filtros ligados. As duas versões foram medidas na mesma máquina, um
+Windows do GitHub com AMD EPYC 9V45:
+
+| | 8 vozes | 32 vozes |
+|---|---|---|
+| 1.0.0 | 1,9% | 7,5% |
+| 1.5.0, Draft | 1,2% | 4,8% |
+| **1.5.0, Default** | **1,4%** | **5,3%** |
+| 1.5.0, HQ | 2,4% | 8,6% |
+
+Com FM, FM do filtro, Distortion e Chorus ligados, o Default sobe para 1,8% e 6,8%, e o HQ para 3,1% e 11,5%. O número de vozes pesa muito mais do
+que o modo: em um computador lento, diminuir *Voices* é o que mais ajuda.
+
+O valor depende do computador. *Avançado* mostra o uso no seu, e os números de cada compilação estão no `RELATORIO-DE-TESTES.html` que
+acompanha a versão.

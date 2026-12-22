@@ -104,6 +104,49 @@ TEST_CASE ("O estado do plugin e salvo e restaurado", "[plugin][estado]")
     REQUIRE (b.param (P::Volume).get() == Approx (a.param (P::Volume).get()).margin (1e-3));
 }
 
+TEST_CASE ("Projeto salvo pela versao 1.0.0 abre inteiro, com o Aliasing na escala nova", "[plugin][estado][versoes]")
+{
+    // o que a 1.0.0 gravava: parametros, preset e tela; ainda sem Digiwaves importadas, qualidade nem Compare
+    const OwnFolder folder;
+    juce::Random rng (77);
+    ES3Processor original;
+    juce::XmlElement xml ("ES3");
+    xml.setAttribute ("version", 1);
+    auto* params = xml.createNewChildElement ("params");
+    for (int i = 0; i < es3::kNumParams; ++i)
+    {
+        original.param (i).setValueNotifyingHost (rng.nextFloat());
+        params->setAttribute (juce::Identifier (juce::String (es3::spec (i).id)), juce::String (original.param (i).get(), 9));
+    }
+    params->setAttribute ("aliasing", 0.8);
+    auto* preset = xml.createNewChildElement ("preset");
+    preset->setAttribute ("name", "Baixo do projeto");
+    preset->setAttribute ("category", "Baixos");
+    preset->setAttribute ("factory", false);
+    auto* view = xml.createNewChildElement ("ui");
+    view->setAttribute ("scale", 1.5);
+    view->setAttribute ("router", true);
+    view->setAttribute ("rnd_group", 2);
+    view->setAttribute ("rnd_amount", 0.25);
+    juce::MemoryBlock state;
+    juce::AudioProcessor::copyXmlToBinary (xml, state);
+
+    ES3Processor p;
+    p.setStateInformation (state.getData(), (int) state.getSize());
+    for (int i = 0; i < es3::kNumParams; ++i)
+    {
+        INFO (es3::spec (i).id);
+        if (i != P::Aliasing) REQUIRE (p.param (i).get() == Approx (original.param (i).get()).margin (1e-4).epsilon (1e-4));
+    }
+    CHECK (p.param (P::Aliasing).get() == Approx (0.5));               // 80% da escala antiga
+    CHECK (p.presetInfo().name == "Baixo do projeto");
+    CHECK (p.quality() == es3::Quality::Default);
+    for (int o = 0; o < es3::kNumOscs; ++o) CHECK (p.digiwave (o).bank.empty());      // as ondas de antes: as nativas
+    CHECK (p.uiState().scale == Approx (1.5));
+    CHECK (p.uiState().routerPage);
+    CHECK_FALSE (p.isEdited());
+}
+
 TEST_CASE ("O mesmo projeto reaberto produz o mesmo som", "[plugin][estado]")
 {
     Host a;

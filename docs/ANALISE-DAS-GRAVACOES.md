@@ -32,11 +32,25 @@ Por isso, cada conclusão abaixo diz o quanto se pode confiar nela.
 | Triângulo | harmônicos ímpares em 1/k², pico próximo ao da serra | alta |
 | Senoide | pico de 0,77 da serra; 3º harmônico entre −63 e −72 dB | média: o volume pode ter sido alterado |
 | Ruído | branco, ±3 dB de 120 Hz a 15 kHz; valor médio de 0,31 | média: só 1 segundo |
-| Queda de agudos de serra e quadrada | igual à da correção de 2 pontos a 48 kHz, com até 0,4 dB de diferença | média |
+| Queda de agudos de serra e quadrada | parecida com a da correção de 2 pontos a 48 kHz, com até 0,4 dB de diferença; o codificador influi | baixa |
 | Oscilador sem correção de aliasing | **descartado** entre 155 e 311 Hz | alta nessa faixa |
 | Trecho com filtro | dois polos, corte de 1,05 a 1,12 kHz, Q de 0,64 a 0,65 | alta para a curva; o circuito não pode ser identificado |
 | Saturação no trecho filtrado | 3º harmônico em −38 dB e 5º em −46 dB | média |
 | Forma da queda dos envelopes (Melody) | inconclusiva; solturas curtas parecem exponenciais | baixa |
+
+## A borda do ES2
+
+Junto com as Digiwaves enviadas para a versão 1.5.0 vieram quatro ondas analógicas de **um único ciclo** (serra, senoide, quadrada e triângulo,
+a 48 kHz), exportadas do ES2 por terceiros. Sem a compressão do YouTube, elas mostram com precisão como o ES2 desenha o salto da onda.
+
+| Medida | Resultado | Confiança |
+|---|---|---|
+| Borda da serra e da quadrada | soma de impulsos de banda limitada: *sinc* de 8 pontos com janela de Hann | alta: erro eficaz de 0,0002 |
+| Resposta | +1 dB entre 0,25 e 0,40 da taxa de amostragem; −2 dB em 0,5 | alta |
+| Volume relativo das Digiwaves | não pode ser medido: os arquivos foram normalizados um a um | — |
+
+Essa é a borda usada pelo ES3 com o Aliasing em 30%. O resultado vale para a versão do Logic em que as ondas foram exportadas, que não é
+conhecida; o Logic Platinum 5.5 não foi medido. Os arquivos não estão no repositório.
 
 ## Da imagem de referência
 

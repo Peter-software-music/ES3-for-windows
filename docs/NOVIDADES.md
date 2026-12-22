@@ -10,7 +10,7 @@
 - **Aliasing refeito:** 0% ficou muito mais limpo, o ponto que antes era 80% virou o novo 50%, e daí em diante dá para acrescentar mais. Os
   graves que a versão 1.0.0 somava junto não existem no ES2 e foram retirados.
 - **Qualidade Draft, Default e HQ:** menos processador, equilíbrio ou o som mais limpo. A música pode ser exportada sempre em HQ.
-- O modo Default usa cerca de um terço menos processador do que a versão 1.0.0.
+- O modo Default usa cerca de 30% menos processador do que a versão 1.0.0, medido no mesmo computador.
 
 **Tela**
 
@@ -31,6 +31,7 @@
 
 **Instalador**
 
+- Tela de boas-vindas nova, com a imagem do sintetizador e a apresentação do projeto.
 - Reconhece o ES3 instalado e pergunta se você quer **atualizar** ou **desinstalar**. Em português e inglês.
 
 ## 1.0.0

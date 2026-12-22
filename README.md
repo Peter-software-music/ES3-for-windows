@@ -40,6 +40,8 @@ O que mudou em cada versão está em **[Novidades](docs/NOVIDADES.md)**.
 - filtros que giram e osciladores que se fecham, como no original
 - ajuda ao parar o mouse sobre um controle, em português ou inglês
 
+![Skin escura com a barra superior moderna](docs/imagens/painel-escuro.png)
+
 ## O que ele não é
 
 É um projeto independente e sem fins lucrativos, sem código, amostras, imagens nem presets da Apple, e sem vínculo com ela. Ele se aproxima

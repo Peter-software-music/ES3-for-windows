@@ -21,17 +21,20 @@ uma versão fechada seria preciso contratar a licença comercial do JUCE e rever
 | JUCE 9.0.7 | janela, ligação com o programa hospedeiro, áudio e MIDI | AGPL-3.0 |
 | VST3 SDK 3.8.0 (Steinberg) | formato VST3 | MIT |
 | ASIO SDK 2.3 (Steinberg) | drivers ASIO no programa independente | GPL-3.0 (escolhida entre as duas oferecidas) |
+| FreeType 2.13.3 | letras do painel ajustadas ao pixel | FreeType License (FTL) |
 | HarfBuzz, SheenBidi | desenho de texto | MIT, Apache-2.0 |
 | LunaSVG, PlutoVG, libpng, libwebp, jpeglib | imagens (partes do JUCE) | MIT, MIT, libpng, BSD-3, IJG |
 | zlib | compressão | Zlib |
-| Fonte Saira Condensed | títulos do painel | SIL OFL 1.1 |
+| Fontes Saira Condensed e SemiCondensed | textos do painel | SIL OFL 1.1 |
 | Fonte Share Tech | visores | SIL OFL 1.1 |
-| Fonte Bitstream Vera | textos do painel | Bitstream Vera |
+| Fonte Bitstream Vera | menus, avisos e dicas | Bitstream Vera |
 
 Os textos completos estão em `LICENCAS-DE-TERCEIROS.txt` e nos arquivos `LICENCA-*.txt` das fontes. O instalador
 copia todos para `C:\Program Files\ES3\Licencas`.
 
 *This software is based in part on the work of the Independent JPEG Group.*
+
+*Portions of this software are copyright © 1996-2024 The FreeType Project (www.freetype.org). All rights reserved.*
 
 Ferramentas usadas só para compilar e testar, que não fazem parte do programa: Catch2 (BSL-1.0), pluginval
 (GPL-3.0), Inno Setup, CMake, Ninja e ccache.
@@ -44,7 +47,8 @@ Image-Line. Elas aparecem apenas para indicar compatibilidade ou referência.
 
 ## O que não está no projeto
 
-- Nenhum código, preset, amostra, imagem ou forma de onda da Apple.
+- Nenhum código, preset, amostra, imagem ou forma de onda da Apple. As **Digiwaves do ES2** também ficam de fora, mesmo que circulem na internet:
+  distribuí-las exigiria autorização dela. O ES3 lê, no computador do usuário, os arquivos que ele já possui ([DIGIWAVES.md](DIGIWAVES.md)).
 - Nenhum trecho das gravações usadas como referência de análise. Elas não estão no repositório nem no programa.
 - Nenhum preset `.pst` de terceiros. O conversor de `.pst` abre apenas arquivos que o
   próprio usuário já possui. Presets públicos foram lidos só para entender o formato; nenhum foi copiado para o projeto.

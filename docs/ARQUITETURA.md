@@ -4,12 +4,12 @@ O ES3 tem duas camadas. O **motor** (`es3_core`) é uma biblioteca em C++20 puro
 interface. O **plugin** usa o JUCE para falar com o programa hospedeiro, desenhar a janela e guardar o estado.
 
 ```
-src/params      tabela única de parâmetros: IDs, faixas, textos e conversões
-src/dsp         motor de áudio: vozes, osciladores, filtros, envelopes, LFOs, vetor e efeitos
-src/presets     presets em texto (.es3), leitor de .pst, conversor do ES2 e o botão RND
-src/plugin      processador JUCE, estado do projeto, MIDI e lista de presets
+src/params      tabela única de parâmetros: IDs, faixas, textos e conversões; os dois idiomas
+src/dsp         motor de áudio: vozes, osciladores, filtros, envelopes, LFOs, vetor e efeitos; leitor de ondas
+src/presets     presets em texto (.es3), leitor e gravador de .pst, conversor do ES2 e o botão RND
+src/plugin      processador JUCE, estado do projeto, MIDI, bibliotecas de presets e de Digiwaves, preferências
 src/ui          interface desenhada por código, sem imagens
-resources       banco de presets de fábrica, fontes e ícone
+resources       banco de presets de fábrica, fontes, ícone e imagens do instalador
 tests           testes do motor, do plugin, da interface e do VST3 pronto em um hospedeiro
 installer       instalador do Windows (Inno Setup)
 tools           empacotamento, teste de instalação e relatório (PowerShell e Python)
@@ -24,8 +24,9 @@ MIDI -> Engine -> até 32 vozes (+16 em desvanecimento) -> soma -> Distortion ->
                     +-- osciladores 1-3 -> triângulo de mistura -> Drive e filtros 1/2 -> Sine Level -> ENV 3
 ```
 
-Cada voz calcula a modulação a cada **16 amostras** (`kTick`) e interpola até o próximo cálculo. A grade de 16 é
-contada desde o início, e não por bloco: o resultado é idêntico, bit a bit, para qualquer tamanho de bloco do host.
+Cada voz calcula a modulação a cada **16 amostras** (32 em Draft, 8 em HQ) e interpola até o próximo cálculo. A grade é contada desde o
+início, e não por bloco: o resultado é idêntico, bit a bit, para qualquer tamanho de bloco do host. Os filtros processam quatro vozes por
+vez (`Simd.h`).
 
 ## Quem pode mexer em quê
 
@@ -38,6 +39,23 @@ contada desde o início, e não por bloco: o resultado é idêntico, bit a bit, 
 Os parâmetros são números atômicos. No começo de cada bloco o áudio copia todos para um `Patch`, uma tabela simples,
 e só usa essa cópia. Enquanto um preset está sendo carregado, uma marca (`loadingPatch`) mantém a cópia anterior, para
 que o motor nunca veja um preset pela metade. Um teste conta as alocações de memória do thread de áudio e exige zero.
+
+As **Digiwaves importadas** passam ao áudio por ponteiros atômicos (`BankHandover.h`). O banco antigo só é liberado, pela interface, depois
+que o áudio com certeza deixou de usá-lo.
+
+## As pastas do usuário
+
+`Documentos\ES3` é a fonte de verdade dos presets e das Digiwaves; o ES3 não guarda um catálogo à parte. Com uma janela aberta, um vigia
+(`UserFolder`) compara um resumo da pasta a cada dois segundos e avisa as bibliotecas (`PresetManager` e `DigiwaveLibrary`) quando algo
+muda. Pastas e ZIPs entram pelo mesmo caminho (`ImportSource`), que ignora arquivos ocultos e nomes perigosos.
+
+## A tela
+
+- O painel tem 700 × 514 unidades e é desenhado por código em qualquer tamanho. O que não se move fica guardado em uma imagem com
+  **exatamente os pixels da tela** (`StillLayer`), copiada sem redimensionar.
+- As letras são ajustadas à grade de pixels pelo FreeType (`Glyphs`). Trilhos, molduras e botões usam a mesma grade (`Pixels`).
+- As cores vêm de uma paleta por skin (`Theme`). Menus, avisos e dicas têm os textos em dois idiomas, escritos com `say ("pt", "en")`.
+- O que os menus e botões fazem está em `Commands`, separado do desenho.
 
 ## A tabela de parâmetros
 
@@ -53,8 +71,11 @@ deles. Há um teste que acusa isso.
 
 ## Estado do projeto
 
-O host recebe um XML (`ES3`, versão 1) com os parâmetros por ID, o nome e os dados do preset — inclusive chaves que esta
-versão não conhece, que são mantidas — e o estado da janela (tamanho e página). Parâmetros ausentes ficam no valor padrão.
+O host recebe um XML (`ES3`, versão 2) com os parâmetros por ID, o nome e os dados do preset — inclusive chaves que esta
+versão não conhece, que são mantidas —, os nomes das Digiwaves importadas, a qualidade e o estado da janela. Parâmetros ausentes ficam no
+valor padrão. Projetos da versão 1.0.0 (XML versão 1) abrem inteiros; o Aliasing deles é convertido para a escala nova.
+
+As preferências (idioma, skin, barra, dicas, mouse) valem para todos os projetos e ficam em `%APPDATA%\ES3\Preferencias.xml`.
 
 ## Por onde começar a ler
 
@@ -65,7 +86,11 @@ versão não conhece, que são mantidas — e o estado da janela (tamanho e pág
 | formas de onda e aliasing | `src/dsp/Oscillators.cpp`, `src/dsp/BandLimited.cpp` |
 | filtros | `src/dsp/Filters.h` |
 | conversão de presets do ES2 | `src/presets/Es2Import.cpp` |
+| Digiwaves importadas | `src/dsp/DigiwaveImport.cpp`, `src/plugin/DigiwaveLibrary.cpp` |
 | um controle da tela | `src/ui/Controls.cpp` |
+| o giro dos filtros | `src/ui/FilterDisc.cpp` |
+| cores das skins | `src/ui/Theme.cpp` |
+| textos das dicas | `src/ui/Tips.cpp` |
 
 Os comentários do código estão em português. Os documentos por assunto estão nesta pasta; o ponto de partida é o
 [README](../README.md).

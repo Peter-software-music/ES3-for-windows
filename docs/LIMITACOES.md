@@ -17,8 +17,8 @@ perfeita.** Este documento separa o que se sabe do que foi escolhido.
 
 | Tema | Situação |
 |---|---|
-| Digiwaves | As 100 ondas são próprias. É a maior diferença conhecida (P) |
-| Aliasing | A correção de 2 pontos é compatível com as gravações, mas não há prova de que seja a do ES2 (G) |
+| Digiwaves | As 100 ondas nativas são próprias (P). Com as do ES2 importadas, o timbre é o delas; o volume relativo entre elas não é conhecido (P) |
+| Aliasing | 30% usa a borda medida em ondas do ES2 (G); o padrão de 50% foi escolhido de ouvido, comparado ao Logic Platinum 5.5 (P) |
 | Profundidade da FM | Índice até 8 com curva quadrática; `Osc1WaveB` multiplica por até 8 (P) |
 | Filtro 1 | Q mínimo de 0,65 medido (G); o resto da curva de ressonância é P |
 | Filtro 2 | O limiar de oscilação vem de um preset real (R); a topologia em escada é P |
@@ -36,15 +36,17 @@ perfeita.** Este documento separa o que se sabe do que foi escolhido.
 - Som surround, destino Diversity e modo MIDI mono (um canal por corda).
 - Os controles *Macro* das versões recentes do Logic.
 - Sincronizar a **posição** do LFO 2 com a música: só a velocidade acompanha o andamento.
-- Abrir amostras ou tabelas de ondas. O ES2 também não fazia isso.
+- Abrir amostras longas. Só ondas de **um ciclo** podem ser importadas, como Digiwaves.
 
 ## Limitações do programa
 
 - Só Windows de 64 bits. Não há versão para Mac, 32 bits ou processadores ARM.
-- **Nunca foi executado dentro do FL Studio.** Veja [TESTES.md](TESTES.md).
+- A versão 1.0.0 foi testada no FL Studio pela equipe do projeto; a 1.5.0, ainda não. Veja [TESTES.md](TESTES.md).
+- Os arquivos `.pst` gravados pelo ES3 ainda não foram abertos no Logic.
 - O instalador não tem assinatura digital: o Windows mostra um aviso, e o "Controle Inteligente de Aplicativos" pode bloqueá-lo.
 - O side chain depende de como o programa hospedeiro liga a entrada auxiliar.
-- A interface está em português, com os nomes dos controles em inglês, como no ES2.
+- Os menus, avisos e dicas existem em português e inglês; os nomes no painel ficam em inglês, como no ES2.
+- Presets e projetos guardam o nome das Digiwaves importadas, não as ondas. Em outro computador, elas precisam ser importadas também.
 
 ## Comparações com outros sintetizadores
 

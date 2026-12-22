@@ -39,7 +39,8 @@ As coordenadas são baricêntricas (D): em cada vértice soa um oscilador, em ca
 
 ## Digiwaves
 
-O ES2 tem 100 ondas digitais que pertencem à Apple. O ES3 tem **100 ondas próprias**, geradas por fórmulas:
+O ES2 tem 100 ondas digitais que pertencem à Apple. O ES3 tem **100 ondas próprias**, geradas por fórmulas, e aceita as que você importar,
+inclusive as do ES2: veja [DIGIWAVES.md](DIGIWAVES.md).
 
 | Família | Quantidade | | Família | Quantidade |
 |---|---|---|---|---|
@@ -51,30 +52,39 @@ O ES2 tem 100 ondas digitais que pertencem à Apple. O ES3 tem **100 ondas próp
 | puls | 6 | | clus (aglomerado) | 8 |
 | sync | 8 | | vox (vogal) | 10 |
 
-Elas ocupam o mesmo lugar e reagem aos mesmos destinos (`OscWaves` percorre a lista; `OscWaveB` troca a transição suave por
-abrupta), mas **o timbre não é o do ES2**. O volume médio foi ajustado pelos presets reais que usam Digiwaves (R).
+As ondas reagem aos mesmos destinos: `OscWaves` percorre a lista, `OscWaveB` troca a transição suave por abrupta. Nas importadas, elas
+percorrem as ondas da mesma pasta. Com as nativas, **o timbre não é o do ES2**. O volume médio foi ajustado pelos presets reais que usam
+Digiwaves (R).
 
 ## Aliasing
 
-O aliasing faz parte do som do ES2, sobretudo nas notas agudas. O ES3 usa por padrão a correção clássica de dois pontos
-(*polyBLEP*), porque a queda de agudos dela coincide com a das gravações da serra e da quadrada:
+O aliasing faz parte do som do ES2, sobretudo nas notas agudas. O controle, na tela *Avançado*, escolhe como as bordas da onda são
+corrigidas, sem degraus entre uma posição e outra:
 
-| Frequência | Serra medida | Quadrada medida | Correção de 2 pontos (48 kHz) |
+| Posição | Como soa | Base |
+|---|---|---|
+| 0% | o mais limpo possível: correção de 32 pontos, dobras abaixo de −100 dB até 17,6 kHz | P |
+| 30% | a borda do próprio ES2, medida em ondas que ele gerou ([como](ANALISE-DAS-GRAVACOES.md#a-borda-do-es2)) | G |
+| **50% (padrão)** | mais áspero: correção de 2 pontos com 40% da força; escolhido de ouvido, pela semelhança com o Logic Platinum 5.5 | P |
+| 65% | nenhuma correção | P |
+| 100% | dobras ainda mais fortes do que sem correção | P |
+
+O 50% equivale ao 80% da versão 1.0.0. Soma das dobras medida na dente de serra, a 44,1 kHz:
+
+| Nota | 0% | 30% | 50% | 100% |
+|---|---|---|---|---|
+| 60 (dó central) | −88 dB | −45 dB | −28 dB | −18 dB |
+| 84 | −88 dB | −38 dB | −24 dB | −15 dB |
+| 108 | −88 dB | −41 dB | −27 dB | −19 dB |
+
+### Os graves que o aliasing somava
+
+Um oscilador sem correção também cria sons **abaixo** da nota, um ronco que muda a cada tecla. Isso acontecia na versão 1.0.0. Com a borda
+medida do ES2, eles ficariam em torno de −67 dB, abaixo do que se ouve; portanto **não são do ES2**, e foram retirados. O erro da correção
+passa por um filtro na altura da nota: ficam os agudos ásperos, sem o ronco.
+
+| Energia abaixo da nota | 1.0.0 em 80% | 1.5.0 em 50% | 1.5.0 em 100% |
 |---|---|---|---|
-| 4,8 kHz | −0,29 dB | −0,36 dB | −0,28 dB |
-| 7,8 kHz | −0,96 | −0,71 | −0,75 |
-| 10,8 kHz | −1,37 | −1,40 | −1,45 |
-| 13,8 kHz | −2,28 | −2,03 | −2,39 |
-| 15 kHz | −2,75 | −2,83 | −2,86 |
-
-As gravações também **descartam** um oscilador sem nenhuma correção. Isso é compatível com a hipótese, mas **não a prova**:
-são capturas do YouTube, em que o codificador apaga boa parte dos sinais fracos.
-
-O controle **Aliasing**, na página de ajustes avançados, vai de 0% (correção de 8 pontos, mais limpo) a 100% (sem correção).
-O padrão, 50%, é a melhor aproximação obtida. Níveis medidos para a dente de serra a 44,1 kHz:
-
-| Nota | 0% | 50% (padrão) | 100% |
-|---|---|---|---|
-| 60 (dó central) | −58 dB | −43 dB | −23 dB |
-| 84 | −50 dB | −36 dB | −16 dB |
-| 108 | −54 dB | −32 dB | −10 dB |
+| nota 48 | −49 dB | −78 dB | −68 dB |
+| nota 60 | −44 dB | −76 dB | −66 dB |
+| nota 84 | −32 dB | −61 dB | −51 dB |

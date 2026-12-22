@@ -8,22 +8,27 @@ pelos próprios testes; ele acompanha cada versão em *Releases*. Sem todos os t
 | Grupo | Onde | Exemplos |
 |---|---|---|
 | Motor | `tests/*Tests.cpp` | afinação, formas de onda, aliasing, sync, ring, FM, mistura, envelopes, filtros, LFOs, Router, vetor, efeitos, polifonia, roubo de vozes, MIDI |
-| Presets | `PresetTests`, `FactoryTests` | gravar e ler, arquivos danificados, conversão de `.pst` nas três variantes, RND, volume dos presets de fábrica |
-| Plugin | `PluginTests` | estado, automação, taxas e blocos, side chain, nenhuma alocação de memória no thread de áudio, importação de pastas |
-| Interface | `InterfaceTests` | cada parâmetro movido com um mouse simulado e conferido na tela, arrastar arquivos, abrir e fechar durante o som |
+| Qualidade | `QualityTests` | Draft, Default e HQ com a mesma afinação, o mesmo nível e o mesmo timbre; troca sem estalo; som igual em qualquer tamanho de bloco |
+| Presets | `PresetTests`, `FactoryTests` | gravar e ler, arquivos danificados, conversão de `.pst` nas três variantes, ida e volta em `.pst`, RND, volume dos presets de fábrica |
+| Digiwaves | `DigiwaveTests` | WAV e AIFF em todos os formatos, arquivos recusados, reconhecimento do conjunto do ES2 |
+| Pastas e bancos | `LibraryTests` | menu de presets, soundbanks, ZIP, mudanças feitas no Explorador, ondas importadas depois do `.pst`, onda ausente |
+| Plugin | `PluginTests` | estado, projetos da versão 1.0.0, automação, taxas e blocos, side chain, nenhuma alocação de memória no thread de áudio |
+| Interface | `InterfaceTests` | cada parâmetro movido com um mouse simulado e conferido na tela; giro dos filtros, cortinas dos osciladores, nitidez, skins, barras, idiomas, dicas, arrastar arquivos |
 | Hospedeiro | `HostTest` | carrega o `ES3.vst3` pronto como um programa de música faria: notas, automação, salvar e reabrir, sessão longa. Fotografa a tela do Windows e reprova se a janela do plugin não aparecer desenhada |
 | pluginval | ferramenta da Tracktion | rigor 10, o máximo |
-| Instalador | `tools/testar-windows.ps1` | instalar por cima de uma versão antiga, usar, recusar com o programa aberto, atualizar, remover sem deixar restos |
+| Instalador | `tools/testar-windows.ps1` | as telas do assistente, clicadas uma a uma; atualizar da 1.0.0 para a versão nova; recusar com o programa aberto; desinstalar pelo próprio instalador, guardando os presets; remover sem deixar restos |
 | Medições | `es3_measure` | números de afinação, aliasing, filtros e processador |
 
-Os arquivos `.pst` dos testes são gerados pelo próprio teste, com valores inventados.
+Os arquivos `.pst` e as ondas dos testes são gerados pelo próprio teste, com valores inventados. O instalador da 1.0.0 usado na atualização é
+montado com o roteiro original daquela versão e arquivos de mentira.
 
 ## O que não foi testado
 
-- **Dentro do FL Studio.** O FL Studio é pago e não existe no servidor de testes. O que foi verificado é o mesmo VST3 no pluginval e em um
-  hospedeiro próprio, no Windows. A primeira execução no FL Studio será a sua.
+- **A versão 1.5.0 dentro do FL Studio.** O FL Studio é pago e não existe no servidor de testes. A versão 1.0.0 foi testada nele pela equipe do
+  projeto e funcionou. O que foi verificado na 1.5.0 é o mesmo VST3 no pluginval e em um hospedeiro próprio, no Windows.
 - Em outros programas de música.
-- De ouvido, contra um ES2 real.
+- **No Logic:** os arquivos `.pst` gravados pelo ES3 só foram conferidos pelo leitor do próprio ES3.
+- Medição lado a lado com um ES2 real. A comparação do Aliasing com o Logic Platinum 5.5 foi feita de ouvido pela equipe do projeto.
 
 ## Rodar no seu computador
 
