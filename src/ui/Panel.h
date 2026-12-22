@@ -52,7 +52,8 @@ public:
     juce::TextEditor* openTextEditor() const  { return editor.get(); }
     int tipShown() const                      { return tipView.key(); }
     float filterAngle() const                 { return discAngle; }
-    const AdvancedPage& advancedPage() const  { return *advanced; }
+    AdvancedPage& advancedPage()              { return *advanced; }
+    Header& topBar()                          { return *header; }
 
     // Usados pelos testes automaticos: o menu e entregue no lugar de aparecer, e cada aviso e contado.
     std::function<void (const juce::PopupMenu&, std::function<void (int)>)> onMenu;
@@ -109,6 +110,7 @@ private:
     Motion turning;
     float discAngle = 0.0f;
     int settingsSeen = 0, presetsSeen = 0, wavesSeen = 0;
+    double clock = juce::Time::getMillisecondCounterHiRes() * 0.001;        // do ultimo passo
     double tagUntil = 0.0;                                      // 0 = nao vai sumir sozinha
     Point mouseSeen { -1.0f, -1.0f };
     double mouseStill = 0.0;                                    // desde quando o mouse esta parado

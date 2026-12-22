@@ -129,9 +129,9 @@ void Commands::presetMenu (const Options& where)
             case SaveAs:          saveAs(); break;
             case SavePst:         savePst(); break;
             case Open:            open(); break;
-            case ImportFolder:    import (What::Presets, true); break;
-            case ImportFiles:     import (What::Presets, false); break;
-            case ImportSoundbank: import (What::Soundbank, false); break;
+            case ImportFolder:    bringIn (What::Presets, true); break;
+            case ImportFiles:     bringIn (What::Presets, false); break;
+            case ImportSoundbank: bringIn (What::Soundbank, false); break;
             case ShowFolder:      showFolder (userfolder::presets()); break;
             case CopySound:       copySound(); break;
             case PasteSound:      pasteSound(); break;
@@ -201,8 +201,8 @@ void Commands::digiwaveMenu (int oscillator, const Options& where)
             if (wave.get() != 0.0f) { wave.beginChangeGesture(); wave.setFromUi (0.0f); wave.endChangeGesture(); }
             processor.setDigiwave (oscillator, refs[(size_t) (choice - PresetFirst)]);
         }
-        if (choice == ImportFolder) import (What::Digiwaves, true);
-        if (choice == ImportFiles) import (What::Digiwaves, false);
+        if (choice == ImportFolder) bringIn (What::Digiwaves, true);
+        if (choice == ImportFiles) bringIn (What::Digiwaves, false);
         if (choice == ShowFolder) showFolder (userfolder::digiwaves());
     });
 }
@@ -228,7 +228,7 @@ void Commands::choose (const String& title, const juce::File& start, const Strin
 void Commands::showFolder (const juce::File& folder)
 {
     folder.createDirectory();
-    folder.startAsProcess();                   // abre a pasta no Explorador de Arquivos
+    if (onShowFolder) onShowFolder (folder); else folder.startAsProcess();
 }
 
 // ==================================================================== presets
@@ -326,7 +326,7 @@ void Commands::exportSoundbank (const String& name)
 }
 
 // ==================================================================== importacao
-void Commands::import (What what, bool folder)
+void Commands::bringIn (What what, bool folder)
 {
     using F = juce::FileBrowserComponent;
     const auto start = lastFolder.isDirectory() ? lastFolder : juce::File::getSpecialLocation (juce::File::userDocumentsDirectory);

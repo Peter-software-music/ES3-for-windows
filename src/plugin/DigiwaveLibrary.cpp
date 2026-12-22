@@ -92,6 +92,7 @@ void DigiwaveLibrary::rescan()
             if (w.ref.bank != es3::kEs2Bank) banks[w.ref.bank].push_back (w);
     }
     counter.fetch_add (1, std::memory_order_release);
+    sendChangeMessage();
 }
 
 // ==================================================================== tabelas para o motor

@@ -19,8 +19,8 @@ inline const Point analog { 31, 115 }, glide { 31, 203 };
 
 // ---- modos de teclado
 inline constexpr float topRow = 57.5f;
-inline const Point poly { 310, topRow }, mono { 344, topRow }, legato { 378, topRow }, unison { 460, topRow }, fltReset { 574, topRow };
-inline const Rect voices { 411, 52, 16, 11 }, oscStartArrow { 496, 52, 10, 11 }, oscStart { 507, 52, 25, 11 };
+inline const Point poly { 311, topRow }, mono { 345, topRow }, legato { 379, topRow }, unison { 461, topRow }, fltReset { 576, topRow };
+inline const Rect voices { 412, 52, 16, 11 }, oscStartArrow { 496, 52, 10, 11 }, oscStart { 507, 52, 25, 11 };
 
 // ---- circulo dos filtros. Posicoes com os filtros em serie, lado a lado: o som atravessa o 1 e depois o 2. Em paralelo,
 // tudo gira 90 graus em volta do centro e eles ficam um sobre o outro

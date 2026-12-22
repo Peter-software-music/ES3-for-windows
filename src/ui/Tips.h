@@ -16,7 +16,7 @@ enum : int
     Random = es3::kNumParams, RandomAmount, RandomGroup, ChainCuts, ChainOne, ChainTwo, Triangle, Square, EnvelopePoints, EnvelopeSustain, EnvelopeLoop, FixTiming,
     RouterPage, VectorPage, Brand,
     PresetName, PresetArrows, Bypass, Compare, Copy, Paste, Advanced, SideChain, View,
-    Quality, HqOffline, Skin, TopBar, Language, TipWindow, Animations, Wheel, KnobSpeed, Voices, Panic, Presets, Digiwaves
+    Quality, HqOffline, Skin, TopBar, Language, TipWindow, Animations, Wheel, KnobSpeed, Voices, Load, Panic, Presets, Digiwaves
 };
 }
 

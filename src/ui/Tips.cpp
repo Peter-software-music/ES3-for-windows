@@ -208,6 +208,8 @@ Tip tipFor (int key)
         case tip::Animations:      return { say ("Animações", "Animations"), say ("O giro dos filtros e o fechamento dos osciladores.", "The turning filters and the closing oscillators.") };
         case tip::Wheel:           return { say ("Roda do mouse", "Mouse wheel"), say ("Desligada, a roda não altera nenhum controle por acidente.", "When off, the wheel cannot change a control by accident.") };
         case tip::KnobSpeed:       return { say ("Velocidade dos botões", "Knob speed"), say ("Quanto o valor anda conforme você arrasta. Shift sempre dá o ajuste fino.", "How far the value moves as you drag. Shift always gives fine control.") };
+        case tip::Voices:          return { say ("Vozes soando", "Voices sounding"), say ("Quantas notas estão soando agora, contando as que ainda estão terminando.", "How many notes are sounding now, including those still fading out.") };
+        case tip::Load:            return { say ("Processador", "CPU"), say ("Quanto de um núcleo do processador este ES3 está usando. Compare enquanto troca entre Draft, Default e HQ.", "How much of one CPU core this ES3 is using. Compare it while switching between Draft, Default and HQ.") };
         case tip::Panic:           return { say ("Silenciar tudo", "All notes off"), say ("Interrompe qualquer nota presa.", "Stops any stuck note.") };
         case tip::Presets:         return { say ("Pasta de presets", "Preset folder"), say ("Cada pasta que você criar ali vira uma aba do menu. O que mudar no Explorador muda no ES3.", "Every folder you create there becomes a tab in the menu. Changes in Explorer show up in ES3.") };
         case tip::Digiwaves:       return { "Digiwaves", say ("As ondas importadas ficam em uma pasta sua. As do ES2, se importadas, passam a ser as ondas padrão.", "Imported waves live in a folder of yours. The ES2 ones, once imported, become the default waves.") };
@@ -226,7 +228,7 @@ void TipView::show (int newKey, const Tip& tip, Point mouse, const String& value
 
     juce::Image dummy (juce::Image::ARGB, 1, 1, true);
     Graphics g (dummy);
-    const float h = std::ceil (27.0f + paragraph (g, content.body, { 0, 0, kTextWidth, 0 }, 6.2f, 11.6f, {}, Face::Vector, false) + 6.0f), w = kTextWidth + 16.0f;
+    const float h = std::ceil (19.0f + paragraph (g, content.body, { 0, 0, kTextWidth, 0 }, 6.2f, 11.6f, {}, Face::Vector, false) + 6.0f), w = kTextWidth + 16.0f;
     const float x = juce::jlimit (3.0f, (float) kWidth - w - 5.0f, std::round (mouse.x + 12.0f));
     const float y = mouse.y + 20.0f + h > (float) kHeight - 4.0f ? mouse.y - h - 10.0f : mouse.y + 20.0f;
     setBounds (Rect (x, std::round (juce::jmax (3.0f, y)), w + 3.0f, h + 4.0f).toNearestInt());

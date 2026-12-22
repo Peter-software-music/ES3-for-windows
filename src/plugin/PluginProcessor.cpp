@@ -63,7 +63,10 @@ ES3Processor::ES3Processor()
     }
     chosenQuality = settings->get().quality;
     presetManager = std::make_unique<PresetManager> (*this);
+    library->addChangeListener (this);
 }
+
+ES3Processor::~ES3Processor() { library->removeChangeListener (this); }
 
 // ==================================================================== audio
 bool ES3Processor::isBusesLayoutSupported (const BusesLayout& layout) const
@@ -89,6 +92,7 @@ void ES3Processor::prepareToPlay (double sampleRate, int maximumBlockSize)
     sideChain.setSize (2, juce::jmax (1, maximumBlockSize));
     fadeStep = (float) (1.0 / (0.005 * sampleRate));
     outputGain = bypass->get() ? 0.0f : 1.0f;
+    load.store (0.0f, std::memory_order_relaxed);
 }
 
 void ES3Processor::reset()
@@ -101,6 +105,7 @@ void ES3Processor::reset()
 void ES3Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+    const auto started = juce::Time::getHighResolutionTicks();
     const BankHandover::Block scope (banks);
     prepareEngine (scope);
 
@@ -151,6 +156,13 @@ void ES3Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
             left[i] *= outputGain;
             right[i] *= outputGain;
         }
+
+    if (const double seconds = total / getSampleRate(); total > 0 && seconds > 0.0)          // media de cerca de meio segundo
+    {
+        const double used = juce::Time::highResolutionTicksToSeconds (juce::Time::getHighResolutionTicks() - started) / seconds;
+        const float before = load.load (std::memory_order_relaxed);
+        load.store (before + (float) (juce::jmin (1.0, 2.0 * seconds) * (juce::jmin (used, 9.99) - before)), std::memory_order_relaxed);
+    }
 }
 
 void ES3Processor::queueMidi (juce::uint8 status, juce::uint8 data1, juce::uint8 data2)
@@ -320,6 +332,10 @@ void ES3Processor::updateDigiwaves()
         }
         param (es3::P::osc (o, es3::P::ODigi)).setFromUi ((float) number);
     }
+    // o preset original passa pela mesma troca: importar ondas nao conta como edicao
+    const juce::ScopedLock l (waveLock);
+    loaded.waves = withDefaultBank (loaded.patch, loaded.waves);
+    if (other != nullptr) other->waves = withDefaultBank (other->patch, other->waves);
 }
 
 // ==================================================================== Compare

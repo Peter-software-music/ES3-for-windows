@@ -32,11 +32,11 @@ public:
 
     // ---- importacao: presets, soundbanks e Digiwaves, em arquivos soltos, pastas ou ZIPs
     enum class What { Presets, Soundbank, Digiwaves };
-    void import (What, bool folder);
+    void bringIn (What, bool folder);
     static bool accepts (const juce::StringArray& paths);
     void receive (const Files&, bool openSinglePreset);          // openSinglePreset: um unico preset e aberto, sem ser copiado
 
-    static void showFolder (const juce::File&);
+    void showFolder (const juce::File&);                         // no Explorador de Arquivos
     void about();
     void sideChain();
     bool sideChainActive() const;
@@ -44,8 +44,10 @@ public:
     static constexpr int kSizes[] { 75, 100, 125, 150, 175, 200, 250, 300 };
     int currentSize() const { return juce::roundToInt (processor.uiState().scale * 100.0f); }
 
-    // Usado pelos testes automaticos no lugar das janelas do sistema: recebe o titulo e devolve os arquivos escolhidos.
+    // Usados pelos testes automaticos no lugar das janelas do sistema: o primeiro recebe o titulo e devolve os arquivos
+    // escolhidos; o segundo, a pasta que seria mostrada.
     std::function<Files (const String& title, const juce::File& suggested)> onChoose;
+    std::function<void (const juce::File&)> onShowFolder;
 
 private:
     void choose (const String& title, const juce::File& start, const String& pattern, int flags, std::function<void (const Files&)>);

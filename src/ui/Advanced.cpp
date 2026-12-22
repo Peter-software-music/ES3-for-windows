@@ -13,7 +13,7 @@ namespace
 {
 // ---- os quatro quadros da pagina
 const Rect kSound { 14, 54, 332, 246 }, kLooks { 354, 54, 332, 246 }, kMouse { 14, 310, 332, 160 }, kFiles { 354, 310, 332, 160 };
-const Rect kTrack { 32, 214, 296, 8 }, kTranspose { 122, 256, 44, 11 }, kVoices { 122, 274, 26, 11 };
+const Rect kTrack { 32, 187, 296, 8 }, kTranspose { 122, 230, 44, 11 }, kVoices { 122, 250, 44, 11 }, kLoad { 122, 270, 44, 11 };
 
 int countWaves (const DigiwaveLibrary::Folder& f)
 {
@@ -52,7 +52,7 @@ void AdvancedPage::choice (int tipKey, Rect area, std::function<String()> captio
 
 void AdvancedPage::light (int tipKey, Point c, std::function<String()> caption, bool Settings::Values::* field)
 {
-    options.push_back ({ tipKey, { c.x - 6.0f, c.y - 6.0f, 210.0f, 12.0f }, true, std::move (caption), [this, field] { return services.prefs.*field; },
+    options.push_back ({ tipKey, { c.x - 6.0f, c.y - 6.0f, 262.0f, 12.0f }, true, std::move (caption), [this, field] { return services.prefs.*field; },
                          [this, field] { services.settings->change ([=] (Settings::Values& v) { v.*field = ! (v.*field); }); } });
 }
 
@@ -77,7 +77,7 @@ AdvancedPage::AdvancedPage (Services& s) : ParamControl (s, { 0, 0, kWidth, kHei
                              [this, q = qualities[i].first] { return services.processor.quality() == q; },
                              [this, q = qualities[i].first] { services.processor.setQuality (q); services.settings->change ([q] (V& v) { v.quality = q; }); } });
     light (tip::HqOffline, { 34, 150 }, [] { return say ("Exportar a música sempre em HQ", "Always export the song in HQ"); }, &V::hqOffline);
-    button (tip::Panic, { 232, 272, 100, 15 }, [] { return say ("Silenciar tudo", "All notes off"); }, [this] { services.processor.silence(); });
+    button (tip::Panic, { 232, 268, 100, 15 }, [] { return say ("Silenciar tudo", "All notes off"); }, [this] { services.processor.silence(); });
 
     // ---- aparencia
     using Skin = Settings::Skin; using Bar = Settings::TopBar; using Lang = Settings::LanguageChoice;
@@ -106,9 +106,9 @@ AdvancedPage::AdvancedPage (Services& s) : ParamControl (s, { 0, 0, kWidth, kHei
     const float third = 96.0f, gap = 8.0f, left = 368.0f;
     auto folderRow = [&] (int tipKey, float y, What what, juce::File (*folder)())
     {
-        button (tipKey, { left, y, third, 15 }, [] { return say ("Importar pasta…", "Import folder…"); }, [&commands, what] { commands.import (what, true); });
-        button (tipKey, { left + third + gap, y, third, 15 }, [] { return say ("Importar arquivos…", "Import files…"); }, [&commands, what] { commands.import (what, false); });
-        button (tipKey, { left + 2 * (third + gap), y, third, 15 }, [] { return say ("Mostrar a pasta", "Show the folder"); }, [folder] { Commands::showFolder (folder()); });
+        button (tipKey, { left, y, third, 15 }, [] { return say ("Importar pasta…", "Import folder…"); }, [&commands, what] { commands.bringIn (what, true); });
+        button (tipKey, { left + third + gap, y, third, 15 }, [] { return say ("Importar arquivos…", "Import files…"); }, [&commands, what] { commands.bringIn (what, false); });
+        button (tipKey, { left + 2 * (third + gap), y, third, 15 }, [] { return say ("Mostrar a pasta", "Show the folder"); }, [&commands, folder] { commands.showFolder (folder()); });
     };
     folderRow (tip::Presets, 362, What::Presets, userfolder::presets);
     folderRow (tip::Digiwaves, 418, What::Digiwaves, userfolder::digiwaves);
@@ -124,6 +124,7 @@ void AdvancedPage::refresh()
     s.voices = processor.activeVoices();
     s.size = services.commands().currentSize();
     s.rate = juce::roundToInt (processor.getSampleRate());
+    s.load = juce::roundToInt (100.0f * processor.cpuLoad());
     s.quality = processor.quality();
     s.presets = (int) std::count_if (processor.presets().entries().begin(), processor.presets().entries().end(), [] (const auto& e) { return ! e.factory; });
     s.waves = seen.waves;
@@ -152,7 +153,8 @@ Rect AdvancedPage::menuArea (int p) const { return p == P::Transpose ? kTranspos
 int AdvancedPage::tipAt (Point p) const
 {
     for (const auto& o : options) if (o.area.contains (p)) return o.tipKey;
-    return paramAt (p);
+    if (Rect (28, kVoices.getY(), 190, 12).contains (p)) return tip::Voices;
+    return Rect (28, kLoad.getY(), 190, 12).contains (p) ? (int) tip::Load : paramAt (p);
 }
 
 void AdvancedPage::mouseDown (const juce::MouseEvent& e)
@@ -211,6 +213,8 @@ void AdvancedPage::drawBackdrop (Graphics& g)
     lcd (g, kTranspose);
     label (g, say ("Vozes soando", "Voices sounding"), 28, kVoices.getCentreY());
     lcd (g, kVoices);
+    label (g, say ("Processador", "CPU"), 28, kLoad.getCentreY());
+    lcd (g, kLoad);
 
     // ---- aparencia
     card (g, kLooks, say ("Aparência", "Appearance"));
@@ -269,7 +273,8 @@ void AdvancedPage::drawOptions (Graphics& g)
     text (g, textOf (P::Aliasing), { 332, 170 }, 6.4f, ink (0xff10262f), Face::VectorBold, Align::Right);
     text (g, textOf (P::Transpose), kTranspose.getCentre(), 7.0f, col::lcdText, Face::Lcd, Align::Centre, 0.0f, kTranspose.getWidth() - 3.0f);
     text (g, String (seen.voices), kVoices.getCentre(), 7.0f, col::lcdText, Face::Lcd);
-    label (g, seen.rate > 0 ? String (seen.rate) + " Hz" : String ("--"), kVoices.getRight() + 8.0f, kVoices.getCentreY());
+    if (seen.rate > 0) label (g, String (seen.rate) + " Hz", kVoices.getRight() + 8.0f, kVoices.getCentreY());
+    text (g, String (seen.load) + "%", kLoad.getCentre(), 7.0f, col::lcdText, Face::Lcd);
 
     // ---- pastas
     const auto presets = seen.presets == 0 ? say ("Seus presets: nenhum ainda", "Your presets: none yet") : say ("Seus presets: ", "Your presets: ") + String (seen.presets);

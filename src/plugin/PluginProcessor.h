@@ -9,10 +9,12 @@
 #include "dsp/Engine.h"
 
 class ES3Processor final : public juce::AudioProcessor,
-                           private juce::VST3ClientExtensions
+                           private juce::VST3ClientExtensions,
+                           private juce::ChangeListener
 {
 public:
     ES3Processor();
+    ~ES3Processor() override;
 
     // ---- audio
     void prepareToPlay (double sampleRate, int maximumBlockSize) override;
@@ -101,6 +103,7 @@ public:
     int lastController() const   { return engine.lastController(); }
     void clearLastController()   { engine.clearLastController(); }
     int activeVoices() const     { return engine.activeVoices(); }
+    float cpuLoad() const        { return load.load (std::memory_order_relaxed); }      // parte de um nucleo que este ES3 usa, 0 a 1
     void silence()               { queueMidi (0xb0, 120, 0); queueMidi (0xb0, 123, 0); queueMidi (0xb0, 64, 0); }      // "panico"
 
 private:
@@ -108,6 +111,7 @@ private:
     int assignDigiwave (int osc, const es3::DigiwaveRef&, int number);        // devolve o numero dentro do banco
     es3::DigiwaveRef digiwaveNow (int osc) const;
     void prepareEngine (const BankHandover::Block&);
+    void changeListenerCallback (juce::ChangeBroadcaster*) override { updateDigiwaves(); }
 
     juce::SharedResourcePointer<Settings> settings;
     juce::SharedResourcePointer<DigiwaveLibrary> library;
@@ -124,6 +128,7 @@ private:
 
     juce::AudioParameterBool* bypass = nullptr;
     float outputGain = 1.0f, fadeStep = 0.01f;  // rampa curta ao ligar ou desligar o Bypass
+    std::atomic<float> load { 0.0f };
     juce::AudioBuffer<float> sideChain;         // copia da entrada auxiliar, que divide a memoria com a saida
 
     juce::AbstractFifo uiMidiFifo { 512 };

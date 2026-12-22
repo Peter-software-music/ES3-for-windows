@@ -220,12 +220,13 @@ void Panel::refreshNow()
     router->refresh();
     advanced->refresh();
     header->refresh (advancedVisible());
-    animate (juce::Time::getMillisecondCounterHiRes() * 0.001, true);
+    animate (clock, true);
     plate.settle (true);
 }
 
 void Panel::tick (double seconds)
 {
+    clock = seconds;
     if (settings->revision() != settingsSeen) settingsChanged();
     if (watcher->presetsRevision() != presetsSeen || watcher->digiwavesRevision() != wavesSeen)
     {
@@ -343,7 +344,7 @@ void Panel::updateTip (double seconds)
 
 // ==================================================================== Services
 void Panel::showTag (Point anchor, const String& s) { tagUntil = 0.0; tagView.show (anchor, s); }
-void Panel::hideTag()                               { tagUntil = juce::Time::getMillisecondCounterHiRes() * 0.001 + 0.45; }
+void Panel::hideTag()                               { tagUntil = clock + 0.45; }
 
 void Panel::typeText (Rect area, const String& initial, std::function<bool (const String&)> accept)
 {

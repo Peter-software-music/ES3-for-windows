@@ -354,16 +354,16 @@ void Background::oscillators (Graphics& g)
 
     // ---- modos de teclado
     const float row = place::topRow;
-    label (g, "poly", place::poly.x + 8, row, Align::Left);
-    label (g, "mono", place::mono.x + 8, row, Align::Left);
-    label (g, "legato", place::legato.x + 8, row, Align::Left);
+    label (g, "poly", place::poly.x + 7.4f, row, Align::Left);
+    label (g, "mono", place::mono.x + 7.4f, row, Align::Left);
+    label (g, "legato", place::legato.x + 7.4f, row, Align::Left);
     lcd (g, place::voices);
-    label (g, "voices", 430, row, Align::Left);
-    label (g, "unison", place::unison.x + 8, row, Align::Left);
+    label (g, "voices", 430.6f, row, Align::Left);
+    label (g, "unison", place::unison.x + 7.4f, row, Align::Left);
     menuArrow (g, place::oscStartArrow);
     lcd (g, place::oscStart);
     label (g, "Osc Start", 535, row, Align::Left);
-    label (g, "Flt Reset", place::fltReset.x + 8.5f, row, Align::Left);
+    label (g, "Flt Reset", place::fltReset.x + 7.6f, row, Align::Left);
 }
 
 // ==================================================================== circulo dos filtros: so a base e o aro, que nao giram
@@ -453,14 +453,14 @@ void Background::output (Graphics& g)
     small (g, "-", 494.5f, 144.0f);
     text (g, utf8 ("∞"), { 500.5f, 144.0f }, 5.0f, col::label(), Face::Vector);
     small (g, "dB", 509.0f, 144.0f);
-    small (g, "-0dB", 553.0f, 121.5f, Align::Left);
+    small (g, "-0dB", 551.6f, 121.5f, Align::Left);
     small (g, "+6dB", 552.0f, 144.0f);
-    label (g, "Volume", 526.5f, 150.5f);
+    label (g, "Volume", 527.4f, 150.5f);
     small (g, "0", 507.0f, 223.5f); small (g, "full", 550.0f, 223.5f);
     label (g, "Sine Level", 527.0f, 230.0f);
 
     small (g, "0", 570.5f, 115.0f); small (g, "full", 614.0f, 115.0f);
-    label (g, "Distortion", 591.0f, 121.0f);
+    label (g, "Distortion", 592.2f, 121.0f);
     small (g, "dark", 642.5f, 108.5f); small (g, "bright", 685.5f, 108.5f);
     label (g, "Tone", 663.5f, 113.5f);
     small (g, "0", 570.5f, 246.5f); small (g, "full", 614.0f, 246.5f);

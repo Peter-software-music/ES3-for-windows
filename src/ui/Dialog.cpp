@@ -41,9 +41,15 @@ void Dialog::open (const String& t, const String& b, std::vector<Choice> c, floa
     heading = t; body = b; choices = std::move (c); width = w;
     warning.clear();
     accept = nullptr;
-    editor.reset();
     hover = -1;
     kind = Kind::Message;
+    ++serial;
+    if (editor != nullptr)
+    {
+        // quem abre esta janela pode ser o proprio campo da anterior: ele so e destruido depois que o evento dele termina
+        editor->setVisible (false);
+        juce::MessageManager::callAsync ([old = std::shared_ptr<juce::TextEditor> (std::move (editor))] {});
+    }
 }
 
 void Dialog::layout()
@@ -113,10 +119,10 @@ void Dialog::confirm()
 {
     if (accept == nullptr || editor == nullptr) { press (0); return; }
     const auto ask = accept;                               // a resposta pode abrir outra janela no lugar desta
-    const auto before = heading;
+    const int before = serial;
     const auto problem = ask (editor->getText().trim());
     if (problem.isNotEmpty()) { warning = problem; repaint(); }
-    else if (heading == before && accept != nullptr) close();
+    else if (serial == before) close();
 }
 
 void Dialog::press (int button)

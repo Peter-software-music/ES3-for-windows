@@ -197,6 +197,7 @@ class WaveDial final : public ParamControl
 public:
     WaveDial (Services&, int oscillator);
     void mouseDown (const juce::MouseEvent&) override;
+    void mouseUp (const juce::MouseEvent&) override;
     void refresh() override;
     bool animate (double now, bool instantly) override;
     bool hitTest (int x, int y) override { return Point ((float) (x + getX()), (float) (y + getY())).getDistanceFrom (centre) < place::dialRadius; }

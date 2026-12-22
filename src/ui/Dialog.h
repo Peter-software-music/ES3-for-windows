@@ -48,7 +48,7 @@ private:
     std::unique_ptr<juce::TextEditor> editor;
     Rect plate;
     float width = 380.0f;
-    int hover = -1;
+    int hover = -1, serial = 0;                             // serial muda a cada janela aberta
 };
 
 } // namespace ui

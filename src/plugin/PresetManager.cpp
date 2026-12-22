@@ -395,7 +395,8 @@ juce::Result PresetManager::createSoundbank (const juce::String& wanted, bool wi
     const auto name = safeName (wanted);
     if (wanted.trim().isEmpty()) return juce::Result::fail (say ("Digite um nome para o soundbank.", "Type a name for the soundbank."));
     const auto folder = userfolder::presets().getChildFile (name);
-    if (folder.exists()) return juce::Result::fail (say ("Já existe um soundbank com este nome.", "A soundbank with this name already exists."));
+    const bool taken = folder.exists() || std::any_of (userRoot.folders.begin(), userRoot.folders.end(), [&] (const Folder& f) { return f.title.equalsIgnoreCase (name); });
+    if (taken) return juce::Result::fail (say ("Já existe um soundbank com este nome.", "A soundbank with this name already exists."));
     if (const auto r = folder.createDirectory(); r.failed()) return r;
     if (withCurrentSound) return save (folder.getChildFile (safeName (currentName()) + ".es3"));
     rescan();

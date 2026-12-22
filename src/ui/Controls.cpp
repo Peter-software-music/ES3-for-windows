@@ -412,6 +412,13 @@ void WaveDial::draw (Graphics& g)
     dialKnob (g, centre, 180.0f + 30.0f * (fixed >= 0 ? (float) fixed : v));
 }
 
+void WaveDial::mouseUp (const juce::MouseEvent& e)
+{
+    const bool clickedName = dragging == digi && ! e.mouseWasDraggedSinceMouseDown();
+    ParamControl::mouseUp (e);
+    if (clickedName) digiwaveMenu();
+}
+
 void WaveDial::digiwaveMenu()
 {
     services.commands().digiwaveMenu (osc, menuOptions (nameArea()));
@@ -421,7 +428,7 @@ void WaveDial::mouseDown (const juce::MouseEvent& e)
 {
     const auto p = at (e);
     if (e.mods.isPopupMenu()) { if (paramAt (p) == digi) digiwaveMenu(); else ParamControl::mouseDown (e); return; }
-    if (paramAt (p) == digi)                                   // o nome seleciona a Digiwave; arrastar troca de onda
+    if (paramAt (p) == digi)                                   // o nome poe a Digiwave em uso; arrastar troca de onda, um clique abre a lista
     {
         if (index (param) != 0 || value (param) > 0.5f) setOnce (param, 0.0f);
         ParamControl::mouseDown (e);

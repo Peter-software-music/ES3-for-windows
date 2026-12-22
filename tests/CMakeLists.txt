@@ -60,7 +60,7 @@ if(ES3_BUILD_PLUGIN)
         set_target_properties(${name} PROPERTIES COMPILE_DEFINITIONS "${definitions}")
     endfunction()
 
-    es3_add_plugin_tool(es3_plugin_tests PluginTests.cpp InterfaceTests.cpp)
+    es3_add_plugin_tool(es3_plugin_tests PluginTests.cpp LibraryTests.cpp InterfaceTests.cpp PluginTestTools.h)
     target_link_libraries(es3_plugin_tests PRIVATE Catch2::Catch2)
     es3_add_test(plugin es3_plugin_tests "~[interface]")
     es3_add_test(interface es3_plugin_tests "[interface]")

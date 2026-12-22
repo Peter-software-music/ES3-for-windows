@@ -48,7 +48,7 @@ private:
 
     std::vector<Option> options;
     Backdrop backdrop { [this] (Graphics& g) { drawBackdrop (g); } };
-    struct Seen { int voices = 0, size = 0, presets = 0, waves = 0, rate = 0; bool es2 = false; es3::Quality quality = es3::Quality::Default; bool operator== (const Seen&) const = default; } seen;
+    struct Seen { int voices = 0, size = 0, presets = 0, waves = 0, rate = 0, load = 0; bool es2 = false; es3::Quality quality = es3::Quality::Default; bool operator== (const Seen&) const = default; } seen;
     int waveRevision = -1;
 };
 

@@ -3,18 +3,19 @@
 //
 // As ondas do ES2 sao reconhecidas pelos nomes, em qualquer pasta, e formam um banco proprio ("es2") na ordem
 // original: e nele que os presets ".pst" procuram suas ondas, e ele passa a ser o banco padrao dos sons novos.
+// Quem usa as ondas (cada ES3 aberto) e avisado quando a pasta muda, mesmo com a janela fechada.
 #pragma once
 
 #include <map>
 #include <memory>
 
-#include <juce_core/juce_core.h>
+#include <juce_events/juce_events.h>
 
 #include "ImportSource.h"
 #include "dsp/DigiwaveImport.h"
 #include "presets/Preset.h"
 
-class DigiwaveLibrary
+class DigiwaveLibrary final : public juce::ChangeBroadcaster
 {
 public:
     struct Wave
