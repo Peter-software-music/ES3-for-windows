@@ -83,7 +83,7 @@ bool ImportSource::read (const Item& item, juce::MemoryBlock& data, juce::int64 
     if (e == nullptr || e->uncompressedSize > limit) return false;
     const std::unique_ptr<juce::InputStream> in (zip->createStreamForEntry (item.zipIndex));
     if (in == nullptr) return false;
-    in->readIntoMemoryBlock (data, (ssize_t) limit + 1);             // o tamanho anunciado pelo ZIP pode ser falso
+    in->readIntoMemoryBlock (data, (juce::pointer_sized_int) (limit + 1));             // o tamanho anunciado pelo ZIP pode ser falso
     return (juce::int64) data.getSize() <= limit;
 }
 

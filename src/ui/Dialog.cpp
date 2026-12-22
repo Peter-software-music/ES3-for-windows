@@ -197,7 +197,7 @@ void Dialog::paint (Graphics& g)
         text (g, "Peter Afton", { x, y + 12.0f }, 9.4f, strong, Face::VectorBold, Align::Left);
         text (g, say ("criador geral", "creator"), { x + 104.0f, y + 12.6f }, 6.8f, soft, Face::Vector, Align::Left);
         text (g, "Adriel Gibran", { x, y + 34.0f }, 9.4f, strong, Face::VectorBold, Align::Left);
-        text (g, say ("programador e cocriador", "programmer and co-creator"), { x + 104.0f, y + 34.6f }, 6.8f, soft, Face::Vector, Align::Left);
+        text (g, say ("programador e co-criador", "programmer and co-creator"), { x + 104.0f, y + 34.6f }, 6.8f, soft, Face::Vector, Align::Left);
         g.setColour (metal (0xff7598a4));
         g.fillRect (px (Rect (plate.getX() + kMargin, y + 52.0f, plate.getWidth() - 2 * kMargin, one)));
         y += kAboutTop;

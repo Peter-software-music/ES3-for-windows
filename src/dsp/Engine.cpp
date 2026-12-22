@@ -143,8 +143,8 @@ void Engine::updateShared()
     shared.globalEnv1 = target.i (P::Env1Mode) != (int) Env1Mode::Poly;
     if (shared.globalEnv1) set (Source::Env1, env1.value());
 
-    const float up = target[P::BendUp], down = target[P::BendDown] < 0.0f ? up : target[P::BendDown];
-    shared.bend = bendNow >= 0.0f ? bendNow * up : bendNow * down;
+    const float upwards = target[P::BendUp], downwards = target[P::BendDown] < 0.0f ? upwards : target[P::BendDown];
+    shared.bend = bendNow * (bendNow >= 0.0f ? upwards : downwards);
 
     // ---- osciladores
     // desligado, um oscilador tambem deixa de alimentar o FM e o Ring; so o relogio do sync continua
@@ -412,14 +412,14 @@ void Engine::controller (int number, int value)
 
     if (number == 64)
     {
-        const bool down = value >= 64;
-        if (pedal && ! down)
+        const bool pressed = value >= 64;
+        if (pedal && ! pressed)
         {
             pedal = false;
             for (int i = numKeys - 1; i >= 0; --i)
                 if (i < numKeys && ! keys[(size_t) i].down) noteOff (keys[(size_t) i].note);
         }
-        pedal = down;
+        pedal = pressed;
     }
     else if (number == 120) allSoundOff();
     else if (number == 121)

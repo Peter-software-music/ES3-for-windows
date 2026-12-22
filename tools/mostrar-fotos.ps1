@@ -1,6 +1,7 @@
 # Escreve no registro da execucao as fotos tiradas no Windows, como texto (base64 de um JPEG), para conferir o resultado
 # sem baixar o pacote.
 param ([Parameter (Mandatory)] [string] $Pasta)
+if (-not (Test-Path $Pasta)) { "nenhuma foto foi tirada"; exit 0 }
 Add-Type -AssemblyName System.Drawing
 $jpeg = [System.Drawing.Imaging.ImageCodecInfo]::GetImageEncoders() | Where-Object MimeType -eq "image/jpeg"
 $opcoes = [System.Drawing.Imaging.EncoderParameters]::new(1)

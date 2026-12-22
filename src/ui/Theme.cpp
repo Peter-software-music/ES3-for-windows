@@ -710,7 +710,7 @@ void icon (Graphics& g, Icon type, Point c, float w, float h, Colour colour, flo
     auto snap = [&] (float v) { return odd ? px.mid (v) : px (v); };
     Path p;
     auto place = [&] (float x, float y) { return Point (snap (c.x + x * 0.5f * w), snap (c.y - y * 0.5f * h)); };
-    auto line = [&] (std::initializer_list<std::pair<float, float>> points)
+    auto line = [&] (std::initializer_list<Point> points)
     {
         bool first = true;
         for (auto [x, y] : points)
@@ -719,7 +719,7 @@ void icon (Graphics& g, Icon type, Point c, float w, float h, Colour colour, flo
             first = false;
         }
     };
-    auto smoothLine = [&] (std::initializer_list<std::pair<float, float>> points)       // curva passando pelos pontos
+    auto smoothLine = [&] (std::initializer_list<Point> points)       // curva passando pelos pontos
     {
         Point last; bool first = true;
         for (auto [x, y] : points)

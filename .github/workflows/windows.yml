@@ -112,7 +112,7 @@ jobs:
       - name: Compilar o VST3, o programa independente e os testes
         run: |
           ccache --zero-stats | Out-Null
-          cmake --build build
+          cmake --build build -- -k 0
           $codigo = $LASTEXITCODE
           ccache --show-stats
           exit $codigo
