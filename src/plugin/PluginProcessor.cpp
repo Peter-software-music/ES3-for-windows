@@ -1,5 +1,8 @@
 #include "PluginProcessor.h"
 
+#include "ES3Assets.h"
+#include "ui/Editor.h"
+
 namespace
 {
 const char* groupName (es3::Group g)
@@ -22,7 +25,8 @@ constexpr int kStateVersion = 1;
 }
 
 ES3Processor::ES3Processor()
-    : AudioProcessor (BusesProperties().withOutput ("Output", juce::AudioChannelSet::stereo(), true))
+    : AudioProcessor (BusesProperties().withInput ("Side Chain", juce::AudioChannelSet::stereo(), false)
+                                       .withOutput ("Output", juce::AudioChannelSet::stereo(), true))
 {
     // A ordem dos parametros segue a tabela; os grupos apenas organizam a lista exibida pelo host.
     std::map<es3::Group, std::unique_ptr<juce::AudioProcessorParameterGroup>> groups;
@@ -41,18 +45,32 @@ ES3Processor::ES3Processor()
         group->addChild (std::move (p));
     }
     for (auto g : order) addParameterGroup (std::move (groups[g]));
+
+    auto b = std::make_unique<juce::AudioParameterBool> (juce::ParameterID { "bypass", 1 }, "Bypass", false);
+    bypass = b.get();
+    addParameter (b.release());
+
+    presetManager = std::make_unique<PresetManager> (*this);
+
+    if (juce::JUCEApplicationBase::isStandaloneApp())       // janela de audio e MIDI do programa independente em portugues
+        juce::LocalisedStrings::setCurrentMappings (new juce::LocalisedStrings (juce::String::fromUTF8 (ES3Assets::portugues_txt, ES3Assets::portugues_txtSize), false));
 }
 
 // ==================================================================== audio
 bool ES3Processor::isBusesLayoutSupported (const BusesLayout& layout) const
 {
-    return layout.getMainOutputChannelSet() == juce::AudioChannelSet::stereo();
+    const auto side = layout.getChannelSet (true, 0);
+    return layout.getMainOutputChannelSet() == juce::AudioChannelSet::stereo()
+        && (side.isDisabled() || side == juce::AudioChannelSet::mono() || side == juce::AudioChannelSet::stereo());
 }
 
-void ES3Processor::prepareToPlay (double sampleRate, int)
+void ES3Processor::prepareToPlay (double sampleRate, int maximumBlockSize)
 {
     engine.setPatch (getPatch());
     engine.prepare (sampleRate);
+    sideChain.setSize (2, juce::jmax (1, maximumBlockSize));
+    fadeStep = (float) (1.0 / (0.005 * sampleRate));
+    outputGain = bypass->get() ? 0.0f : 1.0f;
 }
 
 void ES3Processor::reset() { engine.reset(); }
@@ -70,20 +88,49 @@ void ES3Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
                 engine.setTempo (*bpm);
 
     const int total = buffer.getNumSamples();
+
+    // a entrada auxiliar ocupa os mesmos canais da saida: copia antes de escrever
+    const float* side[2] { nullptr, nullptr };
+    if (const auto input = getBusBuffer (buffer, true, 0); input.getNumChannels() > 0 && total <= sideChain.getNumSamples())
+        for (int c = 0; c < 2; ++c)
+        {
+            sideChain.copyFrom (c, 0, input, juce::jmin (c, input.getNumChannels() - 1), 0, total);
+            side[c] = sideChain.getReadPointer (c);
+        }
+
+    uiMidiFifo.read (uiMidiFifo.getNumReady()).forEach ([this] (int i) { handleMidi (uiMidi[(size_t) i].data(), 3); });
+
     float* left = buffer.getWritePointer (0);
     float* right = buffer.getWritePointer (buffer.getNumChannels() > 1 ? 1 : 0);
-
     int position = 0;
+    auto renderTo = [&] (int end)
+    {
+        engine.render (left + position, right + position, end - position,
+                       side[0] != nullptr ? side[0] + position : nullptr, side[1] != nullptr ? side[1] + position : nullptr);
+        position = end;
+    };
     for (const auto meta : midi)
     {
-        const int offset = juce::jlimit (position, total, meta.samplePosition);
-        engine.render (left + position, right + position, offset - position);
-        position = offset;
-
+        renderTo (juce::jlimit (position, total, meta.samplePosition));
         handleMidi (meta.data, meta.numBytes);
     }
-    engine.render (left + position, right + position, total - position);
+    renderTo (total);
     midi.clear();
+    for (int c = 2; c < buffer.getNumChannels(); ++c) buffer.clear (c, 0, total);
+
+    const float goal = bypass->get() ? 0.0f : 1.0f;
+    if (outputGain != goal || goal < 1.0f)
+        for (int i = 0; i < total; ++i)
+        {
+            outputGain = goal > outputGain ? juce::jmin (goal, outputGain + fadeStep) : juce::jmax (goal, outputGain - fadeStep);
+            left[i] *= outputGain;
+            right[i] *= outputGain;
+        }
+}
+
+void ES3Processor::queueMidi (juce::uint8 status, juce::uint8 data1, juce::uint8 data2)
+{
+    uiMidiFifo.write (1).forEach ([&] (int i) { uiMidi[(size_t) i] = { status, data1, data2 }; });
 }
 
 // Le os bytes diretamente: criar um juce::MidiMessage poderia alocar memoria para mensagens longas.
@@ -109,7 +156,12 @@ void ES3Processor::handleMidi (const juce::uint8* d, int size)
 }
 
 // ==================================================================== interface
-juce::AudioProcessorEditor* ES3Processor::createEditor() { return new juce::GenericAudioProcessorEditor (*this); }
+juce::AudioProcessorEditor* ES3Processor::createEditor() { return new ES3Editor (*this); }
+
+ES3Processor::PresetInfo ES3Processor::presetInfo() const      { const juce::ScopedLock l (infoLock); return currentPreset; }
+void ES3Processor::setPresetInfo (PresetInfo p)                { const juce::ScopedLock l (infoLock); currentPreset = std::move (p); }
+ES3Processor::UiState ES3Processor::uiState() const            { const juce::ScopedLock l (infoLock); return ui; }
+void ES3Processor::setUiState (UiState s)                      { const juce::ScopedLock l (infoLock); ui = s; }
 
 // ==================================================================== parametros
 es3::Patch ES3Processor::getPatch() const
@@ -134,6 +186,25 @@ void ES3Processor::getStateInformation (juce::MemoryBlock& dest)
     auto* params = xml.createNewChildElement ("params");
     for (auto* p : parameters)
         params->setAttribute (juce::Identifier (juce::String (p->info.id)), juce::String (p->get(), 9));
+
+    const auto preset = presetInfo();
+    auto* p = xml.createNewChildElement ("preset");
+    p->setAttribute ("name", preset.name);
+    p->setAttribute ("category", preset.category);
+    p->setAttribute ("factory", preset.factory);
+    for (const auto& [key, value] : preset.unknown)
+    {
+        auto* e = p->createNewChildElement ("extra");
+        e->setAttribute ("key", juce::String (key));
+        e->setAttribute ("value", juce::String (value));
+    }
+
+    const auto view = uiState();
+    auto* u = xml.createNewChildElement ("ui");
+    u->setAttribute ("scale", view.scale);
+    u->setAttribute ("router", view.routerPage);
+    u->setAttribute ("rnd_group", view.rndGroup);
+    u->setAttribute ("rnd_amount", view.rndAmount);
     copyXmlToBinary (xml, dest);
 }
 
@@ -148,6 +219,24 @@ void ES3Processor::setStateInformation (const void* data, int size)
             if (params->hasAttribute (juce::String (es3::spec (i).id)))
                 p[i] = es3::constrain (es3::spec (i), (float) params->getDoubleAttribute (juce::String (es3::spec (i).id)));
     setPatch (p);
+
+    PresetInfo preset;
+    if (const auto* e = xml->getChildByName ("preset"))
+    {
+        preset.name = e->getStringAttribute ("name");
+        preset.category = e->getStringAttribute ("category");
+        preset.factory = e->getBoolAttribute ("factory");
+        for (const auto* extra : e->getChildWithTagNameIterator ("extra"))
+            preset.unknown.emplace_back (extra->getStringAttribute ("key").toStdString(), extra->getStringAttribute ("value").toStdString());
+    }
+    setPresetInfo (std::move (preset));
+
+    if (const auto* u = xml->getChildByName ("ui"))
+    {
+        const UiState d;
+        setUiState ({ juce::jlimit (0.0f, 4.0f, (float) u->getDoubleAttribute ("scale", d.scale)), u->getBoolAttribute ("router", d.routerPage),
+                      u->getIntAttribute ("rnd_group", d.rndGroup), juce::jlimit (0.0f, 1.0f, (float) u->getDoubleAttribute ("rnd_amount", d.rndAmount)) });
+    }
 }
 
 juce::AudioProcessor* JUCE_CALLTYPE createPluginFilter() { return new ES3Processor(); }

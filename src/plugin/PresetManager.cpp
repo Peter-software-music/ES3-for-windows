@@ -1,0 +1,131 @@
+#include "PresetManager.h"
+
+#include "ES3Assets.h"
+#include "PluginProcessor.h"
+#include "presets/PstReader.h"
+
+namespace
+{
+juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.data(), (int) s.size()); }
+}
+
+PresetManager::PresetManager (ES3Processor& p) : processor (p) { rescan(); }
+
+juce::File PresetManager::userFolder()
+{
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("ES3").getChildFile ("Presets");
+}
+
+void PresetManager::rescan()
+{
+    list.clear();
+    std::string error;
+    for (auto& p : es3::readPresets (std::string (ES3Assets::fabrica_es3bank, (size_t) ES3Assets::fabrica_es3bankSize), error))
+    {
+        Entry e;
+        e.name = utf8 (p.name);
+        e.category = utf8 (p.category);
+        e.factory = true;
+        e.preset = std::move (p);
+        list.push_back (std::move (e));
+    }
+    jassert (error.empty());
+
+    auto files = userFolder().findChildFiles (juce::File::findFiles, true, "*.es3");
+    files.sort();
+    for (const auto& f : files)
+    {
+        Entry e;
+        e.name = f.getFileNameWithoutExtension();
+        const auto folder = f.getParentDirectory();
+        e.category = folder == userFolder() ? juce::String() : folder.getFileName();
+        e.file = f;
+        list.push_back (std::move (e));
+    }
+}
+
+int PresetManager::currentIndex() const
+{
+    const auto info = processor.presetInfo();
+    for (size_t i = 0; i < list.size(); ++i)
+        if (list[i].name == info.name && list[i].factory == info.factory) return (int) i;
+    return -1;
+}
+
+void PresetManager::apply (const es3::Preset& p, const juce::String& name, const juce::String& category)
+{
+    processor.setPatch (p.patch);
+    processor.setPresetInfo ({ name, category, false, p.unknown });
+}
+
+juce::Result PresetManager::load (int index)
+{
+    if (! juce::isPositiveAndBelow (index, (int) list.size())) return juce::Result::fail ("Preset inexistente.");
+    const auto e = list[(size_t) index];
+    if (! e.factory) return loadFile (e.file);
+    processor.setPatch (e.preset.patch);
+    processor.setPresetInfo ({ e.name, e.category, true, {} });
+    return juce::Result::ok();
+}
+
+juce::Result PresetManager::loadFile (const juce::File& f)
+{
+    juce::MemoryBlock data;
+    if (f.getSize() > 4 * 1024 * 1024 || ! f.loadFileAsData (data))
+        return juce::Result::fail (juce::String::fromUTF8 ("Não foi possível abrir o arquivo:\n") + f.getFullPathName());
+    std::string error;
+    const auto presets = es3::readPresets (data.toString().toStdString(), error);
+    if (presets.empty()) return juce::Result::fail (f.getFileName() + ":\n" + utf8 (error));
+    apply (presets.front(), f.getFileNameWithoutExtension(), utf8 (presets.front().category));
+    return juce::Result::ok();
+}
+
+juce::Result PresetManager::save (const juce::File& f, const juce::String& category)
+{
+    es3::Preset p;
+    p.name = f.getFileNameWithoutExtension().toStdString();
+    p.category = category.toStdString();
+    p.patch = processor.getPatch();
+    p.unknown = processor.presetInfo().unknown;
+    const auto text = es3::writePreset (p);
+
+    if (const auto r = f.getParentDirectory().createDirectory(); r.failed()) return r;
+    if (! f.replaceWithData (text.data(), text.size()))              // grava em arquivo temporario e troca no fim
+        return juce::Result::fail (juce::String::fromUTF8 ("Não foi possível gravar:\n") + f.getFullPathName());
+    processor.setPresetInfo ({ f.getFileNameWithoutExtension(), category, false, p.unknown });
+    rescan();
+    return juce::Result::ok();
+}
+
+void PresetManager::step (int direction)
+{
+    if (list.empty()) return;
+    const int n = (int) list.size(), now = currentIndex();
+    int next = now < 0 ? (direction > 0 ? 0 : n - 1) : (now + direction + n) % n;
+    for (int tries = 0; tries < n && load (next).failed(); ++tries) next = (next + direction + n) % n;      // pula arquivos danificados
+}
+
+void PresetManager::reset()
+{
+    processor.setPatch (es3::Patch());
+    processor.setPresetInfo ({});
+}
+
+juce::Result PresetManager::inspectPst (const juce::File& f, juce::String& summary, juce::File& report)
+{
+    juce::MemoryBlock data;
+    if (f.getSize() > 16 * 1024 * 1024 || ! f.loadFileAsData (data))
+        return juce::Result::fail (juce::String::fromUTF8 ("Não foi possível abrir o arquivo:\n") + f.getFullPathName());
+    es3::PstFile pst;
+    std::string error;
+    if (! es3::readPst (static_cast<const std::uint8_t*> (data.getData()), data.getSize(), pst, error))
+        return juce::Result::fail (f.getFileName() + ":\n" + utf8 (error));
+
+    const auto folder = userFolder().getParentDirectory().getChildFile ("Relatorios PST");
+    if (const auto r = folder.createDirectory(); r.failed()) return r;
+    report = folder.getChildFile (f.getFileNameWithoutExtension() + ".txt");
+    if (! report.replaceWithText (utf8 (es3::describePst (pst, f.getFileName().toStdString()))))
+        return juce::Result::fail (juce::String::fromUTF8 ("Não foi possível gravar o relatório."));
+    summary = "Plug-in " + juce::String (pst.pluginId) + ", " + juce::String ((int) pst.values.size()) + juce::String::fromUTF8 (" parâmetros.");
+    return juce::Result::ok();
+}

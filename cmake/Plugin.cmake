@@ -19,7 +19,33 @@ juce_add_plugin(ES3
     NEEDS_CURL               FALSE
     NEEDS_WEB_BROWSER        FALSE)
 
+# Fontes livres e presets de fabrica ficam dentro do proprio plugin: nao ha arquivos soltos para perder.
+juce_add_binary_data(ES3Assets
+    HEADER_NAME ES3Assets.h
+    NAMESPACE   ES3Assets
+    SOURCES
+        ${PROJECT_SOURCE_DIR}/resources/fonts/SairaCondensed-Medium.ttf
+        ${PROJECT_SOURCE_DIR}/resources/fonts/ShareTech-Regular.ttf
+        ${PROJECT_SOURCE_DIR}/resources/fonts/Vera.ttf
+        ${PROJECT_SOURCE_DIR}/resources/fonts/VeraBd.ttf
+        ${PROJECT_SOURCE_DIR}/resources/presets/fabrica.es3bank
+        ${PROJECT_SOURCE_DIR}/resources/portugues.txt)
+set_target_properties(ES3Assets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
+
 target_sources(ES3 PRIVATE
+    src/ui/Background.cpp
+    src/ui/Controls.cpp
+    src/ui/Controls.h
+    src/ui/Editor.cpp
+    src/ui/Editor.h
+    src/ui/Panel.cpp
+    src/ui/Panel.h
+    src/ui/Theme.cpp
+    src/ui/Theme.h
+    src/ui/VectorRouter.cpp
+    src/ui/VectorRouter.h
+    src/plugin/PresetManager.cpp
+    src/plugin/PresetManager.h
     src/plugin/PluginProcessor.cpp
     src/plugin/PluginProcessor.h
     src/plugin/PluginParameter.h)
@@ -40,6 +66,7 @@ target_compile_definitions(ES3 PUBLIC
 target_link_libraries(ES3
     PRIVATE
         es3_core
+        ES3Assets
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags)

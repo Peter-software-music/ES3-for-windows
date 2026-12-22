@@ -12,12 +12,12 @@ e não é afiliado à Apple. "ES2" e "Logic Pro" são marcas da Apple Inc., cita
 | Parte | Conteúdo | Situação |
 |---|---|---|
 | 1 | Estrutura, parâmetros, plugin VST3 e standalone, testes, compilação automática no Windows | pronta |
-| 2 | Polifonia, modos de teclado, MIDI | pendente |
-| 3 | Osciladores, sync, ring, FM, mistura triangular | pendente |
-| 4 | Filtros, envelopes, LFOs | pendente |
-| 5 | Matriz de modulação e síntese vetorial | pendente |
-| 6 | Efeitos | pendente |
-| 7 | Interface clássica | pendente |
+| 2 | Polifonia, modos de teclado, MIDI | pronta |
+| 3 | Osciladores, sync, ring, FM, mistura triangular | pronta |
+| 4 | Filtros, envelopes, LFOs | pronta |
+| 5 | Matriz de modulação e síntese vetorial | pronta |
+| 6 | Efeitos | pronta |
+| 7 | Interface clássica | pronta |
 | 8 | Presets, instalador, documentação final | pendente |
 
 ## Licença

@@ -1,5 +1,7 @@
 #include "Parameters.h"
 
+#include "../dsp/Digiwaves.h"
+
 #include <algorithm>
 #include <cctype>
 #include <cmath>
@@ -81,7 +83,7 @@ std::vector<ParamSpec> buildTable()
     toggle  (Unison,    "unison",     "Unison",     Group::Global, false);
     choice  (P::OscStart,"osc_start", "Osc Start",  Group::Global, { "free", "soft", "hard" }, 0);
     toggle  (FltReset,  "flt_reset",  "Flt Reset",  Group::Global, false);
-    flt     (Volume,    "volume",     "Volume",     Group::Amp, -60.0f, 6.0f, -3.0f, Unit::Decibels, true, 2.2f);
+    flt     (Volume,    "volume",     "Volume",     Group::Amp, -60.0f, 6.0f, -3.0f, Unit::Decibels, true, 1.913f);      // 0 dB cai em +90 graus, como no manual
 
     // ---- osciladores
     for (int o = 0; o < kNumOscs; ++o)
@@ -457,7 +459,7 @@ std::string valueToText (int index, float v)
         case Unit::LoopCount:    return v > 10.5f ? std::string ("infinite") : fmt ("%.0f", v);
         case Unit::TimeScale:    return fmt ("%.0f%%", 100.0 * std::pow (10.0, (double) v));
         case Unit::CtrlNumber:   { const int cc = (int) std::lround (v); const std::string n = ccName (cc); return std::to_string (cc) + (n.empty() ? "" : " " + n); }
-        case Unit::Digiwave:
+        case Unit::Digiwave:     return digiwaveNames()[(size_t) std::clamp ((int) std::lround (v), 1, kNumDigiwaves) - 1];
         case Unit::Voices:
         case Unit::None:         break;
     }
@@ -522,6 +524,9 @@ bool textToValue (int index, const std::string& input, float& result)
             return hasNumber ? done (n) : false;
         case Unit::BendDown:     if (contains (text, "link")) return done (-1.0f); return hasNumber ? done (n) : false;
         case Unit::LoopCount:    if (contains (text, "inf")) return done (11.0f); return hasNumber ? done (n) : false;
+        case Unit::Digiwave:
+            for (int i = 0; i < kNumDigiwaves; ++i) if (lower (digiwaveNames()[(size_t) i]) == text) return done ((float) i + 1);
+            return hasNumber && text.find_first_not_of ("0123456789") == std::string::npos ? done (n) : false;
         case Unit::TimeScale:    return hasNumber && n > 0 ? done (std::log10 (n / 100.0f)) : false;
         default:                 return hasNumber ? done (n) : false;
     }
