@@ -1,6 +1,6 @@
 #include "PluginProcessor.h"
 
-#include "ES3Assets.h"
+#include "Text.h"
 #include "ui/Editor.h"
 
 namespace
@@ -21,7 +21,7 @@ const char* groupName (es3::Group g)
     return "Other";
 }
 
-constexpr int kStateVersion = 1;
+constexpr int kStateVersion = 2;       // 1 = versao 1.0.0: escala antiga do Aliasing, so Digiwaves nativas
 }
 
 ES3Processor::ES3Processor()
@@ -50,10 +50,19 @@ ES3Processor::ES3Processor()
     bypass = b.get();
     addParameter (b.release());
 
+    for (int o = 0; o < es3::kNumOscs; ++o)
+    {
+        auto& p = param (es3::P::osc (o, es3::P::ODigi));
+        p.describe = [this, o] (float v) { return digiwaveName (o, juce::roundToInt (v)); };
+        p.understand = [this, o] (const juce::String& typed, float& v)
+        {
+            for (int n = 1; n <= digiwaveCount (o); ++n)
+                if (digiwaveName (o, n).equalsIgnoreCase (typed)) { v = (float) n; return true; }
+            return false;
+        };
+    }
+    chosenQuality = settings->get().quality;
     presetManager = std::make_unique<PresetManager> (*this);
-
-    if (juce::JUCEApplicationBase::isStandaloneApp())       // janela de audio e MIDI do programa independente em portugues
-        juce::LocalisedStrings::setCurrentMappings (new juce::LocalisedStrings (juce::String::fromUTF8 (ES3Assets::portugues_txt, ES3Assets::portugues_txtSize), false));
 }
 
 // ==================================================================== audio
@@ -64,8 +73,17 @@ bool ES3Processor::isBusesLayoutSupported (const BusesLayout& layout) const
         && (side.isDisabled() || side == juce::AudioChannelSet::mono() || side == juce::AudioChannelSet::stereo());
 }
 
+// Bancos de Digiwaves e qualidade escolhidos na interface. "HQ ao exportar" so age quando o host avisa que nao esta em tempo real.
+void ES3Processor::prepareEngine (const BankHandover::Block& block)
+{
+    for (int o = 0; o < es3::kNumOscs; ++o) engine.setBank (o, block.bank (o));
+    engine.setQuality (isNonRealtime() && settings->hqOffline() ? es3::Quality::HQ : chosenQuality.load (std::memory_order_relaxed));
+}
+
 void ES3Processor::prepareToPlay (double sampleRate, int maximumBlockSize)
 {
+    const BankHandover::Block scope (banks);
+    prepareEngine (scope);
     engine.setPatch (getPatch());
     engine.prepare (sampleRate);
     sideChain.setSize (2, juce::jmax (1, maximumBlockSize));
@@ -73,11 +91,18 @@ void ES3Processor::prepareToPlay (double sampleRate, int maximumBlockSize)
     outputGain = bypass->get() ? 0.0f : 1.0f;
 }
 
-void ES3Processor::reset() { engine.reset(); }
+void ES3Processor::reset()
+{
+    const BankHandover::Block scope (banks);
+    prepareEngine (scope);
+    engine.reset();
+}
 
 void ES3Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer& midi)
 {
     juce::ScopedNoDenormals noDenormals;
+    const BankHandover::Block scope (banks);
+    prepareEngine (scope);
 
     if (! loadingPatch.load (std::memory_order_acquire))
         engine.setPatch (getPatch());
@@ -178,14 +203,209 @@ void ES3Processor::setPatch (const es3::Patch& p)
     loadingPatch.store (false, std::memory_order_release);
 }
 
+void ES3Processor::setSound (const es3::Patch& p, const Waves& waves)
+{
+    auto q = p;
+    {
+        const juce::ScopedLock l (waveLock);
+        for (int o = 0; o < es3::kNumOscs; ++o)
+            q[es3::P::osc (o, es3::P::ODigi)] = (float) assignDigiwave (o, waves[(size_t) o], p.i (es3::P::osc (o, es3::P::ODigi)));
+    }
+    setPatch (q);
+}
+
+void ES3Processor::setQuality (es3::Quality q)
+{
+    if (chosenQuality.exchange (q) == q) return;
+    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));      // o projeto tem algo novo a salvar
+}
+
+// ==================================================================== Digiwaves
+int ES3Processor::assignDigiwave (int osc, const es3::DigiwaveRef& ref, int number)
+{
+    auto& slot = slots[(size_t) osc];
+    slot = { ref, juce::jlimit (1, es3::kNumDigiwaves, number), false };
+    BankHandover::Bank tables;
+    if (ref.bank.empty())
+    {
+        const auto& names = es3::digiwaveNames();
+        for (int i = 0; i < es3::kNumDigiwaves; ++i) if (names[(size_t) i] == ref.wave) slot.number = i + 1;
+    }
+    else if (auto found = library->find (ref); found.tables != nullptr)
+    {
+        tables = std::move (found.tables);
+        slot.number = juce::jlimit (0, tables->count() - 1, found.index) + 1;
+    }
+    else
+    {
+        // ondas do ES2 tem uma substituta nativa; no lugar das outras toca uma senoide, a primeira onda nativa
+        slot.missing = true;
+        slot.number = ref.bank == es3::kEs2Bank ? es3::nativeForEs2 (es3::es2DigiwaveNumber (ref.wave)) + 1 : 1;
+    }
+    banks.publish (osc, std::move (tables));
+    return slot.number;
+}
+
+// O nome acompanha o parametro: arrastar ou automatizar troca de onda dentro do banco em uso.
+es3::DigiwaveRef ES3Processor::digiwaveNow (int osc) const
+{
+    const auto& slot = slots[(size_t) osc];
+    const int number = juce::jmax (1, juce::roundToInt (param (es3::P::osc (osc, es3::P::ODigi)).get()));
+    if (const auto& tables = banks.owner (osc); tables != nullptr) return { slot.ref.bank, tables->name (juce::jmin (number, tables->count()) - 1) };
+    if (slot.missing && number == slot.number) return slot.ref;                  // ninguem mexeu: continua esperando a onda original
+    return { {}, es3::digiwaveNames()[(size_t) juce::jmin (number, es3::kNumDigiwaves) - 1] };
+}
+
+es3::DigiwaveRef ES3Processor::digiwave (int osc) const { const juce::ScopedLock l (waveLock); return digiwaveNow (osc); }
+
+bool ES3Processor::digiwaveMissing (int osc) const
+{
+    const juce::ScopedLock l (waveLock);
+    const auto& slot = slots[(size_t) osc];
+    return slot.missing && slot.number == juce::roundToInt (param (es3::P::osc (osc, es3::P::ODigi)).get());
+}
+
+int ES3Processor::digiwaveCount (int osc) const
+{
+    const juce::ScopedLock l (waveLock);
+    const auto& tables = banks.owner (osc);
+    return tables != nullptr ? tables->count() : es3::kNumDigiwaves;
+}
+
+juce::String ES3Processor::digiwaveName (int osc, int number) const
+{
+    const juce::ScopedLock l (waveLock);
+    const auto& tables = banks.owner (osc);
+    if (tables != nullptr) return utf8 (tables->name (juce::jlimit (1, tables->count(), number) - 1));
+    if (const auto& slot = slots[(size_t) osc]; slot.missing && slot.number == number) return utf8 (slot.ref.wave);
+    return utf8 (es3::digiwaveNames()[(size_t) juce::jlimit (1, es3::kNumDigiwaves, number) - 1]);
+}
+
+void ES3Processor::setDigiwave (int osc, const es3::DigiwaveRef& ref)
+{
+    auto& p = param (es3::P::osc (osc, es3::P::ODigi));
+    int number = 1;
+    {
+        const juce::ScopedLock l (waveLock);
+        number = assignDigiwave (osc, ref, juce::roundToInt (p.get()));
+    }
+    p.beginChangeGesture();
+    p.setFromUi ((float) number);
+    p.endChangeGesture();
+    updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withParameterInfoChanged (true).withNonParameterStateChanged (true));
+}
+
+ES3Processor::Waves ES3Processor::withDefaultBank (const es3::Patch& p, Waves waves)
+{
+    if (library->hasEs2())
+        for (int o = 0; o < es3::kNumOscs; ++o)
+            if (auto& w = waves[(size_t) o]; p.i (es3::P::osc (o, es3::P::OWave)) != (int) es3::Osc23Shape::Digi && w.bank.empty() && p.i (es3::P::osc (o, es3::P::ODigi)) == 1)
+                w = { es3::kEs2Bank, es3::es2DigiwaveNames()[0] };
+    return waves;
+}
+
+void ES3Processor::updateDigiwaves()
+{
+    const auto patch = getPatch();
+    Waves waves;
+    for (int o = 0; o < es3::kNumOscs; ++o) waves[(size_t) o] = digiwave (o);
+    waves = withDefaultBank (patch, waves);
+    for (int o = 0; o < es3::kNumOscs; ++o)
+    {
+        int number = 1;
+        {
+            const juce::ScopedLock l (waveLock);
+            number = assignDigiwave (o, waves[(size_t) o], patch.i (es3::P::osc (o, es3::P::ODigi)));
+            banks.collect();
+        }
+        param (es3::P::osc (o, es3::P::ODigi)).setFromUi ((float) number);
+    }
+}
+
+// ==================================================================== Compare
+ES3Processor::Sound ES3Processor::soundNow() const
+{
+    Sound s { getPatch(), {} };
+    for (int o = 0; o < es3::kNumOscs; ++o) s.waves[(size_t) o] = digiwave (o);
+    return s;
+}
+
+// O numero da Digiwave depende do que esta importado; o que identifica a onda e o nome.
+bool ES3Processor::differ (const Sound& a, const Sound& b)
+{
+    for (int i = 0; i < es3::kNumParams; ++i)
+        if (a.patch[i] != b.patch[i] && i != es3::P::Osc1Digi && i != es3::P::Osc2Digi && i != es3::P::Osc3Digi) return true;
+    return a.waves != b.waves;
+}
+
+bool ES3Processor::isEdited() const { const juce::ScopedLock l (waveLock); return differ (soundNow(), loaded); }
+
+void ES3Processor::markAsLoaded()
+{
+    const juce::ScopedLock l (waveLock);
+    loaded = soundNow();
+    other.reset();
+    comparing = false;
+}
+
+void ES3Processor::compare()
+{
+    Sound next;
+    {
+        const juce::ScopedLock l (waveLock);
+        const auto heard = soundNow();
+        if (other == nullptr && ! differ (heard, loaded)) return;
+        next = other != nullptr ? *other : loaded;
+        const bool untouched = comparing && ! differ (heard, loaded);          // o original intacto nao precisa ser guardado de novo
+        other = untouched ? nullptr : std::make_unique<Sound> (heard);
+        comparing = ! comparing;
+    }
+    setSound (next.patch, next.waves);
+}
+
 // ==================================================================== estado
+void ES3Processor::write (juce::XmlElement& xml, const Sound& s)
+{
+    auto* params = xml.createNewChildElement ("params");
+    for (int i = 0; i < es3::kNumParams; ++i) params->setAttribute (juce::Identifier (juce::String (es3::spec (i).id)), juce::String (s.patch[i], 9));
+    for (int o = 0; o < es3::kNumOscs; ++o)
+    {
+        auto* e = xml.createNewChildElement ("digiwave");
+        e->setAttribute ("osc", o + 1);
+        e->setAttribute ("bank", utf8 (s.waves[(size_t) o].bank));
+        e->setAttribute ("name", utf8 (s.waves[(size_t) o].wave));
+    }
+}
+
+ES3Processor::Sound ES3Processor::read (const juce::XmlElement& xml, bool version1)
+{
+    Sound s;        // parametros ausentes no projeto salvo ficam no valor padrao
+    if (const auto* params = xml.getChildByName ("params"))
+        for (int i = 0; i < es3::kNumParams; ++i)
+            if (params->hasAttribute (juce::String (es3::spec (i).id)))
+                s.patch[i] = es3::constrain (es3::spec (i), (float) params->getDoubleAttribute (juce::String (es3::spec (i).id)));
+    if (version1) s.patch[es3::P::Aliasing] = es3::aliasingFromVersion1 (s.patch[es3::P::Aliasing]);
+    for (const auto* e : xml.getChildWithTagNameIterator ("digiwave"))
+        if (const int o = e->getIntAttribute ("osc") - 1; juce::isPositiveAndBelow (o, es3::kNumOscs))
+            s.waves[(size_t) o] = { e->getStringAttribute ("bank").toStdString(), e->getStringAttribute ("name").toStdString() };
+    return s;
+}
+
 void ES3Processor::getStateInformation (juce::MemoryBlock& dest)
 {
     juce::XmlElement xml ("ES3");
     xml.setAttribute ("version", kStateVersion);
-    auto* params = xml.createNewChildElement ("params");
-    for (auto* p : parameters)
-        params->setAttribute (juce::Identifier (juce::String (p->info.id)), juce::String (p->get(), 9));
+    xml.setAttribute ("quality", (int) quality());
+    {
+        const juce::ScopedLock l (waveLock);
+        write (xml, soundNow());
+        if (other != nullptr)
+        {
+            auto* second = xml.createNewChildElement ("compare");
+            second->setAttribute ("original", comparing);
+            write (*second, *other);
+        }
+    }
 
     const auto preset = presetInfo();
     auto* p = xml.createNewChildElement ("preset");
@@ -194,6 +414,7 @@ void ES3Processor::getStateInformation (juce::MemoryBlock& dest)
     p->setAttribute ("factory", preset.factory);
     p->setAttribute ("author", preset.author);
     p->setAttribute ("comment", preset.comment);
+    p->setAttribute ("location", preset.location);
     for (const auto& [key, value] : preset.unknown)
     {
         auto* e = p->createNewChildElement ("extra");
@@ -214,13 +435,7 @@ void ES3Processor::setStateInformation (const void* data, int size)
 {
     const auto xml = getXmlFromBinary (data, size);
     if (xml == nullptr || ! xml->hasTagName ("ES3")) return;
-
-    es3::Patch p;   // parametros ausentes no projeto salvo ficam no valor padrao
-    if (const auto* params = xml->getChildByName ("params"))
-        for (int i = 0; i < es3::kNumParams; ++i)
-            if (params->hasAttribute (juce::String (es3::spec (i).id)))
-                p[i] = es3::constrain (es3::spec (i), (float) params->getDoubleAttribute (juce::String (es3::spec (i).id)));
-    setPatch (p);
+    const bool version1 = xml->getIntAttribute ("version", 1) < 2;
 
     PresetInfo preset;
     if (const auto* e = xml->getChildByName ("preset"))
@@ -230,10 +445,22 @@ void ES3Processor::setStateInformation (const void* data, int size)
         preset.factory = e->getBoolAttribute ("factory");
         preset.author = e->getStringAttribute ("author");
         preset.comment = e->getStringAttribute ("comment");
+        preset.location = e->getStringAttribute ("location", preset.factory ? preset.name : juce::String());
         for (const auto* extra : e->getChildWithTagNameIterator ("extra"))
             preset.unknown.emplace_back (extra->getStringAttribute ("key").toStdString(), extra->getStringAttribute ("value").toStdString());
     }
     setPresetInfo (std::move (preset));
+    const auto sound = read (*xml, version1);
+    setSound (sound.patch, sound.waves);
+    chosenQuality = (es3::Quality) juce::jlimit (0, 2, xml->getIntAttribute ("quality", (int) es3::Quality::Default));
+    markAsLoaded();
+    if (const auto* second = xml->getChildByName ("compare"))
+    {
+        const juce::ScopedLock l (waveLock);
+        other = std::make_unique<Sound> (read (*second, false));
+        comparing = second->getBoolAttribute ("original");
+        if (! comparing) loaded = *other;
+    }
 
     if (const auto* u = xml->getChildByName ("ui"))
     {

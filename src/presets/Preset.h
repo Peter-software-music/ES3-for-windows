@@ -34,7 +34,7 @@ constexpr const char* kEs2Bank = "es2";       // as 100 ondas do ES2, quando imp
 struct Preset
 {
     std::string name, category, author, comment;
-    std::string englishName;                                    // so nos presets de fabrica
+    std::string englishName, englishComment;                    // so nos presets de fabrica
     Patch patch;
     std::array<DigiwaveRef, (size_t) kNumOscs> digiwaves;
     std::vector<std::pair<std::string, std::string>> unknown;

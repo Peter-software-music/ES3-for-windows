@@ -1,8 +1,11 @@
 // Ponte entre o host (FL Studio, standalone...) e o motor do ES3.
 #pragma once
 
+#include "BankHandover.h"
+#include "DigiwaveLibrary.h"
 #include "PluginParameter.h"
 #include "PresetManager.h"
+#include "Settings.h"
 #include "dsp/Engine.h"
 
 class ES3Processor final : public juce::AudioProcessor,
@@ -48,7 +51,9 @@ public:
     // ---- parametros e presets (thread da interface)
     PluginParameter& param (int index) const { return *parameters[(size_t) index]; }
     es3::Patch getPatch() const;
-    void setPatch (const es3::Patch&);
+    void setPatch (const es3::Patch&);                                        // mantem os bancos de Digiwaves escolhidos
+    using Waves = std::array<es3::DigiwaveRef, (size_t) es3::kNumOscs>;
+    void setSound (const es3::Patch&, const Waves&);
 
     struct PresetInfo
     {
@@ -56,10 +61,34 @@ public:
         bool factory = false;
         std::vector<std::pair<std::string, std::string>> unknown;    // dados de versoes futuras, preservados
         juce::String author, comment;
+        juce::String location;                                       // PresetManager::Entry::location
     };
     PresetInfo presetInfo() const;
     void setPresetInfo (PresetInfo);
     PresetManager& presets() { return *presetManager; }
+
+    // ---- Digiwaves. Cada oscilador guarda o banco e o nome da onda; o parametro e a posicao dela dentro do banco. Se a
+    // onda nao estiver importada neste computador, toca uma nativa no lugar, e o nome original continua guardado.
+    DigiwaveLibrary& digiwaveLibrary()                         { return *library; }
+    es3::DigiwaveRef digiwave (int osc) const;                 // a onda em uso
+    void setDigiwave (int osc, const es3::DigiwaveRef&);
+    bool digiwaveMissing (int osc) const;
+    int digiwaveCount (int osc) const;                         // ondas no banco em uso
+    juce::String digiwaveName (int osc, int number) const;     // number comeca em 1
+    void updateDigiwaves();                                    // a pasta mudou: procura de novo as ondas em uso
+    // Com as Digiwaves do ES2 importadas, elas sao as ondas padrao: todo oscilador que ainda nao usa uma Digiwave parte delas.
+    Waves withDefaultBank (const es3::Patch&, Waves);
+
+    // ---- qualidade do motor: vale para este plugin e fica salva no projeto, mas nao faz parte do som nem dos presets
+    es3::Quality quality() const                               { return chosenQuality.load (std::memory_order_relaxed); }
+    void setQuality (es3::Quality);
+
+    // ---- Compare: alterna entre o som editado e o preset como foi aberto ou salvo. O que nao se ouve fica guardado,
+    // inclusive no projeto, e nada se perde se os dois forem mexidos.
+    bool isEdited() const;
+    bool isComparing() const                                   { const juce::ScopedLock l (waveLock); return comparing; }
+    void compare();
+    void markAsLoaded();
 
     // ---- estado da interface, salvo junto com o projeto
     struct UiState { float scale = 0.0f; /* 0 = automatico */ bool routerPage = false; int rndGroup = 0; float rndAmount = 0.15f; };
@@ -72,13 +101,26 @@ public:
     int lastController() const   { return engine.lastController(); }
     void clearLastController()   { engine.clearLastController(); }
     int activeVoices() const     { return engine.activeVoices(); }
+    void silence()               { queueMidi (0xb0, 120, 0); queueMidi (0xb0, 123, 0); queueMidi (0xb0, 64, 0); }      // "panico"
 
 private:
     void handleMidi (const juce::uint8* data, int size);
+    int assignDigiwave (int osc, const es3::DigiwaveRef&, int number);        // devolve o numero dentro do banco
+    es3::DigiwaveRef digiwaveNow (int osc) const;
+    void prepareEngine (const BankHandover::Block&);
+
+    juce::SharedResourcePointer<Settings> settings;
+    juce::SharedResourcePointer<DigiwaveLibrary> library;
 
     std::vector<PluginParameter*> parameters;   // pertencem ao AudioProcessor
     es3::Engine engine;
     std::atomic<bool> loadingPatch { false };   // evita que o audio leia um preset pela metade
+    std::atomic<es3::Quality> chosenQuality { es3::Quality::Default };
+
+    struct DigiwaveSlot { es3::DigiwaveRef ref; int number = 1; bool missing = false; };
+    juce::CriticalSection waveLock;             // protege os dados abaixo; nunca usada pelo audio
+    std::array<DigiwaveSlot, (size_t) es3::kNumOscs> slots;
+    BankHandover banks;
 
     juce::AudioParameterBool* bypass = nullptr;
     float outputGain = 1.0f, fadeStep = 0.01f;  // rampa curta ao ligar ou desligar o Bypass
@@ -86,6 +128,15 @@ private:
 
     juce::AbstractFifo uiMidiFifo { 512 };
     std::array<std::array<juce::uint8, 3>, 512> uiMidi {};
+
+    struct Sound { es3::Patch patch; Waves waves; };
+    Sound soundNow() const;
+    static bool differ (const Sound&, const Sound&);
+    static void write (juce::XmlElement&, const Sound&);
+    static Sound read (const juce::XmlElement&, bool version1);
+    Sound loaded;                               // o preset como foi aberto; estes tres tambem sob waveLock
+    std::unique_ptr<Sound> other;               // o som que nao esta sendo ouvido
+    bool comparing = false;                     // ouvindo o original
 
     juce::CriticalSection infoLock;             // protege apenas os dados abaixo; nunca usada pelo audio
     PresetInfo currentPreset;

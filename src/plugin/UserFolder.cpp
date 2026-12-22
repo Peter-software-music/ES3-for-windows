@@ -1,0 +1,84 @@
+#include "UserFolder.h"
+
+namespace
+{
+juce::CriticalSection& rootLock() { static juce::CriticalSection c; return c; }
+juce::File& customRoot()          { static juce::File f; return f; }
+}
+
+namespace userfolder
+{
+juce::File root()
+{
+    {
+        const juce::ScopedLock l (rootLock());
+        if (customRoot() != juce::File()) return customRoot();
+    }
+    return juce::File::getSpecialLocation (juce::File::userDocumentsDirectory).getChildFile ("ES3");
+}
+
+void setRoot (const juce::File& f) { const juce::ScopedLock l (rootLock()); customRoot() = f; }
+
+juce::uint64 fingerprint (const juce::File& folder)
+{
+    juce::uint64 sum = 1469598103934665603ull;
+    int count = 0;
+    if (folder.isDirectory())
+        for (const auto& e : juce::RangedDirectoryIterator (folder, true, "*", juce::File::findFilesAndDirectories, juce::File::FollowSymlinks::noCycles))
+        {
+            // a ordem em que o sistema lista os arquivos nao importa: cada um entra somado
+            auto h = (juce::uint64) e.getFile().getFullPathName().hashCode64();
+            h = (h ^ (juce::uint64) (e.isDirectory() ? 0 : e.getModificationTime().toMilliseconds())) * 1099511628211ull;
+            h = (h ^ (juce::uint64) (e.isDirectory() ? -1 : e.getFileSize())) * 1099511628211ull;
+            sum += h ^ (h >> 29);
+            ++count;
+        }
+    return sum + (juce::uint64) count;
+}
+
+bool isHiddenName (const juce::String& name) { return name.isEmpty() || name.startsWithChar ('.') || name == "__MACOSX"; }
+
+bool sameContent (const juce::File& f, const void* data, size_t size)
+{
+    juce::MemoryBlock m;
+    return f.getSize() == (juce::int64) size && f.loadFileAsData (m) && m.matches (data, size);
+}
+
+juce::String legalName (const juce::String& wanted)
+{
+    const auto name = juce::File::createLegalFileName (wanted).trim().trimCharactersAtStart (".").trimCharactersAtEnd (". ");
+    // nomes de dispositivos: o Windows nao cria arquivos assim, nem com extensao
+    static const juce::StringArray reserved { "CON", "PRN", "AUX", "NUL", "COM1", "COM2", "COM3", "COM4", "COM5", "COM6", "COM7", "COM8", "COM9",
+                                              "LPT1", "LPT2", "LPT3", "LPT4", "LPT5", "LPT6", "LPT7", "LPT8", "LPT9" };
+    return reserved.contains (name.upToFirstOccurrenceOf (".", false, false).trim(), true) ? "_" + name : name;
+}
+
+juce::String relativePath (const juce::File& f, const juce::File& from) { return f.getRelativePathFrom (from).replaceCharacter ('\\', '/'); }
+
+Listing list (const juce::File& folder)
+{
+    Listing l;
+    if (! folder.isDirectory()) return l;
+    for (const auto& e : juce::RangedDirectoryIterator (folder, false, "*", juce::File::findFilesAndDirectories))
+        if (! isHiddenName (e.getFile().getFileName())) (e.isDirectory() ? l.folders : l.files).add (e.getFile());
+    for (auto* some : { &l.folders, &l.files })
+        std::sort (some->begin(), some->end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
+    return l;
+}
+}
+
+// ==================================================================== vigia
+FolderWatcher::FolderWatcher() : Thread ("ES3 pastas") { startThread (juce::Thread::Priority::low); }
+FolderWatcher::~FolderWatcher() { stopThread (5000); }
+
+void FolderWatcher::run()
+{
+    auto lastPresets = userfolder::fingerprint (userfolder::presets()), lastWaves = userfolder::fingerprint (userfolder::digiwaves());
+    while (! threadShouldExit())
+    {
+        const auto start = juce::Time::getMillisecondCounter();
+        if (const auto now = userfolder::fingerprint (userfolder::presets()); now != lastPresets) { lastPresets = now; presets.fetch_add (1); }
+        if (const auto now = userfolder::fingerprint (userfolder::digiwaves()); now != lastWaves) { lastWaves = now; digiwaves.fetch_add (1); }
+        wait (juce::jlimit (2000, 30000, 20 * (int) (juce::Time::getMillisecondCounter() - start)));      // pastas enormes sao conferidas mais devagar
+    }
+}

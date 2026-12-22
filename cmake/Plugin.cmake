@@ -46,11 +46,21 @@ target_sources(ES3 PRIVATE
     src/ui/Theme.h
     src/ui/VectorRouter.cpp
     src/ui/VectorRouter.h
-    src/plugin/PresetManager.cpp
-    src/plugin/PresetManager.h
+    src/plugin/BankHandover.h
+    src/plugin/DigiwaveLibrary.cpp
+    src/plugin/DigiwaveLibrary.h
+    src/plugin/ImportSource.cpp
+    src/plugin/ImportSource.h
+    src/plugin/PluginParameter.h
     src/plugin/PluginProcessor.cpp
     src/plugin/PluginProcessor.h
-    src/plugin/PluginParameter.h)
+    src/plugin/PresetManager.cpp
+    src/plugin/PresetManager.h
+    src/plugin/Settings.cpp
+    src/plugin/Settings.h
+    src/plugin/Text.h
+    src/plugin/UserFolder.cpp
+    src/plugin/UserFolder.h)
 
 target_include_directories(ES3 PUBLIC src)
 

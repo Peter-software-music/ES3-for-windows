@@ -58,6 +58,7 @@ std::string writePreset (const Preset& p, bool onlyChanged)
     line ("category", p.category);
     if (! p.author.empty())  line ("author", p.author);
     if (! p.comment.empty()) line ("comment", p.comment);
+    if (! p.englishComment.empty()) line ("comment_en", p.englishComment);
     for (int i = 0; i < kNumParams; ++i)
         if (! onlyChanged || p.patch[i] != spec (i).def)
             line (spec (i).id, number (p.patch[i]));
@@ -120,6 +121,7 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
         else if (key == "category") p.category = value;
         else if (key == "author") p.author = value;
         else if (key == "comment") p.comment = value;
+        else if (key == "comment_en") p.englishComment = value;
         else if (key.size() == 18 && key.rfind ("osc", 0) == 0 && key[3] >= '1' && key[3] < '1' + kNumOscs && key.compare (4, 10, "_digiwave_") == 0)
         {
             auto& d = p.digiwaves[(size_t) (key[3] - '1')];

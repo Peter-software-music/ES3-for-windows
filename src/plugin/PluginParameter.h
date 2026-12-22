@@ -23,6 +23,19 @@ public:
         if (n != getValue()) setValueNotifyingHost (n);
     }
 
+    // Digiwaves: o texto depende do banco escolhido em cada oscilador. Definidos uma vez, na construcao do plugin.
+    std::function<juce::String (float)> describe;
+    std::function<bool (const juce::String&, float&)> understand;
+
+    juce::String text (float plainValue) const
+    {
+        return describe != nullptr ? describe (plainValue) : juce::String::fromUTF8 (es3::valueToText (index, plainValue).c_str());
+    }
+    bool parse (const juce::String& typed, float& plainValue) const
+    {
+        return (understand != nullptr && understand (typed.trim(), plainValue)) || es3::textToValue (index, typed.toStdString(), plainValue);
+    }
+
     const int index;
     const es3::ParamSpec& info;
 
@@ -44,14 +57,14 @@ public:
 
     juce::String getText (float n, int maxLength) const override
     {
-        const juce::String t (es3::valueToText (index, es3::fromNormalised (info, n)));
+        const auto t = text (es3::fromNormalised (info, n));
         return maxLength > 0 ? t.substring (0, maxLength) : t;
     }
 
-    float getValueForText (const juce::String& text) const override
+    float getValueForText (const juce::String& typed) const override
     {
         float v = 0.0f;
-        return es3::textToValue (index, text.toStdString(), v) ? es3::toNormalised (info, v) : getValue();
+        return parse (typed, v) ? es3::toNormalised (info, v) : getValue();
     }
 
 private:

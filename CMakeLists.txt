@@ -22,6 +22,7 @@ option(ES3_BUILD_TESTS  "Compila os testes automatizados e as ferramentas"      
 option(ES3_WERROR       "Trata avisos do codigo do ES3 como erros"               OFF)
 set(ES3_JUCE_PATH   "" CACHE PATH "Pasta com o JUCE (vazio = baixa a versao fixada)")
 set(ES3_CATCH2_PATH "" CACHE PATH "Pasta com o Catch2 (vazio = baixa a versao fixada)")
+set(ES3_FREETYPE_PATH "" CACHE PATH "Pasta com o FreeType (vazio = baixa a versao fixada; no Linux, usa a do sistema)")
 
 include(cmake/Dependencies.cmake)
 include(cmake/CompilerFlags.cmake)
@@ -67,6 +68,7 @@ es3_apply_flags(es3_core)
 # ------------------------------------------------------------------ plugin e programa standalone
 if(ES3_BUILD_PLUGIN)
     es3_provide_juce()
+    es3_provide_freetype()
     include(cmake/Plugin.cmake)
 endif()
 

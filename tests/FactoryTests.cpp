@@ -70,8 +70,11 @@ TEST_CASE ("Presets de fabrica: arquivo valido, nomes unicos e todas as categori
         CHECK_FALSE (p.name.empty());
         CHECK_FALSE (p.comment.empty());
         CHECK (names.insert (p.name).second);
+        CHECK_FALSE (p.englishName.empty());                       // nas duas linguas
+        CHECK_FALSE (p.englishComment.empty());
+        CHECK (names.insert ("en:" + p.englishName).second);
         CHECK (p.unknown.empty());                                 // nenhum identificador escrito errado
-        for (const auto& text : { p.name, p.comment })             // sons proprios: nada de nomes de terceiros
+        for (const auto& text : { p.name, p.comment, p.englishName, p.englishComment })             // sons proprios: nada de nomes de terceiros
             for (const char* other : { "Apple", "Logic", "ES2" }) CHECK_FALSE (contains (text, other));
         ++categories[p.category];
     }

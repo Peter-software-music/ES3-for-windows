@@ -6,13 +6,17 @@
 
 ES3 preset
 name = Inicial
+name_en = Init
 category = Ondas puras
 comment = Ponto de partida: uma dente de serra, sem efeitos.
+comment_en = Starting point: a sawtooth with no effects.
 
 ES3 preset
 name = Dente de Serra Pura
+name_en = Pure Sawtooth
 category = Ondas puras
 comment = Oscilador 1 sozinho, sem filtro.
+comment_en = Oscillator 1 alone, no filter.
 osc1_wave = Sawtooth
 osc2_on = Off
 osc3_on = Off
@@ -24,8 +28,10 @@ env3_release = 8.4
 
 ES3 preset
 name = Quadrada Pura
+name_en = Pure Square
 category = Ondas puras
 comment = Oscilador 1 sozinho, sem filtro.
+comment_en = Oscillator 1 alone, no filter.
 osc1_wave = Square
 osc2_on = Off
 osc3_on = Off
@@ -37,8 +43,10 @@ env3_release = 8.4
 
 ES3 preset
 name = Pulso Puro
+name_en = Pure Pulse
 category = Ondas puras
 comment = Largura de um terço, como na gravação de referência.
+comment_en = One-third pulse width, as in the reference recording.
 osc1_wave = Pulse
 osc2_on = Off
 osc3_on = Off
@@ -50,8 +58,10 @@ env3_release = 8.4
 
 ES3 preset
 name = Triângulo Puro
+name_en = Pure Triangle
 category = Ondas puras
 comment = Oscilador 1 sozinho, sem filtro.
+comment_en = Oscillator 1 alone, no filter.
 osc1_wave = Triangle
 osc2_on = Off
 osc3_on = Off
@@ -63,8 +73,10 @@ env3_release = 8.4
 
 ES3 preset
 name = Senoide Pura
+name_en = Pure Sine
 category = Ondas puras
 comment = Oscilador 1 sozinho, sem filtro.
+comment_en = Oscillator 1 alone, no filter.
 osc1_wave = Sine
 osc2_on = Off
 osc3_on = Off
@@ -76,8 +88,10 @@ env3_release = 8.4
 
 ES3 preset
 name = Ruído Puro
+name_en = Pure Noise
 category = Ondas puras
 comment = Ruído branco do oscilador 3, sem filtro.
+comment_en = White noise from oscillator 3, no filter.
 vp1_mix_x = 1
 vp1_mix_y = 0
 osc1_on = Off
@@ -93,8 +107,10 @@ env3_release = 8.4
 
 ES3 preset
 name = Três Serras
+name_en = Three Saws
 category = Osciladores
 comment = Três dentes de serra desafinadas; a roda traz vibrato.
+comment_en = Three detuned sawtooths; the wheel brings in vibrato.
 volume = -4
 vp1_mix_x = 0.6667
 vp1_mix_y = 0.5
@@ -130,8 +146,10 @@ mod3_int = 0.2
 
 ES3 preset
 name = Cordas Largas
+name_en = Wide Strings
 category = Osciladores
 comment = Naipe de cordas com ataque lento e chorus.
+comment_en = String section with a slow attack and chorus.
 volume = -5
 vp1_mix_x = 0.58
 vp1_mix_y = 0.63
@@ -170,8 +188,10 @@ mod5_int = 0.05
 
 ES3 preset
 name = Órgão de Tubos
+name_en = Pipe Organ
 category = Osciladores
 comment = Registros de Digiwaves somados em três alturas.
+comment_en = Digiwave registers stacked at three pitches.
 volume = -10.8
 vp1_mix_x = 0.7
 vp1_mix_y = 0.6
@@ -196,8 +216,10 @@ env3_velocity = 0
 
 ES3 preset
 name = Quinta Quadrada
+name_en = Square Fifth
 category = Osciladores
 comment = Quadradas empilhadas em oitava e quinta.
+comment_en = Squares stacked in octaves and fifths.
 volume = -7.5
 vp1_mix_x = 0.68
 vp1_mix_y = 0.56
@@ -237,8 +259,10 @@ mod3_int = 0.25
 
 ES3 preset
 name = Coral Digital
+name_en = Digital Choir
 category = Osciladores
 comment = Vogais em Digiwaves; o LFO 2 passeia pelas formas.
+comment_en = Digiwave vowels; LFO 2 wanders through the shapes.
 volume = -6.9
 vp1_mix_x = 0.62
 vp1_mix_y = 0.64
@@ -280,8 +304,10 @@ mod6_int = 0.03
 
 ES3 preset
 name = Baixo Três Oitavas
+name_en = Three-Octave Bass
 category = Osciladores
 comment = Serra, quadrada e subgrave no mesmo toque.
+comment_en = Saw, square and sub-bass under one key.
 volume = 3
 vp1_mix_x = 0.68
 vp1_mix_y = 0.56
@@ -322,8 +348,10 @@ mod3_int = 0.2
 
 ES3 preset
 name = PWM Clássico
+name_en = Classic PWM
 category = Osciladores
 comment = Dois LFOs movem a largura dos pulsos dos osciladores 2 e 3.
+comment_en = Two LFOs move the pulse width of oscillators 2 and 3.
 volume = -8.5
 vp1_mix_x = 0.6
 vp1_mix_y = 0.4
@@ -365,8 +393,10 @@ mod6_int = 0.36
 
 ES3 preset
 name = Flauta com Sopro
+name_en = Breathy Flute
 category = Osciladores
 comment = Triângulo com ruído filtrado no ataque.
+comment_en = Triangle with filtered noise in the attack.
 volume = -2.7
 vp1_mix_x = 0.72
 vp1_mix_y = 0.74
@@ -418,8 +448,10 @@ mod7_int = 0.08
 
 ES3 preset
 name = Varredura de Ondas
+name_en = Wave Sweep
 category = Osciladores
 comment = O LFO 2 atravessa as cem Digiwaves.
+comment_en = LFO 2 travels through all one hundred Digiwaves.
 volume = -8
 vp1_mix_x = 0.65
 vp1_mix_y = 0.575
@@ -456,8 +488,10 @@ mod6_int = 0.44
 
 ES3 preset
 name = Baixo com Subsenoide
+name_en = Sub-Sine Bass
 category = Osciladores
 comment = O Sine Level soma a senoide do oscilador 1 depois dos filtros.
+comment_en = Sine Level adds the oscillator 1 sine after the filters.
 volume = -6
 vp1_mix_x = 0.5
 vp1_mix_y = 0.75
@@ -498,8 +532,10 @@ mod3_int = 0.2
 
 ES3 preset
 name = Teclas de Vidro
+name_en = Glass Keys
 category = Osciladores
 comment = Digiwaves metálicas com decaimento longo.
+comment_en = Metallic Digiwaves with a long decay.
 volume = -0.7
 vp1_mix_x = 0.78
 vp1_mix_y = 0.51
@@ -545,8 +581,10 @@ mod3_int = 0.2
 
 ES3 preset
 name = Solo Sincronizado
+name_en = Synced Lead
 category = Sync
 comment = O envelope 1 varre a altura do oscilador 2 sincronizado.
+comment_en = Envelope 1 sweeps the pitch of the synced oscillator 2.
 volume = -8
 vp1_mix_x = 0.12
 vp1_mix_y = 0.56
@@ -583,8 +621,10 @@ mod5_int = 0.09
 
 ES3 preset
 name = Sync Duplo
+name_en = Double Sync
 category = Sync
 comment = Dois osciladores sincronizados com movimentos independentes.
+comment_en = Two synced oscillators moving independently.
 volume = -9.5
 vp1_mix_x = 0.5
 vp1_mix_y = 0.35
@@ -625,8 +665,10 @@ mod5_int = 0.68
 
 ES3 preset
 name = Baixo Sync
+name_en = Sync Bass
 category = Sync
 comment = Golpe curto de sync em cada nota.
+comment_en = A short sync punch on every note.
 volume = 0
 vp1_mix_x = 0.5
 vp1_mix_y = 0.5
@@ -669,8 +711,10 @@ mod4_int = 0.78
 
 ES3 preset
 name = Roda de Sync
+name_en = Sync Wheel
 category = Sync
 comment = A roda de modulação abre os harmônicos do sync.
+comment_en = The modulation wheel opens up the sync harmonics.
 volume = -2.5
 vp1_mix_x = 0.55
 vp1_mix_y = 0.325
@@ -717,8 +761,10 @@ mod7_int = 0.7
 
 ES3 preset
 name = Nuvem de Sync
+name_en = Sync Cloud
 category = Sync
 comment = Variação aleatória e lenta dos harmônicos.
+comment_en = Slow, random variation of the harmonics.
 volume = -3.5
 vp1_mix_x = 0.58
 vp1_mix_y = 0.41
@@ -760,8 +806,10 @@ mod5_int = 0.66
 
 ES3 preset
 name = Robô Falante
+name_en = Talking Robot
 category = Sync
 comment = Sync quadrado com passos aleatórios, como uma fala sintética.
+comment_en = Square sync in random steps, like synthetic speech.
 volume = -7.5
 vp1_mix_x = 0.25
 vp1_mix_y = 0.625
@@ -799,8 +847,10 @@ mod5_int = 0.12
 
 ES3 preset
 name = Sino de Bronze
+name_en = Bronze Bell
 category = Ring
 comment = Senoide multiplicada por quadrada em razão inarmônica.
+comment_en = Sine multiplied by square at an inharmonic ratio.
 volume = 1
 vp1_mix_x = 0.5
 vp1_mix_y = 0.55
@@ -839,8 +889,10 @@ mod3_int = 0.2
 
 ES3 preset
 name = Gongo Profundo
+name_en = Deep Gong
 category = Ring
 comment = Parciais graves e lentos com phaser.
+comment_en = Slow, low partials with phaser.
 volume = -1
 vp1_mix_x = 0.5
 vp1_mix_y = 0.6
@@ -880,8 +932,10 @@ mod2_via_int = 0.24
 
 ES3 preset
 name = Metal Percutido
+name_en = Struck Metal
 category = Ring
 comment = Golpes metálicos que mudam a cada nota.
+comment_en = Metallic hits that change with every note.
 volume = 0
 vp1_mix_x = 0.22
 vp1_mix_y = 0.49
@@ -920,8 +974,10 @@ mod5_int = 0.4
 
 ES3 preset
 name = Baixo Ring
+name_en = Ring Bass
 category = Ring
 comment = O anel entre duas quadradas graves cria uma batida lenta.
+comment_en = Two low squares ring together with a slow beat.
 volume = -3.5
 vp1_mix_x = 0.55
 vp1_mix_y = 0.425
@@ -963,8 +1019,10 @@ mod3_int = 0.2
 
 ES3 preset
 name = Anel em Movimento
+name_en = Moving Ring
 category = Ring
 comment = O LFO 2 desloca lentamente a altura do anel.
+comment_en = LFO 2 slowly shifts the pitch of the ring.
 volume = -5.5
 vp1_mix_x = 0.56
 vp1_mix_y = 0.5
@@ -995,8 +1053,10 @@ mod4_int = 0.6
 
 ES3 preset
 name = Caixa de Música
+name_en = Music Box
 category = Ring
 comment = Notas pequenas e brilhantes.
+comment_en = Small, bright notes.
 volume = 2
 vp1_mix_x = 0.82
 vp1_mix_y = 0.71
@@ -1034,8 +1094,10 @@ mod2_via_int = 0.1
 
 ES3 preset
 name = Piano Elétrico
+name_en = Electric Piano
 category = FM
 comment = A força do toque aumenta a modulação de frequência.
+comment_en = Harder playing adds frequency modulation.
 volume = -1.6
 vp1_mix_x = 1
 vp1_mix_y = 0.7
@@ -1079,8 +1141,10 @@ mod1_int = 0
 
 ES3 preset
 name = Baixo FM
+name_en = FM Bass
 category = FM
 comment = Ataque duro e corpo redondo.
+comment_en = Hard attack, round body.
 volume = -1
 vp1_mix_x = 1
 vp1_mix_y = 0.72
@@ -1112,8 +1176,10 @@ mod2_via_int = 0.46
 
 ES3 preset
 name = Sinos FM
+name_en = FM Bells
 category = FM
 comment = Razão inarmônica entre portadora e moduladora.
+comment_en = Inharmonic ratio between carrier and modulator.
 volume = -2.5
 vp1_mix_x = 1
 vp1_mix_y = 0.72
@@ -1149,8 +1215,10 @@ mod2_via_int = 0.34
 
 ES3 preset
 name = Metal Frio
+name_en = Cold Metal
 category = FM
 comment = Textura metálica que se transforma devagar.
+comment_en = A metallic texture that slowly transforms.
 volume = -7.6
 vp1_mix_x = 0.92
 vp1_mix_y = 0.66
@@ -1188,8 +1256,10 @@ mod6_int = 0.08
 
 ES3 preset
 name = Órgão FM
+name_en = FM Organ
 category = FM
 comment = Som de órgão com estalo no ataque.
+comment_en = Organ sound with a click in the attack.
 volume = -11.2
 vp1_mix_x = 1
 vp1_mix_y = 0.6
@@ -1222,8 +1292,10 @@ mod2_int = 0.2
 
 ES3 preset
 name = Rugido FM
+name_en = FM Growl
 category = FM
 comment = A roda de modulação leva o FM ao extremo.
+comment_en = The modulation wheel pushes the FM to the extreme.
 volume = -8.3
 vp1_mix_x = 0.85
 vp1_mix_y = 0.675
@@ -1272,8 +1344,10 @@ mod5_int = 0.25
 
 ES3 preset
 name = Cravo Digital
+name_en = Digital Harpsichord
 category = FM
 comment = Cordas pinçadas com harmônicos altos.
+comment_en = Plucked strings with high harmonics.
 volume = 0.5
 vp1_mix_x = 1
 vp1_mix_y = 0.62
@@ -1317,8 +1391,10 @@ mod3_int = 0.2
 
 ES3 preset
 name = Baixo Ácido
+name_en = Acid Bass
 category = Filtros
 comment = Ressonância alta, glide e envelope curto; toque ligado para deslizar.
+comment_en = High resonance, glide and a short envelope; play legato to slide.
 volume = -7.1
 key_mode = Legato
 glide = 65
@@ -1357,8 +1433,10 @@ mod3_int = 0.15
 
 ES3 preset
 name = Abre e Fecha
+name_en = Open and Close
 category = Filtros
 comment = Passa-banda no ritmo do projeto.
+comment_en = Band-pass in time with the project.
 volume = -3
 vp1_mix_x = 0.65
 vp1_mix_y = 0.575
@@ -1388,8 +1466,10 @@ mod5_int = 0.17
 
 ES3 preset
 name = Bandas Opostas
+name_en = Opposing Bands
 category = Filtros
 comment = Filtros em paralelo que se movem em direções contrárias.
+comment_en = Parallel filters moving in opposite directions.
 volume = -5.5
 vp1_mix_x = 0.6667
 vp1_mix_y = 0.5
@@ -1418,8 +1498,10 @@ mod5_int = 0.17
 
 ES3 preset
 name = Filtro que Canta
+name_en = Singing Filter
 category = Filtros
 comment = A auto-oscilação do filtro 2 toca a nota; quase sem osciladores.
+comment_en = Self-oscillation of filter 2 plays the note, with almost no oscillators.
 volume = 5.5
 vp1_mix_x = 1
 vp1_mix_y = 0.45
@@ -1460,8 +1542,10 @@ mod5_int = 0.2
 
 ES3 preset
 name = Drive em Série
+name_en = Series Drive
 category = Filtros
 comment = Passa-altas, saturação e passa-baixas em sequência.
+comment_en = High-pass, saturation and low-pass in sequence.
 volume = -8
 vp1_mix_x = 0.65
 vp1_mix_y = 0.575
@@ -1510,8 +1594,10 @@ mod5_int = 0.09
 
 ES3 preset
 name = Rosnado do Filtro
+name_en = Filter Snarl
 category = Filtros
 comment = O corte do filtro 2 é modulado em frequência de áudio.
+comment_en = The cutoff of filter 2 is modulated at audio rate.
 volume = -2.5
 vp1_mix_x = 0.55
 vp1_mix_y = 0.775
@@ -1550,8 +1636,10 @@ mod5_int = 0.4
 
 ES3 preset
 name = Vogal Aberta
+name_en = Open Vowel
 category = Filtros
 comment = Dois picos ressonantes imitam a boca se abrindo; use a roda.
+comment_en = Two resonant peaks imitate an opening mouth; use the wheel.
 volume = -9
 vp1_mix_x = 0.6667
 vp1_mix_y = 0.5
@@ -1592,8 +1680,10 @@ mod5_int = 0.06
 
 ES3 preset
 name = Vale Móvel
+name_en = Moving Notch
 category = Filtros
 comment = O rejeita-banda cria um vale que passeia pelo som.
+comment_en = The band-reject filter carves a notch that wanders through the sound.
 volume = -3.5
 vp1_mix_x = 0.6667
 vp1_mix_y = 0.5
@@ -1628,8 +1718,10 @@ mod5_int = 0.26
 
 ES3 preset
 name = Corda Beliscada
+name_en = Plucked String
 category = Envelopes
 comment = Filtro e volume com decaimento rápido.
+comment_en = Filter and level with a fast decay.
 volume = 2
 vp1_mix_x = 0.65
 vp1_mix_y = 0.625
@@ -1668,8 +1760,10 @@ mod3_int = 0.3
 
 ES3 preset
 name = Metais em Bloco
+name_en = Brass Section
 category = Envelopes
 comment = O toque forte deixa o ataque mais rápido e brilhante.
+comment_en = Hard playing makes the attack faster and brighter.
 volume = -3
 vp1_mix_x = 0.6667
 vp1_mix_y = 0.5
@@ -1710,8 +1804,10 @@ mod4_int = -0.12
 
 ES3 preset
 name = Ataque pela Força
+name_en = Velocity Attack
 category = Envelopes
 comment = Toque fraco entra devagar; toque forte entra na hora.
+comment_en = Soft notes fade in; hard notes start at once.
 volume = -4
 vp1_mix_x = 0.65
 vp1_mix_y = 0.575
@@ -1748,8 +1844,10 @@ mod3_int = 0.2
 
 ES3 preset
 name = Cresce Sozinho
+name_en = Grows by Itself
 category = Envelopes
 comment = O Sustain Time sobe enquanto a tecla fica presa.
+comment_en = Sustain Time rises while the key is held.
 volume = 0
 vp1_mix_x = 0.6
 vp1_mix_y = 0.6
@@ -1789,8 +1887,10 @@ mod3_int = 0.2
 
 ES3 preset
 name = Barra de Madeira
+name_en = Wooden Bar
 category = Envelopes
 comment = Percussão afinada e seca.
+comment_en = Dry, tuned percussion.
 volume = 3.5
 vp1_mix_x = 1
 vp1_mix_y = 0.6
@@ -1821,8 +1921,10 @@ mod2_via_int = 0.36
 
 ES3 preset
 name = Bumbo Sintético
+name_en = Synth Kick
 category = Envelopes
 comment = Toque as notas graves; o envelope 1 derruba a altura.
+comment_en = Play low notes; envelope 1 drops the pitch.
 volume = 6
 vp1_mix_x = 1
 vp1_mix_y = 0.93
@@ -1869,8 +1971,10 @@ mod6_int = -0.06
 
 ES3 preset
 name = Respiração Longa
+name_en = Long Breath
 category = Envelopes
 comment = Envelopes de vários segundos.
+comment_en = Envelopes lasting several seconds.
 volume = -4.5
 vp1_mix_x = 0.62
 vp1_mix_y = 0.57
@@ -1910,8 +2014,10 @@ mod3_int = 0.2
 
 ES3 preset
 name = Prato Fechado
+name_en = Closed Hat
 category = Envelopes
 comment = Ruído curto com passa-altas, para levadas.
+comment_en = Short high-passed noise for grooves.
 volume = 6
 vp1_mix_x = 0.7
 vp1_mix_y = 0.15
@@ -1947,8 +2053,10 @@ mod1_int = 0
 
 ES3 preset
 name = Vibrato Tardio
+name_en = Delayed Vibrato
 category = LFOs
 comment = O LFO 1 entra aos poucos depois do ataque.
+comment_en = LFO 1 fades in after the attack.
 volume = -2.5
 vp1_mix_x = 0.55
 vp1_mix_y = 0.775
@@ -1992,8 +2100,10 @@ mod5_int = 0.13
 
 ES3 preset
 name = Trêmolo em Colcheias
+name_en = Eighth-Note Tremolo
 category = LFOs
 comment = O LFO 2 segue o andamento do projeto.
+comment_en = LFO 2 follows the project tempo.
 volume = -6
 vp1_mix_x = 0.75
 vp1_mix_y = 0.525
@@ -2023,8 +2133,10 @@ mod5_int = 0.55
 
 ES3 preset
 name = Escada Aleatória
+name_en = Random Steps
 category = LFOs
 comment = Degraus aleatórios no filtro, em semicolcheias.
+comment_en = Random filter steps in sixteenth notes.
 volume = -6.5
 vp1_mix_x = 0.65
 vp1_mix_y = 0.575
@@ -2055,8 +2167,10 @@ mod3_int = 0.2
 
 ES3 preset
 name = Portão Rítmico
+name_en = Rhythmic Gate
 category = LFOs
 comment = Uma onda quadrada corta o som em semicolcheias.
+comment_en = A square wave chops the sound in sixteenth notes.
 volume = -4
 vp1_mix_x = 0.6
 vp1_mix_y = 0.6
@@ -2087,8 +2201,10 @@ mod5_int = -0.96
 
 ES3 preset
 name = Deriva Lenta
+name_en = Slow Drift
 category = LFOs
 comment = Afinação e brilho flutuam ao acaso, como um circuito antigo.
+comment_en = Pitch and brightness float at random, like an old circuit.
 volume = -4
 vp1_mix_x = 0.65
 vp1_mix_y = 0.575
@@ -2135,8 +2251,10 @@ mod3_int = 0.2
 
 ES3 preset
 name = Volta ao Palco
+name_en = Around the Stage
 category = LFOs
 comment = Cada nota gira no estéreo com o próprio LFO 1.
+comment_en = Each note circles the stereo field with its own LFO 1.
 volume = -3.3
 vp1_mix_x = 0.75
 vp1_mix_y = 0.575
@@ -2170,8 +2288,10 @@ mod5_int = 0.85
 
 ES3 preset
 name = Wah em Tercinas
+name_en = Triplet Wah
 category = LFOs
 comment = Passa-banda em tercinas de colcheia.
+comment_en = Band-pass in eighth-note triplets.
 volume = -10
 vp1_mix_x = 0.55
 vp1_mix_y = 0.775
@@ -2201,8 +2321,10 @@ mod5_int = 0.17
 
 ES3 preset
 name = Alarme
+name_en = Alarm
 category = LFOs
 comment = A serra ascendente do LFO 1 empurra a altura.
+comment_en = The rising saw of LFO 1 pushes the pitch.
 volume = -6.5
 vp1_mix_x = 0.5
 vp1_mix_y = 0.75
@@ -2233,8 +2355,10 @@ mod1_int = 0.68
 
 ES3 preset
 name = Roda Abre o Filtro
+name_en = Wheel Opens Filter
 category = Modulação
 comment = Suba a roda de modulação para abrir o som.
+comment_en = Raise the modulation wheel to open the sound.
 volume = -4
 vp1_mix_x = 0.6667
 vp1_mix_y = 0.5
@@ -2284,8 +2408,10 @@ mod3_int = 0.2
 
 ES3 preset
 name = Pressão Expressiva
+name_en = Expressive Pressure
 category = Modulação
 comment = A pressão do teclado traz brilho e vibrato.
+comment_en = Keyboard pressure brings brightness and vibrato.
 volume = 1
 vp1_mix_x = 0.65
 vp1_mix_y = 0.625
@@ -2333,8 +2459,10 @@ mod3_int = 0.25
 
 ES3 preset
 name = Acelera na Roda
+name_en = Wheel Speeds Up
 category = Modulação
 comment = A roda acelera e aprofunda o LFO, como um alto-falante giratório.
+comment_en = The wheel speeds up and deepens the LFO, like a rotary speaker.
 volume = -10.7
 vp1_mix_x = 0.7
 vp1_mix_y = 0.55
@@ -2375,8 +2503,10 @@ mod7_via_int = 0.45
 
 ES3 preset
 name = Timbre por Região
+name_en = Split Timbre
 category = Modulação
 comment = Graves em serra, agudos em Digiwave de vidro.
+comment_en = Sawtooth lows, glass Digiwave highs.
 volume = -1.4
 vp1_mix_x = 0.64
 vp1_mix_y = 0.52
@@ -2426,8 +2556,10 @@ mod3_int = 0.35
 
 ES3 preset
 name = Nota Sorteada
+name_en = Drawn at Random
 category = Modulação
 comment = Cada nota recebe onda, brilho e lugar diferentes.
+comment_en = Every note gets a different wave, brightness and position.
 volume = 1.1
 vp1_mix_x = 0.65
 vp1_mix_y = 0.675
@@ -2474,8 +2606,10 @@ mod2_via_int = 0.14
 
 ES3 preset
 name = Força Muda a Onda
+name_en = Velocity Changes Wave
 category = Modulação
 comment = Do suave ao áspero conforme a velocidade da tecla.
+comment_en = From smooth to harsh as you play harder.
 volume = -3.5
 vp1_mix_x = 0.95
 vp1_mix_y = 0.725
@@ -2522,8 +2656,10 @@ mod3_int = 0.25
 
 ES3 preset
 name = Bender de Timbre
+name_en = Timbre Bender
 category = Modulação
 comment = A alavanca de pitch muda o sync, não a afinação.
+comment_en = The pitch bender changes the sync, not the tuning.
 volume = -5.6
 vp1_mix_x = 0.5
 vp1_mix_y = 0.35
@@ -2557,8 +2693,10 @@ mod6_int = 0.8
 
 ES3 preset
 name = Envelope Elástico
+name_en = Elastic Envelope
 category = Modulação
 comment = Agudos decaem mais rápido; toque forte prolonga.
+comment_en = High notes decay faster; hard playing lasts longer.
 volume = -0.5
 vp1_mix_x = 0.65
 vp1_mix_y = 0.675
@@ -2611,8 +2749,10 @@ mod7_int = -0.4
 
 ES3 preset
 name = Trio em Órbita
+name_en = Orbiting Trio
 category = Vector
 comment = A mistura gira entre três Digiwaves, um compasso por volta.
+comment_en = The mix circles between three Digiwaves, one bar per turn.
 volume = -9.7
 osc1_wave = Digiwave
 osc1_digiwave = vox3
@@ -2656,8 +2796,10 @@ vp4_mix_y = 1
 
 ES3 preset
 name = Oito Passos
+name_en = Eight Steps
 category = Vector
 comment = Sequência de oito passos no filtro, em um compasso.
+comment_en = Eight filter steps in one bar.
 volume = -6.5
 vp1_mix_x = 0.65
 vp1_mix_y = 0.575
@@ -2716,8 +2858,10 @@ vp9_pad_y = 0
 
 ES3 preset
 name = Arpejo Vetorial
+name_en = Vector Arpeggio
 category = Vector
 comment = Uma tecla toca um arpejo menor; o eixo X move a altura em semitons.
+comment_en = One key plays a minor arpeggio; the X axis moves the pitch in semitones.
 volume = -1
 vp1_mix_x = 0.67
 vp1_mix_y = 0.585
@@ -2778,8 +2922,10 @@ vp9_pad_y = 1
 
 ES3 preset
 name = Quadrado Vivo
+name_en = Living Square
 category = Vector
 comment = O ponto do quadrado XY passeia por corte e forma de onda.
+comment_en = The point in the XY square wanders through cutoff and waveform.
 volume = -8.1
 vp1_mix_x = 0.62
 vp1_mix_y = 0.59
@@ -2827,8 +2973,10 @@ vp4_pad_y = 0.6
 
 ES3 preset
 name = Portão de Vetores
+name_en = Vector Gate
 category = Vector
 comment = O eixo Y abre e fecha os osciladores em um ritmo sincopado.
+comment_en = The Y axis opens and closes the oscillators in a syncopated rhythm.
 volume = -2.5
 vp1_mix_x = 0.62
 vp1_mix_y = 0.59
@@ -2889,8 +3037,10 @@ vp9_pad_y = 1
 
 ES3 preset
 name = Quatro Estações
+name_en = Four Seasons
 category = Vector
 comment = Evolução longa de mistura e filtro, sem repetição.
+comment_en = A long evolution of mix and filter that never repeats.
 volume = -8.9
 osc2_wave = Digiwave
 osc2_digiwave = vox6
@@ -2941,8 +3091,10 @@ vp5_pad_x = -0.9
 
 ES3 preset
 name = Queda Final
+name_en = Final Fall
 category = Vector
 comment = O envelope vetorial toca até o fim, mesmo depois de soltar a tecla.
+comment_en = The vector envelope plays to the end, even after the key is released.
 volume = -4.9
 osc2_wave = Digiwave
 osc2_digiwave = digi3
@@ -2988,8 +3140,10 @@ vp5_pad_x = -1
 
 ES3 preset
 name = Ataque Falante
+name_en = Talking Attack
 category = Vector
 comment = Ondas curtas em sequência formam o ataque; depois o som descansa.
+comment_en = Short waves in sequence form the attack; then the sound settles.
 volume = -9.9
 osc1_wave = Digiwave
 osc1_digiwave = reed3
@@ -3039,8 +3193,10 @@ vp5_mix_y = 0
 
 ES3 preset
 name = Espelho d'Água
+name_en = Water Mirror
 category = Efeitos
 comment = Chorus largo sobre um pad simples.
+comment_en = Wide chorus over a simple pad.
 volume = -6.5
 vp1_mix_x = 0.6
 vp1_mix_y = 0.55
@@ -3065,8 +3221,10 @@ env3_velocity = 0.25
 
 ES3 preset
 name = Flanger a Jato
+name_en = Jet Flanger
 category = Efeitos
 comment = Varredura profunda de flanger.
+comment_en = Deep flanger sweep.
 volume = -4.4
 vp1_mix_x = 0.6667
 vp1_mix_y = 0.5
@@ -3090,8 +3248,10 @@ env3_velocity = 0.25
 
 ES3 preset
 name = Fase Lenta
+name_en = Slow Phase
 category = Efeitos
 comment = Phaser suave sobre serras.
+comment_en = Gentle phaser over sawtooths.
 volume = -5.5
 vp1_mix_x = 0.6
 vp1_mix_y = 0.6
@@ -3115,8 +3275,10 @@ env3_velocity = 0.25
 
 ES3 preset
 name = Solo Saturado
+name_en = Saturated Lead
 category = Efeitos
 comment = Distorção dura com tom ajustado.
+comment_en = Hard distortion with adjusted tone.
 volume = -8.1
 vp1_mix_x = 0.67
 vp1_mix_y = 0.585
@@ -3164,8 +3326,10 @@ mod5_int = 0.1
 
 ES3 preset
 name = Baixo Quente
+name_en = Warm Bass
 category = Efeitos
 comment = Distorção suave engorda o grave.
+comment_en = Soft distortion thickens the low end.
 volume = -4.2
 vp1_mix_x = 0.75
 vp1_mix_y = 0.575
@@ -3208,8 +3372,10 @@ mod3_int = 0.2
 
 ES3 preset
 name = Órgão Giratório
+name_en = Rotary Organ
 category = Efeitos
 comment = Chorus rápido no lugar da caixa giratória.
+comment_en = Fast chorus instead of a rotary cabinet.
 volume = -13.7
 vp1_mix_x = 0.7
 vp1_mix_y = 0.65
