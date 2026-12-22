@@ -56,8 +56,8 @@ Testado de 22,05 a 192 kHz e em blocos de 1 a 4096 amostras. Os cortes de filtro
 
 ## Desempenho medido
 
-Uso de **um núcleo** do processador, a 44,1 kHz, com três osciladores e os dois filtros ligados. As duas versões foram medidas na mesma máquina, um
-Windows do GitHub com AMD EPYC 9V45:
+Uso de **um núcleo** do processador, a 44,1 kHz, com três osciladores e os dois filtros ligados. As duas versões foram medidas na mesma
+máquina, um Windows do GitHub com AMD EPYC 9V45:
 
 | | 8 vozes | 32 vozes |
 |---|---|---|
@@ -66,8 +66,8 @@ Windows do GitHub com AMD EPYC 9V45:
 | **1.5.0, Default** | **1,4%** | **5,3%** |
 | 1.5.0, HQ | 2,4% | 8,6% |
 
-Com FM, FM do filtro, Distortion e Chorus ligados, o Default sobe para 1,8% e 6,8%, e o HQ para 3,1% e 11,5%. O número de vozes pesa muito mais do
-que o modo: em um computador lento, diminuir *Voices* é o que mais ajuda.
+Com FM, FM do filtro, Distortion e Chorus ligados, o Default sobe para 1,8% e 6,8% (na 1.0.0, 2,2% e 8,2%), e o HQ para 3,1% e 11,5%. O
+número de vozes pesa muito mais do que o modo: em um computador lento, diminuir *Voices* é o que mais ajuda.
 
 O valor depende do computador. *Avançado* mostra o uso no seu, e os números de cada compilação estão no `RELATORIO-DE-TESTES.html` que
 acompanha a versão.

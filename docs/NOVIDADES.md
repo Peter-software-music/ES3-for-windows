@@ -10,7 +10,7 @@
 - **Aliasing refeito:** 0% ficou muito mais limpo, o ponto que antes era 80% virou o novo 50%, e daí em diante dá para acrescentar mais. Os
   graves que a versão 1.0.0 somava junto não existem no ES2 e foram retirados.
 - **Qualidade Draft, Default e HQ:** menos processador, equilíbrio ou o som mais limpo. A música pode ser exportada sempre em HQ.
-- O modo Default usa cerca de 30% menos processador do que a versão 1.0.0, medido no mesmo computador.
+- O modo Default usa de 18% a 29% menos processador do que a versão 1.0.0, conforme o som ([medições](MOTOR-DE-AUDIO.md#desempenho-medido)).
 
 **Tela**
 

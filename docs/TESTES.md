@@ -22,6 +22,19 @@ pelos próprios testes; ele acompanha cada versão em *Releases*. Sem todos os t
 Os arquivos `.pst` e as ondas dos testes são gerados pelo próprio teste, com valores inventados. O instalador da 1.0.0 usado na atualização é
 montado com o roteiro original daquela versão e arquivos de mentira.
 
+## Conferência com arquivos reais
+
+As Digiwaves do ES2 e os presets `.pst` usados aqui não acompanham o projeto, por isso esta conferência é feita à parte, em Linux, e não entra
+no relatório automático. Na 1.5.0, com a janela aberta e pelo mesmo caminho de quem usa (arrastar para o ES3):
+
+| Passo | Resultado |
+|---|---|
+| Converter 257 presets `.pst` antes de importar as ondas | todos convertidos; os osciladores ficam à espera da onda do ES2 |
+| Importar o ZIP com as 100 Digiwaves em `.aif` | todas reconhecidas, em meio segundo |
+| Abrir cada preset e comparar a onda com o número gravado no `.pst` | 765 osciladores conferidos, nenhuma onda errada |
+| Tocar cada preset | nenhum mudo, nenhum com som inválido |
+| Comparar cada onda com o arquivo original | a onda passa por todas as amostras do arquivo (diferença abaixo de −50 dB) |
+
 ## O que não foi testado
 
 - **A versão 1.5.0 dentro do FL Studio.** O FL Studio é pago e não existe no servidor de testes. A versão 1.0.0 foi testada nele pela equipe do
