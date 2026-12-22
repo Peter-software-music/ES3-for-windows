@@ -137,7 +137,7 @@ struct Faces
 
 Faces::Entry& faceData (Face f)
 {
-    static juce::SharedResourcePointer<Faces> faces;
+    const juce::SharedResourcePointer<Faces> faces;
     return faces->face[(size_t) f];
 }
 
@@ -477,7 +477,7 @@ private:
 
 void sprite (Graphics& g, Part part, Point c, float size, float margin, Shade shade)
 {
-    static juce::SharedResourcePointer<Sprites> sprites;
+    const juce::SharedResourcePointer<Sprites> sprites;
     const float k = Pixels (g).k;
     const float x = std::round (c.x * k * 2.0f) * 0.5f, y = std::round (c.y * k * 2.0f) * 0.5f;
     const auto& im = sprites->get (part, size, margin, k, x != std::floor (x), y != std::floor (y), shade);
@@ -486,6 +486,10 @@ void sprite (Graphics& g, Part part, Point c, float size, float margin, Shade sh
     g.drawImageTransformed (im, AffineTransform::translation (std::floor (x) - half, std::floor (y) - half).scaled (1.0f / k));
 }
 }
+
+struct DrawingCache::Shared { juce::SharedResourcePointer<Faces> faces; juce::SharedResourcePointer<Sprites> sprites; };
+DrawingCache::DrawingCache() : shared (std::make_unique<Shared>()) {}
+DrawingCache::~DrawingCache() = default;
 
 void sphere (Graphics& g, Point c, float r) { sprite (g, Part::Sphere, c, r, 0.4f * r, sphereShade); }
 
@@ -561,8 +565,9 @@ void ringKnobValue (Graphics& g, const RingKnob& k, float degrees)
     const Pixels px (g);
     const auto c = px (k.centre);
     const float r = k.radius;
-    if (k.showArc && std::fabs (degrees - k.arcFrom) > 0.4f)
+    if (std::fabs (degrees - k.arcFrom) > 0.4f)
         arc (g, c, r - 4.5f, std::min (k.arcFrom, degrees), std::max (k.arcFrom, degrees), px.line (2.4f), look().value);
+    if (k.closed > 0.0f) shutters (g, c, r - 0.9f, 0.70f * r, k.closed);
 
     sprite (g, Part::RingCap, c, r, 1.0f, ringCap);
 
@@ -621,6 +626,33 @@ void dialKnob (Graphics& g, Point centre, float degrees)
     g.drawLine ({ a - side, b - side }, one);
     g.setColour (juce::Colours::white);
     g.drawLine ({ a + side, b + side }, one);
+}
+
+void shutters (Graphics& g, Point centre, float radius, float notch, float closed)
+{
+    const Pixels px (g);
+    const auto c = px (centre);
+    const float open = radius * (1.0f - juce::jlimit (0.0f, 1.0f, closed)), one = px.line (1.0f);
+    if (open >= radius - 0.05f) return;
+    Graphics::ScopedSaveState state (g);
+    Path dial;
+    dial.addEllipse (Rect (2 * radius, 2 * radius).withCentre (c));
+    g.reduceClipRegion (dial);
+    for (float side : { -1.0f, 1.0f })
+    {
+        const float x = c.x + side * open, far = c.x + side * (radius + 2.0f), top = c.y - radius - 1.0f, bottom = c.y + radius + 1.0f;
+        Path edge;                                                          // reta, meia volta em torno do botao, reta
+        edge.startNewSubPath (x, top);
+        edge.lineTo (x, c.y - notch);
+        edge.addCentredArc (x, c.y, notch, notch, 0.0f, 0.0f, side * juce::MathConstants<float>::pi, false);
+        edge.lineTo (x, bottom);
+        Path panel (edge);
+        panel.lineTo (far, bottom); panel.lineTo (far, top); panel.closeSubPath();
+        g.setGradientFill (ColourGradient (look().shutter.brighter (0.05f), 0, c.y - radius, look().shutter.darker (0.10f), 0, c.y + radius, false));
+        g.fillPath (panel);
+        g.setColour (look().shutterEdge);
+        g.strokePath (edge, juce::PathStrokeType (one), AffineTransform::translation (side * 0.5f * one, 0.0f));
+    }
 }
 
 // ==================================================================== botoes retos e chapas

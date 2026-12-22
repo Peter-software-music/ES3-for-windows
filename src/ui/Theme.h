@@ -95,7 +95,8 @@ void arc (Graphics&, Point centre, float radius, float fromDegrees, float toDegr
 
 struct RingKnob                 // botao metalico com anel: osciladores, Volume, efeitos...
 {
-    Point centre; float radius = 19.5f; float arcFrom = -135.0f; bool showArc = true;
+    Point centre; float radius = 19.5f; float arcFrom = -135.0f;
+    float closed = 0.0f;        // cortina do oscilador desligado sobre o anel, de 0 a 1
 };
 void ringKnobBody (Graphics&, const RingKnob&);                            // parte fixa: aro e sulco
 void ringKnobValue (Graphics&, const RingKnob&, float degrees);            // arco, sombra, cone e ponteiro
@@ -104,6 +105,9 @@ void ringTick (Graphics&, Point centre, float degrees, float from, float to);   
 void flatKnobSocket (Graphics&, Point centre);                             // botoes do circulo dos filtros
 void flatKnob (Graphics&, Point centre, float degrees);
 void dialKnob (Graphics&, Point centre, float degrees);                    // botao dos mostradores de onda
+
+// As duas cortinas que fecham um oscilador desligado, vindas dos lados. Cada uma tem um recorte em volta do botao.
+void shutters (Graphics&, Point centre, float radius, float notch, float closed);
 
 // Botao da barra classica, das janelas e da pagina avancada
 void bevelButton (Graphics&, Rect, const String& caption, bool lit = false, bool enabled = true);
@@ -115,5 +119,16 @@ void chain (Graphics&, Point centre, float degrees, Colour);
 void discLogo (Graphics&, Point centre, float radius);                     // o simbolo do ES3: um disco
 
 juce::Path superEllipse (Point centre, float rx, float ry, float power);
+
+// Letras e pecas ja calculadas. Cada painel aberto segura uma: quando o ultimo fecha, a memoria e devolvida.
+class DrawingCache
+{
+public:
+    DrawingCache();
+    ~DrawingCache();
+private:
+    struct Shared;
+    std::unique_ptr<Shared> shared;
+};
 
 } // namespace ui

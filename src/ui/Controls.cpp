@@ -1,5 +1,6 @@
 #include "Controls.h"
 
+#include "Commands.h"
 #include "dsp/Digiwaves.h"
 #include "presets/Randomise.h"
 
@@ -7,6 +8,16 @@ namespace ui
 {
 
 namespace P = es3::P;
+
+bool Motion::step (bool on, double now, float seconds)
+{
+    const float goal = on ? 1.0f : 0.0f, elapsed = last > 0.0 ? (float) juce::jlimit (0.0, 0.1, now - last) : 0.0f;
+    last = now;
+    if (phase == goal) return false;
+    if (seconds <= 0.0f) phase = goal;
+    else phase = juce::jlimit (0.0f, 1.0f, phase + (on ? elapsed : -elapsed) / seconds);
+    return true;
+}
 
 // ==================================================================== Control
 Control::Control (Services& s, Rect area) : services (s)
@@ -45,7 +56,7 @@ void Control::typeValue (int p, Rect area)
     services.typeText (area, textOf (p), [this, p, safe = juce::Component::SafePointer<Control> (this)] (const String& typed)
     {
         float v = 0.0f;
-        if (safe == nullptr || ! es3::textToValue (p, typed.toStdString(), v)) return false;
+        if (safe == nullptr || ! services.processor.param (p).parse (typed, v)) return false;
         setOnce (p, v);
         return true;
     });
@@ -60,18 +71,19 @@ void Control::paramMenu (int p, Rect area)
 {
     juce::PopupMenu m;
     const auto& s = spec (p);
+    auto& parameter = services.processor.param (p);
     m.addItem (1, String (s.name) + "  =  " + textOf (p), false);
     m.addSeparator();
-    m.addItem (2, utf8 ("Restaurar valor padrão  (") + String::fromUTF8 (es3::valueToText (p, s.def).c_str()) + ")");
-    if (s.kind != es3::ParamKind::Toggle) m.addItem (3, utf8 ("Digitar valor…"));
-    m.addItem (4, "Copiar valor");
+    m.addItem (2, say ("Restaurar valor padrão  (", "Reset to default  (") + parameter.text (s.def) + ")");
+    if (s.kind != es3::ParamKind::Toggle) m.addItem (3, say ("Digitar valor…", "Type a value…"));
+    m.addItem (4, say ("Copiar valor", "Copy value"));
     float pasted = 0.0f;
-    const bool canPaste = es3::textToValue (p, juce::SystemClipboard::getTextFromClipboard().substring (0, 40).toStdString(), pasted);
-    m.addItem (5, "Colar valor", canPaste);
+    const bool canPaste = parameter.parse (juce::SystemClipboard::getTextFromClipboard().substring (0, 40), pasted);
+    m.addItem (5, say ("Colar valor", "Paste value"), canPaste);
     if (auto host = services.hostMenu (p); host.getNumItems() > 0)
     {
         m.addSeparator();
-        m.addSubMenu (utf8 ("Automação (host)"), host);
+        m.addSubMenu (say ("Automação (host)", "Automation (host)"), host);
     }
     services.showMenu (m, menuOptions (area), [this, p, area, pasted, safe = juce::Component::SafePointer<Control> (this)] (int choice)
     {
@@ -92,16 +104,17 @@ void Control::choiceMenu (int p, Rect area)
     if (isController)
     {
         const int heard = services.processor.lastController();
-        m.addItem (1000, heard >= 0 ? utf8 ("Learn: usar o último controle movido  (") + String (heard) + ")"
-                                    : utf8 ("Learn: mova um controle MIDI e abra este menu de novo"), heard >= 0);
+        m.addItem (1000, heard >= 0 ? say ("Learn: usar o último controle movido  (", "Learn: use the last control moved  (") + String (heard) + ")"
+                                    : say ("Learn: mova um controle MIDI e abra este menu de novo", "Learn: move a MIDI control and open this menu again"), heard >= 0);
         m.addSeparator();
     }
     const int last = isController ? 119 : (int) s.max;            // 120 a 127 sao mensagens de modo, nao controles
+    const int perColumn = isController ? 40 : (last - first > 30 ? (last - first) / 2 + 1 : 1000);
     for (int i = first; i <= last; ++i)
     {
         if (isController && (i == 0 || i == 32)) continue;        // selecao de banco
-        if (i > first && isController && (i - 1) % 40 == 0) m.addColumnBreak();
-        m.addItem (1 + i - first, String::fromUTF8 (es3::valueToText (p, (float) i).c_str()), true, i == current);
+        if (i > first && (i - first - (isController ? 1 : 0)) % perColumn == 0) m.addColumnBreak();
+        m.addItem (1 + i - first, services.processor.param (p).text ((float) i), true, i == current);
     }
     services.showMenu (m, menuOptions (area).withInitiallySelectedItem (1 + current - first).withItemThatMustBeVisible (1 + current - first),
                      [this, p, first, safe = juce::Component::SafePointer<Control> (this)] (int choice)
@@ -113,11 +126,17 @@ void Control::choiceMenu (int p, Rect area)
 }
 
 // ==================================================================== ParamControl
+float ParamControl::knobTravel (float pixels) const
+{
+    constexpr float factor[] = { 2.0f, 1.0f, 0.55f };
+    return pixels * factor[(size_t) juce::jlimit (0, 2, services.prefs.knobSpeed)];
+}
+
 float ParamControl::travel (int p) const
 {
     const auto& s = spec (p);
-    if (s.kind == es3::ParamKind::Float) return 170.0f;
-    return juce::jlimit (30.0f, 400.0f, 4.0f * (s.max - s.min));
+    if (s.kind == es3::ParamKind::Float) return knobTravel (170.0f);
+    return knobTravel (juce::jlimit (30.0f, 400.0f, 4.0f * (s.max - s.min)));
 }
 
 void ParamControl::nudge (int p, float steps, bool fine)
@@ -134,7 +153,7 @@ void ParamControl::mouseDown (const juce::MouseEvent& e)
     if (e.mods.isPopupMenu()) { paramMenu (p, menuArea (p)); return; }
     dragging = p;
     position = normalised (p);
-    last = horizontal() ? e.position.x : -e.position.y;
+    last = e.position;
     begin (p);
     if (! showsOwnValue()) tag (p, at (e));
 }
@@ -142,9 +161,9 @@ void ParamControl::mouseDown (const juce::MouseEvent& e)
 void ParamControl::mouseDrag (const juce::MouseEvent& e)
 {
     if (dragging < 0) return;
-    const float now = horizontal() ? e.position.x : -e.position.y;
-    position = juce::jlimit (0.0f, 1.0f, position + (now - last) / travel (dragging) * (e.mods.isShiftDown() ? 0.1f : 1.0f));
-    last = now;
+    const auto moved = e.position - last, along = direction();
+    position = juce::jlimit (0.0f, 1.0f, position + (moved.x * along.x + moved.y * along.y) / travel (dragging) * (e.mods.isShiftDown() ? 0.1f : 1.0f));
+    last = e.position;
     set (dragging, adjust (dragging, es3::fromNormalised (spec (dragging), position)));
     refresh();
     if (! showsOwnValue()) tag (dragging, at (e));
@@ -166,7 +185,7 @@ void ParamControl::mouseDoubleClick (const juce::MouseEvent& e)
 void ParamControl::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
 {
     const int p = paramAt (at (e));
-    if (p < 0 || w.deltaY == 0.0f || dragging >= 0) return;
+    if (p < 0 || w.deltaY == 0.0f || dragging >= 0 || ! services.prefs.wheel) return;
     wheelRest += w.deltaY * (w.isReversed ? -1.0f : 1.0f) * 4.0f;          // um "clique" da roda vale cerca de 1
     const bool stepped = spec (p).kind != es3::ParamKind::Float;
     const float steps = stepped ? (float) (int) wheelRest : wheelRest;
@@ -178,18 +197,25 @@ void ParamControl::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseW
 }
 
 // ==================================================================== pecas
+bool RingKnobControl::animate (double now, bool instantly)
+{
+    if (power < 0 || ! closing.step (! on (power), now, instantly ? 0.0f : (on (power) ? 1.05f : 0.75f))) return false;
+    repaint();
+    return true;
+}
+
 void RingKnobControl::draw (Graphics& g)
 {
-    const float angle = scale == Scale::Semitones ? value (param) * 3.75f : -135.0f + 270.0f * normalised (param);
-    ringKnobValue (g, knob, angle);
+    knob.closed = closing.position();
+    ringKnobValue (g, knob, scale == Scale::Semitones ? value (param) * 3.75f : -135.0f + 270.0f * normalised (param));
 }
 
 float Lcd::travel (int p) const
 {
     const auto& s = spec (p);
-    if (s.unit == es3::Unit::Cents) return 260.0f;
-    if (s.kind == es3::ParamKind::Float) return 200.0f;
-    return juce::jlimit (30.0f, 500.0f, 3.5f * (s.max - s.min));
+    if (s.unit == es3::Unit::Cents) return knobTravel (260.0f);
+    if (s.kind == es3::ParamKind::Float) return knobTravel (200.0f);
+    return knobTravel (juce::jlimit (30.0f, 500.0f, 3.5f * (s.max - s.min)));
 }
 
 void Lcd::mouseDown (const juce::MouseEvent& e)
@@ -205,16 +231,8 @@ void Lcd::draw (Graphics& g)
         || (spec (param).unit == es3::Unit::Semitones && spec (param).group == es3::Group::Global))
         t = t.upToFirstOccurrenceOf (" s", false, false);            // faixa do bend: so o numero, como no painel
     t = t.replace (" Hz", "Hz");
-    const float cap = 5.9f, w = textWidth (t, cap, Face::Lcd), room = box.getWidth() - 3.0f;
-    const float shift = param >= P::CtrlA && param < P::CtrlA + es3::kNumCtrlSlots ? 4.5f : 0.0f;      // centrado com a seta do menu
-    const Point c (align == Align::Centre ? box.getCentreX() - shift : (align == Align::Left ? box.getX() + 2.5f : box.getRight() - 2.5f), box.getCentreY());
-    if (w <= room) text (g, t, c, cap, col::lcdText, Face::Lcd, align);
-    else
-    {
-        Graphics::ScopedSaveState state (g);                         // textos longos sao estreitados para caber
-        g.addTransform (juce::AffineTransform::scale (room / w, 1.0f, c.x, c.y));
-        text (g, t, c, cap, col::lcdText, Face::Lcd, align);
-    }
+    const Point c (align == Align::Centre ? box.getCentreX() : (align == Align::Left ? box.getX() + 2.5f : box.getRight() - 2.5f), box.getCentreY());
+    text (g, t, c, 7.0f, col::lcdText, Face::Lcd, align, 0.0f, box.getWidth() - 3.0f);
 }
 
 void Radio::mouseDown (const juce::MouseEvent& e)
@@ -225,33 +243,31 @@ void Radio::mouseDown (const juce::MouseEvent& e)
 }
 
 // ==================================================================== sliders
-void VSlider::orangeTrack (Graphics& g, float y, float height) const
-{
-    g.setColour (Colour (0xffcf9159));
-    g.fillRect (Rect (x - 1.3f, y, 2.2f, height));
-    g.setColour (Colour (0xffeecfab));
-    g.fillRect (Rect (x + 0.9f, y, 1.0f, height));
-}
-
 void VSlider::draw (Graphics& g)
 {
-    const float y = yOf (param), centre = 0.5f * (top + bottom);
+    const Pixels px (g);
+    const float y = yOf (param), centre = place::sliderCentre;
+    auto fill = [&] (float from, float to)                          // dentro do risco escuro do trilho
+    {
+        g.setColour (look().value);
+        g.fillRect (Rect::leftTopRightBottom (px (px (x) - 1.0f), px (std::min (from, to)), px (px (x) + 1.0f), px (std::max (from, to))));
+    };
     if (upper >= 0)
     {
         const float yu = yOf (upper);
-        orangeTrack (g, std::min (y, yu), std::fabs (y - yu));
+        fill (y, yu);
         if (std::fabs (y - yu) < 0.5f) { sliderThumb (g, { x, y }, 6.0f, true); return; }
         for (bool isUpper : { true, false })
         {
-            const float yy = isUpper ? yu : y;
+            const float yy = px (isUpper ? yu : y);
             Graphics::ScopedSaveState state (g);
             g.reduceClipRegion (Rect (x - 9, isUpper ? yy - 9 : yy, 18, 9).getSmallestIntegerContainer());
             sliderThumb (g, { x, yy }, 6.0f, true);
         }
         return;
     }
-    if (kind == Kind::FromBottom) orangeTrack (g, y, bottom + 4.0f - y);
-    if (kind == Kind::FromCentre) orangeTrack (g, std::min (y, centre), std::fabs (y - centre));
+    if (kind == Kind::FromBottom) fill (y, place::sliderBottom);
+    if (kind == Kind::FromCentre) fill (y, centre);
     sliderThumb (g, { x, y });
 }
 
@@ -268,7 +284,7 @@ void VSlider::mouseDrag (const juce::MouseEvent& e)
 {
     if (both)
     {
-        float d = (grabY - at (e).y) / (bottom - top);
+        float d = (grabY - at (e).y) / travel (param);
         d = juce::jlimit (-grabLow, 1.0f - grabHigh, d);
         set (param, es3::fromNormalised (spec (param), grabLow + d));
         set (upper, es3::fromNormalised (spec (upper), grabHigh + d));
@@ -298,8 +314,8 @@ void VSlider::mouseDoubleClick (const juce::MouseEvent& e)
 }
 
 // ==================================================================== mostrador de onda
-WaveDial::WaveDial (Services& s, int oscillator, Point c)
-    : ParamControl (s, Rect (76, 76).withCentre (c), P::osc (oscillator, P::OWave)), osc (oscillator), digi (P::osc (oscillator, P::ODigi)), centre (c)
+WaveDial::WaveDial (Services& s, int oscillator)
+    : ParamControl (s, Rect (78, 78).withCentre (place::dial[oscillator]), P::osc (oscillator, P::OWave)), osc (oscillator), digi (P::osc (oscillator, P::ODigi)), centre (place::dial[oscillator])
 {
     watch (digi);
 }
@@ -308,85 +324,103 @@ int WaveDial::paramAt (Point p) const { return nameArea().contains (p) ? digi : 
 
 float WaveDial::adjust (int p, float v) const
 {
-    if (p != param) return v;
+    if (p == digi) return juce::jlimit (1.0f, (float) services.processor.digiwaveCount (osc), v);        // um banco importado pode ter menos ondas
     const float start = continuousStart();
     return v < start ? std::round (v) : v;             // formas fixas se encaixam; o trecho final e continuo
 }
 
-void WaveDial::drawBody (Graphics& g, Point c)
+void WaveDial::refresh()
 {
-    g.setColour (juce::Colours::white.withAlpha (0.92f));
-    g.fillEllipse (Rect (76, 76).withCentre (c.translated (0.5f, 0.7f)));
-    g.setColour (Colour (0xff57727d));
-    g.fillEllipse (Rect (76, 76).withCentre (c.translated (-0.4f, -0.5f)));
-    juce::ColourGradient back (Colour (0xff010d12), c.x, c.y - 37, Colour (0xff001620), c.x, c.y + 37, false);
-    back.addColour (0.42, Colour (0xff011b25));
-    back.addColour (0.80, Colour (0xff022c3b));
-    g.setGradientFill (back);
-    g.fillEllipse (Rect (74, 74).withCentre (c));
+    ParamControl::refresh();
+    const auto name = services.processor.digiwaveName (osc, index (digi));
+    const bool missing = services.processor.digiwaveMissing (osc);
+    if (name != seenName || missing != seenMissing) { seenName = name; seenMissing = missing; repaint(); }
+}
+
+bool WaveDial::animate (double now, bool instantly)
+{
+    const bool open = on (P::osc (osc, P::OOn));
+    if (! closing.step (! open, now, instantly ? 0.0f : (open ? 1.05f : 0.75f))) return false;
+    repaint();
+    return true;
 }
 
 void WaveDial::draw (Graphics& g)
 {
+    const Pixels px (g);
+    const auto& skin = look();
+    const auto c = px (centre);
     const float v = value (param), start = continuousStart();
     const int fixed = v < start ? juce::roundToInt (v) : -1;
+    const bool sweeping = fixed < 0;                               // trecho continuo: FM (osc 1) ou largura de pulso (osc 2 e 3)
     struct Item { int step; Icon icon; float radius; };
     static const Item one[] = { { 1, Icon::Triangle, 29.0f }, { 2, Icon::Saw, 28.0f }, { 3, Icon::Square, 29.3f }, { 4, Icon::Pulse, 29.2f }, { 5, Icon::Sine, 27.6f } };
     static const Item two[] = { { 4, Icon::Triangle, 28.0f }, { 5, Icon::Saw, 28.0f }, { 6, Icon::Square, 27.5f } };
-    auto colourFor = [&] (int step) { return step == fixed || (fixed < 0 && step == (int) start) ? col::lime : col::iconOff; };
-    auto place = [&] (float step, float radius) { return polar (centre, radius, 180.0f + 30.0f * step); };
+    auto colourFor = [&] (int step) { return step == fixed || (sweeping && step == (int) start) ? skin.lit : skin.glyph; };
+    auto spot = [&] (float step, float radius) { return polar (c, radius, 180.0f + 30.0f * step); };
 
-    // marcas do anel
-    g.setColour (col::iconOff);
-    for (int i = 0; i <= 11; ++i)
-        g.drawLine ({ polar (centre, 18.8f, 180.0f + 30.0f * (float) i), polar (centre, 21.0f, 180.0f + 30.0f * (float) i) }, 0.8f);
+    shutters (g, c, place::dialRadius, 17.8f, closing.position());
 
-    if (fixed < 0 && v > start + 0.02f)               // trecho continuo: FM (osc 1) ou largura de pulso (osc 2 e 3)
-        arc (g, centre, 19.6f, 180.0f + 30.0f * start, 180.0f + 30.0f * v, 3.6f, col::lime);
+    // ---- marcas das formas fixas e meia-lua do trecho continuo
+    for (int i = 0; i <= (int) start; ++i)
+    {
+        g.setColour (colourFor (i));
+        g.drawLine ({ spot ((float) i, 17.6f), spot ((float) i, 21.4f) }, px.line (1.0f));
+    }
+    auto crescent = [&] (float from, float to, Colour colour)
+    {
+        juce::Path p;
+        const int steps = 40;
+        for (int side : { 0, 1 })
+            for (int i = 0; i <= steps; ++i)
+            {
+                const float t = side == 0 ? (float) i / steps : 1.0f - (float) i / steps, a = from + t * (to - from);
+                const float whole = (a - (180.0f + 30.0f * start)) / (500.0f - (180.0f + 30.0f * start));       // termina em 140 graus
+                const float width = 3.6f * std::sin (juce::MathConstants<float>::pi * std::pow (juce::jlimit (0.0f, 1.0f, 0.30f + 0.70f * whole), 1.15f));
+                const auto q = polar (c, side == 0 ? 17.0f : 17.6f + width, a);
+                if (side == 0 && i == 0) p.startNewSubPath (q); else p.lineTo (q);
+            }
+        p.closeSubPath();
+        g.setColour (colour);
+        g.fillPath (p);
+    };
+    const float first = 180.0f + 30.0f * start;
+    crescent (first, 500.0f, skin.horn);
+    if (sweeping && v > start + 0.02f) crescent (first, juce::jmin (500.0f, 180.0f + 30.0f * v), skin.lit);
 
+    // ---- icones
+    auto draw = [&] (const Item& i) { icon (g, i.icon, spot ((float) i.step, i.radius), i.icon == Icon::Saw ? 8.0f : 11.0f, 5.6f, colourFor (i.step), 1.0f); };
     if (osc == 0)
     {
-        for (const auto& i : one) icon (g, i.icon, place ((float) i.step, i.radius), i.icon == Icon::Saw ? 8.0f : 11.0f, 5.6f, colourFor (i.step), 1.05f);
-        text (g, "FM", place (11.05f, 28.6f), 5.5f, colourFor (5), Face::Lcd);
+        for (const auto& i : one) draw (i);
+        text (g, "FM", spot (10.7f, 28.4f), 6.0f, sweeping ? skin.lit : skin.glyph, Face::Lcd);
     }
     else
     {
-        for (const auto& i : two) icon (g, i.icon, place ((float) i.step, i.radius), i.icon == Icon::Saw ? 8.0f : 11.0f, 5.6f, colourFor (i.step), 1.05f);
-        icon (g, Icon::Square, place (3.12f, 29.0f), 11.0f, 5.0f, colourFor (3), 1.05f);
-        icon (g, Icon::Saw, place (1.92f, 29.0f), 8.0f, 5.4f, colourFor (2), 1.05f);
-        const bool sync = fixed == 2 || fixed == 3;
-        text (g, "sync", place (2.52f, 28.0f), 3.9f, sync ? col::lime : col::iconOff, Face::Lcd);
-        text (g, osc == 1 ? "Ring" : "Noise", place (1.18f, 28.0f), 4.4f, colourFor (1), Face::Lcd);
-        icon (g, Icon::ThinPulse, place (11.0f, 30.0f), 11.0f, 5.8f, colourFor ((int) start), 1.05f);
+        for (const auto& i : two) draw (i);
+        icon (g, Icon::Square, spot (3.12f, 29.0f), 11.0f, 5.0f, colourFor (3), 1.0f);
+        icon (g, Icon::Saw, spot (1.92f, 29.0f), 8.0f, 5.4f, colourFor (2), 1.0f);
+        text (g, "sync", spot (2.52f, 27.6f), 5.0f, fixed == 2 || fixed == 3 ? skin.lit : skin.glyph, Face::Lcd);
+        text (g, osc == 1 ? "Ring" : "Noise", spot (1.18f, 28.0f), 5.0f, colourFor (1), Face::Lcd, Align::Centre, 0.0f, 13.5f);
+        icon (g, Icon::ThinPulse, spot (11.0f, 30.0f), 11.0f, 5.8f, colourFor ((int) start), 1.0f);
     }
 
-    const auto name = String (es3::digiwaveNames()[(size_t) juce::jlimit (0, es3::kNumDigiwaves - 1, index (digi) - 1)]);
-    text (g, name, centre.translated (0, 29.8f), 5.6f, colourFor (0), Face::Lcd);
+    // ---- Digiwave. Ambar: a onda pedida pelo preset ainda nao foi importada, e uma nativa toca no lugar
+    const auto name = seenName.isNotEmpty() ? seenName : services.processor.digiwaveName (osc, index (digi));
+    text (g, name, c.translated (0, 29.8f), 6.0f, seenMissing ? Colour (darkSkin() ? 0xffb05a00u : 0xffffa63du) : colourFor (0), Face::Lcd, Align::Centre, 0.0f, 40.0f);
 
     dialKnob (g, centre, 180.0f + 30.0f * (fixed >= 0 ? (float) fixed : v));
 }
 
-void WaveDial::digiMenu()
+void WaveDial::digiwaveMenu()
 {
-    juce::PopupMenu m;
-    const auto& names = es3::digiwaveNames();
-    for (int i = 0; i < es3::kNumDigiwaves; ++i)
-    {
-        if (i > 0 && i % 25 == 0) m.addColumnBreak();
-        m.addItem (i + 1, String (i + 1) + "  " + String (names[(size_t) i]), true, index (digi) == i + 1);
-    }
-    services.showMenu (m, menuOptions (nameArea()), [this, safe = juce::Component::SafePointer<WaveDial> (this)] (int choice)
-    {
-        if (safe == nullptr || choice <= 0) return;
-        setOnce (digi, (float) choice);
-        setOnce (param, 0.0f);
-    });
+    services.commands().digiwaveMenu (osc, menuOptions (nameArea()));
 }
 
 void WaveDial::mouseDown (const juce::MouseEvent& e)
 {
     const auto p = at (e);
-    if (e.mods.isPopupMenu()) { if (paramAt (p) == digi) digiMenu(); else ParamControl::mouseDown (e); return; }
+    if (e.mods.isPopupMenu()) { if (paramAt (p) == digi) digiwaveMenu(); else ParamControl::mouseDown (e); return; }
     if (paramAt (p) == digi)                                   // o nome seleciona a Digiwave; arrastar troca de onda
     {
         if (index (param) != 0 || value (param) > 0.5f) setOnce (param, 0.0f);
@@ -405,51 +439,26 @@ void WaveDial::mouseDown (const juce::MouseEvent& e)
     ParamControl::mouseDown (e);
 }
 
-// ==================================================================== botoes que acendem
-void GlowButton::mouseDown (const juce::MouseEvent& e)
+// ==================================================================== botoes
+void NumberButton::mouseDown (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu()) paramMenu (param, getBounds().toFloat());
     else setOnce (param, on (param) ? 0.0f : 1.0f);
     refresh();
 }
 
-void GlowButton::draw (Graphics& g)
+void NumberButton::draw (Graphics& g)
 {
-    const bool lit = on (param);
-    if (style == Style::Number)
-    {
-        const auto r = Rect (14.4f, 19.0f).withCentre (centre);
-        g.setColour (Colour (0xff4a626c));
-        g.fillRoundedRectangle (r, 3.4f);
-        g.setGradientFill (juce::ColourGradient (Colour (0xff61767f), r.getX(), r.getY(), Colour (0xff7e939b), r.getX(), r.getBottom(), false));
-        g.fillRoundedRectangle (r.reduced (1.0f), 2.7f);
-        g.setColour (Colour (0xffa9bac0));
-        g.drawRoundedRectangle (r.reduced (1.4f), 2.6f, 0.6f);
-        if (lit) text (g, label, centre.translated (0.0f, 0.0f), 11.0f, col::lime.withAlpha (0.35f), Face::VectorBold);
-        text (g, label, centre, 10.0f, lit ? Colour (0xff74c43c) : Colour (0xff42565f), Face::VectorBold);
-    }
-    else if (style == Style::Filter)
-    {
-        Graphics::ScopedSaveState state (g);
-        g.addTransform (juce::AffineTransform::rotation (juce::degreesToRadians (-45.0f), centre.x, centre.y));
-        const auto r = Rect (32.0f, 15.0f).withCentre (centre);
-        g.setColour (Colour (0xffc6d3d7));
-        g.fillRoundedRectangle (r.translated (0.4f, 0.8f), 2.0f);
-        g.setGradientFill (juce::ColourGradient (Colour (0xff4c626c), r.getX(), r.getY(), Colour (0xff7d9199), r.getX(), r.getBottom(), false));
-        g.fillRoundedRectangle (r, 2.0f);
-        g.setColour (Colour (0xff3d525b));
-        g.drawRoundedRectangle (r, 2.0f, 0.8f);
-        text (g, label, centre, 7.4f, lit ? Colour (0xff78c652) : Colour (0xff3b4e57), Face::VectorBold);
-    }
-    else
-    {
-        const auto r = Rect (32.0f, 10.4f).withCentre (centre);
-        g.setColour (Colour (0xffb9cacf));
-        g.drawRoundedRectangle (r.translated (0.3f, 0.6f), 2.6f, 0.8f);
-        g.setColour (Colour (0xff4b6871));
-        g.drawRoundedRectangle (r, 2.6f, 0.8f);
-        text (g, textOf (param), centre, 5.4f, Colour (0xff2c4650), Face::Label);
-    }
+    const Pixels px (g);
+    const float one = px.line (1.0f);
+    const auto r = px (Rect (15, 20).withCentre (centre));
+    g.setColour (metal (0xffa9bac0));
+    g.fillRoundedRectangle (r.translated (0.0f, one), 4.0f);
+    g.setColour (metal (0xff43595f));
+    g.fillRoundedRectangle (r, 4.0f);
+    g.setGradientFill (juce::ColourGradient (metal (0xff64787f), 0, r.getY(), metal (0xff80929a), 0, r.getBottom(), false));
+    g.fillRoundedRectangle (r.reduced (one), 3.2f);
+    text (g, String (label), r.getCentre(), 11.0f, on (param) ? Colour (0xff7bdc2c) : (darkSkin() ? Colour (0xff4c6879) : Colour (0xff3b4e57)), Face::VectorBold);
 }
 
 void EnvLetter::mouseDown (const juce::MouseEvent& e)
@@ -461,49 +470,21 @@ void EnvLetter::mouseDown (const juce::MouseEvent& e)
 
 void EnvLetter::draw (Graphics& g)
 {
-    g.setColour (Colour (0x885f7a84));
-    g.drawRoundedRectangle (Rect (11.4f, 9.4f).withCentre (centre), 2.4f, 0.7f);
-    text (g, on (param) ? "R" : "D", centre, 5.4f, Colour (0xff3a525c), Face::Label);
+    const Pixels px (g);
+    const float one = px.line (1.0f);
+    const auto r = px (Rect (13, 10).withCentre (centre));
+    g.setColour (metal (0xfff4f8f9).withAlpha (0.8f));
+    g.drawRoundedRectangle (r.reduced (0.5f * one).translated (one, one), 3.0f, one);
+    g.setColour (metal (0xff7598a4));
+    g.drawRoundedRectangle (r.reduced (0.5f * one), 3.0f, one);
+    text (g, on (param) ? "R" : "D", centre, 7.0f, ink (0xff43565e), Face::Label);
 }
 
-// ==================================================================== Blend e correntes
-namespace
+void Brand::draw (Graphics& g)
 {
-constexpr float kBlendRadius = 89.5f, kBlendAngle = 22.8f;
-const Point kFilterCentre { 399.0f, 165.0f };
-}
-
-BlendArc::BlendArc (Services& s) : ParamControl (s, { 358, 68, 82, 22 }, P::FltBlend) {}
-
-void BlendArc::draw (Graphics& g)
-{
-    sliderThumb (g, polar (kFilterCentre, kBlendRadius, kBlendAngle * value (param)), 4.6f);
-}
-
-void ChainLink::mouseDown (const juce::MouseEvent& e)
-{
-    if (e.mods.isPopupMenu()) return;
-    a0 = normalised (first); b0 = normalised (second);
-    active = true;
-    begin (first); begin (second);
-}
-
-void ChainLink::mouseDrag (const juce::MouseEvent& e)
-{
-    if (! active) return;
-    const float k = e.mods.isShiftDown() ? 0.1f : 1.0f;
-    const float up = -(float) e.getDistanceFromDragStartY() / 170.0f * k, across = (float) e.getDistanceFromDragStartX() / 170.0f * k;
-    set (first, es3::fromNormalised (spec (first), a0 + up));
-    set (second, es3::fromNormalised (spec (second), b0 + (cross ? across : up)));
-    services.showTag (at (e), String (spec (first).name) + ":  " + textOf (first) + "    " + String (spec (second).name) + ":  " + textOf (second));
-}
-
-void ChainLink::mouseUp (const juce::MouseEvent&)
-{
-    if (! active) return;
-    active = false;
-    end (first); end (second);
-    services.hideTag();
+    const auto c = place::brand.getCentre();
+    if (over) text (g, "es3", c, 13.6f, darkSkin() ? Colour (0xff9be04a) : Colour (0xff4ea51c), Face::VectorBold);
+    else      text (g, "es3", c, 13.6f, darkSkin() ? Colour (0xff6d8b9a) : Colour (0xff4b626c), Face::VectorBold);
 }
 
 // ==================================================================== triangulo e quadrado
@@ -528,13 +509,13 @@ void PadControl::mouseDown (const juce::MouseEvent& e)
     {
         juce::PopupMenu m;
         const int px = paramX(), py = paramY();
-        m.addItem (1, "Ponto " + String (point() + 1) + ":  x = " + textOf (px) + "   y = " + textOf (py), false);
+        m.addItem (1, say ("Ponto ", "Point ") + String (point() + 1) + ":  x = " + textOf (px) + "   y = " + textOf (py), false);
         m.addSeparator();
-        m.addItem (2, utf8 ("Restaurar posição padrão"));
-        m.addItem (3, utf8 ("Digitar x…"));
-        m.addItem (4, utf8 ("Digitar y…"));
-        if (auto h = services.hostMenu (px); h.getNumItems() > 0) m.addSubMenu (utf8 ("Automação de x (host)"), h);
-        if (auto h = services.hostMenu (py); h.getNumItems() > 0) m.addSubMenu (utf8 ("Automação de y (host)"), h);
+        m.addItem (2, say ("Restaurar posição padrão", "Reset to default position"));
+        m.addItem (3, say ("Digitar x…", "Type x…"));
+        m.addItem (4, say ("Digitar y…", "Type y…"));
+        if (auto h = services.hostMenu (px); h.getNumItems() > 0) m.addSubMenu (say ("Automação de x (host)", "Automation of x (host)"), h);
+        if (auto h = services.hostMenu (py); h.getNumItems() > 0) m.addSubMenu (say ("Automação de y (host)", "Automation of y (host)"), h);
         const auto area = getBounds().toFloat();
         services.showMenu (m, menuOptions (area), [this, px, py, area, safe = juce::Component::SafePointer<PadControl> (this)] (int choice)
         {
@@ -575,17 +556,32 @@ void PadControl::mouseDoubleClick (const juce::MouseEvent&)
     setOnce (paramY(), spec (paramY()).def);
 }
 
-void PadControl::drawHandle (Graphics& g, Point p) const
+void PadControl::drawNode (Graphics& g, Point p) const
 {
-    const auto r = Rect (8.4f, 8.4f).withCentre (p);
-    juce::Path box, dashed;
-    box.addRectangle (r);
-    const float dashes[] = { 2.0f, 1.2f };
-    juce::PathStrokeType (1.0f).createDashedStroke (dashed, box, dashes, 2);
-    g.setColour (Colour (0xff3a9db4));
-    g.fillPath (dashed);
-    g.setColour (col::lime);
-    g.fillEllipse (Rect (3.6f, 3.6f).withCentre (p));
+    const Pixels px (g);
+    const auto c = Point (px.mid (p.x), px.mid (p.y));
+    g.setColour (look().glassMid);
+    g.fillEllipse (Rect (4.6f, 4.6f).withCentre (c));
+    g.setColour (look().node);
+    g.drawEllipse (Rect (4.6f, 4.6f).withCentre (c), px.line (1.0f));
+}
+
+void PadControl::drawHandle (Graphics& g) const                              // quadrado tracejado com o ponto verde
+{
+    const Pixels px (g);
+    const float one = px.line (1.0f);
+    const auto p = toPanel (value (paramX()), value (paramY()));
+    const Point c (px.mid (p.x), px.mid (p.y));
+    g.setColour (darkSkin() ? Colour (0xff2c6577) : Colour (0xff3fa9c2));
+    for (int i = 0; i < 4; ++i)                                              // cantos e meios de cada lado
+        for (float d : { -4.0f, 0.0f, 4.0f })
+        {
+            const float w = d == 0.0f ? 2.0f : 1.5f, out = 4.0f, s = i % 2 == 0 ? -1.0f : 1.0f;
+            const Rect dash = i < 2 ? Rect (2 * w - 1.0f, one).withCentre ({ c.x + d * 0.94f, c.y + s * out }) : Rect (one, 2 * w - 1.0f).withCentre ({ c.x + s * out, c.y + d * 0.94f });
+            g.fillRect (px (dash).withWidth (std::max (one, px (dash.getWidth()))).withHeight (std::max (one, px (dash.getHeight()))));
+        }
+    g.setColour (look().lit);
+    g.fillEllipse (Rect (4.0f, 4.0f).withCentre (c));
 }
 
 void TrianglePad::fromPanel (Point p, float& x, float& y) const
@@ -597,72 +593,72 @@ void TrianglePad::fromPanel (Point p, float& x, float& y) const
 
 void TrianglePad::draw (Graphics& g)
 {
-    const Point a (left, 0.5f * (top + bottom)), b (right, top), c (right, bottom);
+    const Pixels px (g);
+    const Point a (px.mid (left), px.mid (0.5f * (top + bottom))), b (px.mid (right), px.mid (top)), c (px.mid (right), px.mid (bottom));
     juce::Path t;
     t.addTriangle (a.x, a.y, b.x, b.y, c.x, c.y);
-    g.setColour (Colour (0xff3f6b79));
-    g.strokePath (t, juce::PathStrokeType (1.0f));
-    for (auto p : { a, b, c })
-    {
-        g.setColour (col::navy);
-        g.fillEllipse (Rect (4.0f, 4.0f).withCentre (p));
-        g.setColour (Colour (0xff5c8a99));
-        g.drawEllipse (Rect (4.0f, 4.0f).withCentre (p), 0.9f);
-    }
-    drawHandle (g, toPanel (value (paramX()), value (paramY())));
+    g.setColour (look().wire);
+    g.strokePath (t, juce::PathStrokeType (px.line (1.0f)));
+    for (auto p : { a, b, c }) drawNode (g, p);
+    drawHandle (g);
 }
 
 void SquarePad::draw (Graphics& g)
 {
-    const Rect r (left, top, right - left, bottom - top);
-    g.setColour (Colour (0xff3b626e));
-    g.drawLine (r.getCentreX(), top, r.getCentreX(), bottom, 1.0f);
-    g.drawLine (left, r.getCentreY(), right, r.getCentreY(), 1.0f);
-    g.setColour (Colour (0xff5b8390));
-    g.drawRect (r, 1.1f);
-    for (auto p : { r.getTopLeft(), r.getTopRight(), r.getBottomLeft(), r.getBottomRight() })
-    {
-        g.setColour (col::navy);
-        g.fillEllipse (Rect (4.2f, 4.2f).withCentre (p));
-        g.setColour (Colour (0xff6c96a3));
-        g.drawEllipse (Rect (4.2f, 4.2f).withCentre (p), 0.9f);
-    }
-    drawHandle (g, toPanel (value (paramX()), value (paramY())));
+    const Pixels px (g);
+    const float one = px.line (1.0f);
+    const Rect r = Rect::leftTopRightBottom (px.mid (left), px.mid (top), px.mid (right), px.mid (bottom));
+    g.setColour (look().wire.withMultipliedAlpha (0.75f));
+    g.fillRect (px (Rect (r.getCentreX() - 0.5f * one, r.getY(), one, r.getHeight())));
+    g.fillRect (px (Rect (r.getX(), r.getCentreY() - 0.5f * one, r.getWidth(), one)));
+    g.setColour (look().wire);
+    g.drawRect (r.expanded (0.5f * one), one);
+    for (auto p : { r.getTopLeft(), r.getTopRight(), r.getBottomLeft(), r.getBottomRight() }) drawNode (g, p);
+    drawHandle (g);
 }
 
 // ==================================================================== RND
-namespace
-{
-const Rect kRandomSlider { 362.0f, 266.4f, 56.0f, 0.0f };        // curso do botao deslizante
-const Rect kRandomMenu { 465.0f, 261.6f, 64.0f, 9.8f };
-}
-
 RandomBar::RandomBar (Services& s) : Control (s, { 314, 259, 217, 16 }), rng ((std::uint32_t) juce::Random::getSystemRandom().nextInt()) {}
+
+int RandomBar::tipAt (Point p) const
+{
+    if (p.x >= place::rndArrow.getX() - 2) return tip::RandomGroup;
+    return p.x < 345 ? tip::Random : tip::RandomAmount;
+}
 
 void RandomBar::draw (Graphics& g)
 {
     const auto state = services.processor.uiState();
-    radio (g, { 320.6f, 266.6f }, pressed);
-    sliderThumb (g, { kRandomSlider.getX() + kRandomSlider.getWidth() * state.rndAmount, 266.6f }, 4.6f);
+    radio (g, place::rnd, pressed);
+    sliderThumb (g, { place::rndLeft + (place::rndRight - place::rndLeft) * state.rndAmount, place::rnd.y }, 5.0f);
     const auto& names = es3::randomGroupNames();
-    const auto name = String (names[(size_t) juce::jlimit (0, (int) names.size() - 1, state.rndGroup)]);
-    const auto c = kRandomMenu.withTrimmedLeft (10.0f).getCentre();
-    const float w = textWidth (name, 5.8f, Face::Lcd), room = 51.0f;
-    Graphics::ScopedSaveState save (g);
-    if (w > room) g.addTransform (juce::AffineTransform::scale (room / w, 1.0f, c.x, c.y));
-    text (g, name, c, 5.8f, col::lcdText, Face::Lcd);
+    text (g, String (names[(size_t) juce::jlimit (0, (int) names.size() - 1, state.rndGroup)]), place::rndGroup.getCentre(), 7.0f, col::lcdText, Face::Lcd, Align::Centre, 0.0f, place::rndGroup.getWidth() - 3.0f);
+}
+
+void RandomBar::roll()
+{
+    const auto s = services.processor.uiState();
+    auto patch = services.processor.getPatch();
+    es3::randomise (patch, s.rndGroup, s.rndAmount * s.rndAmount, rng);
+    for (int o = 0; o < es3::kNumOscs; ++o)                                      // um banco importado pode ter menos de 100 ondas
+    {
+        auto& wave = patch[P::osc (o, P::ODigi)];
+        if (const auto count = (float) services.processor.digiwaveCount (o); wave > count) wave = 1.0f + std::fmod (wave - 1.0f, count);
+    }
+    services.processor.setPatch (patch);
 }
 
 void RandomBar::mouseDown (const juce::MouseEvent& e)
 {
     const auto p = at (e);
-    if (p.x >= kRandomMenu.getX() - 2)
+    const auto box = place::rndArrow.getUnion (place::rndGroup);
+    if (p.x >= box.getX() - 2)
     {
         juce::PopupMenu m;
         const auto& names = es3::randomGroupNames();
         const int current = services.processor.uiState().rndGroup;
         for (int i = 0; i < (int) names.size(); ++i) m.addItem (i + 1, String (names[(size_t) i]), true, i == current);
-        services.showMenu (m, menuOptions (kRandomMenu), [this, safe = juce::Component::SafePointer<RandomBar> (this)] (int choice)
+        services.showMenu (m, menuOptions (box), [this, safe = juce::Component::SafePointer<RandomBar> (this)] (int choice)
         {
             if (safe == nullptr || choice <= 0) return;
             auto s = services.processor.uiState();
@@ -671,23 +667,15 @@ void RandomBar::mouseDown (const juce::MouseEvent& e)
             repaint();
         });
     }
-    else if (p.x >= kRandomSlider.getX() - 8 && p.x <= kRandomSlider.getRight() + 8) { sliding = true; mouseDrag (e); }
-    else if (p.x < 345)
-    {
-        pressed = true;
-        const auto s = services.processor.uiState();
-        auto patch = services.processor.getPatch();
-        es3::randomise (patch, s.rndGroup, s.rndAmount * s.rndAmount, rng);
-        services.processor.setPatch (patch);
-        repaint();
-    }
+    else if (p.x >= place::rndLeft - 8 && p.x <= place::rndRight + 8) { sliding = true; mouseDrag (e); }
+    else if (p.x < 345) { pressed = true; roll(); repaint(); }
 }
 
 void RandomBar::mouseDrag (const juce::MouseEvent& e)
 {
     if (! sliding) return;
     auto s = services.processor.uiState();
-    s.rndAmount = juce::jlimit (0.0f, 1.0f, (at (e).x - kRandomSlider.getX()) / kRandomSlider.getWidth());
+    s.rndAmount = juce::jlimit (0.0f, 1.0f, (at (e).x - place::rndLeft) / (place::rndRight - place::rndLeft));
     services.processor.setUiState (s);
     services.showTag (at (e), "RND Int:  " + String (juce::roundToInt (s.rndAmount * 100.0f)) + "%");
     repaint();

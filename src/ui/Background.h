@@ -22,6 +22,7 @@ protected:
 private:
     void timerCallback() override { stopTimer(); settled = true; repaint(); }
     juce::Image image;
+    juce::Point<int> corner;                                 // canto da imagem, em pixels da tela
     float imageScale = 0.0f;
     bool imageDark = false, settled = false;
 };

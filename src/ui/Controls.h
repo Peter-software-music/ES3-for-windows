@@ -2,19 +2,20 @@
 // original e trata mouse, roda, duplo clique (valor padrao) e botao direito (menu de contexto).
 #pragma once
 
-#include "Theme.h"
+#include "Layout.h"
+#include "Tips.h"
 #include "plugin/PluginProcessor.h"
 
 namespace ui
 {
 
-inline String utf8 (const char* s) { return String::fromUTF8 (s); }
+class Commands;
 
 // O que os controles pedem ao painel que os contem.
 class Services
 {
 public:
-    explicit Services (ES3Processor& p) : processor (p) {}
+    explicit Services (ES3Processor& p) : processor (p), prefs (settings->get()) {}
     virtual ~Services() = default;
 
     virtual void showTag (Point anchor, const String& text) = 0;       // etiqueta com o valor, como no Logic
@@ -22,16 +23,33 @@ public:
     virtual void typeText (Rect area, const String& initial, std::function<bool (const String&)> accept) = 0;
     virtual void showMenu (juce::PopupMenu&, const juce::PopupMenu::Options&, std::function<void (int)> chosen) = 0;
     virtual juce::PopupMenu hostMenu (int param) = 0;                   // opcoes de automacao oferecidas pelo host
+    virtual Commands& commands() = 0;
 
     ES3Processor& processor;
+    juce::SharedResourcePointer<Settings> settings;
+    Settings::Values prefs;                                             // copia mantida em dia pelo painel
 };
 
-class Control : public juce::Component
+// Movimento de duracao fixa entre duas posicoes: 0 (desligado) e 1 (ligado).
+class Motion
+{
+public:
+    bool step (bool on, double now, float seconds);                     // verdadeiro se a posicao mudou
+    float position() const { return phase * phase * phase * (phase * (phase * 6.0f - 15.0f) + 10.0f); }      // parte e chega devagar
+private:
+    float phase = 0.0f;
+    double last = 0.0;
+};
+
+class Control : public juce::Component,
+                public TipSource
 {
 public:
     Control (Services&, Rect area);
     void paint (Graphics&) final;
-    virtual void refresh();                       // chamada pelo relogio do painel; redesenha se algo mudou
+    virtual void refresh();                                             // chamada pelo relogio do painel; redesenha se algo mudou
+    virtual bool animate (double /*now*/, bool /*instantly*/) { return false; }        // verdadeiro enquanto houver movimento
+    int tipAt (Point) const override { return tip::None; }
 
 protected:
     virtual void draw (Graphics&) = 0;            // em coordenadas do painel
@@ -42,7 +60,7 @@ protected:
     bool on (int p) const                    { return value (p) >= 0.5f; }
     int index (int p) const                  { return juce::roundToInt (value (p)); }
     float normalised (int p) const           { return es3::toNormalised (spec (p), value (p)); }
-    String textOf (int p) const              { return String::fromUTF8 (es3::valueToText (p, value (p)).c_str()); }
+    String textOf (int p) const              { return services.processor.param (p).text (value (p)); }
 
     void begin (int p) { services.processor.param (p).beginChangeGesture(); }
     void end (int p)   { services.processor.param (p).endChangeGesture(); }
@@ -75,6 +93,7 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
+    int tipAt (Point p) const override                                { return paramAt (p); }
 
 protected:
     virtual int paramAt (Point) const { return param; }
@@ -82,14 +101,16 @@ protected:
     virtual float adjust (int, float v) const { return v; }           // correcoes (degraus, encaixes)
     virtual Rect menuArea (int) const { return getBounds().toFloat(); }
     virtual bool showsOwnValue() const { return false; }              // visores nao precisam da etiqueta
-    virtual bool horizontal() const { return false; }
+    virtual Point direction() const { return { 0.0f, -1.0f }; }       // para onde o mouse anda quando o valor aumenta
+    float knobTravel (float pixels) const;                            // aplica a velocidade escolhida nos ajustes
     void nudge (int p, float steps, bool fine);
 
     int param;
     int dragging = -1;
 
 private:
-    float position = 0.0f, last = 0.0f, wheelRest = 0.0f;
+    float position = 0.0f, wheelRest = 0.0f;
+    Point last;
 };
 
 // ==================================================================== pecas prontas
@@ -97,26 +118,19 @@ class RingKnobControl final : public ParamControl
 {
 public:
     enum class Scale { Normal, Semitones };
-    RingKnobControl (Services& s, int p, RingKnob k, Scale scaleToUse = Scale::Normal)
-        : ParamControl (s, Rect (k.radius * 2 + 4, k.radius * 2 + 4).withCentre (k.centre), p), knob (k), scale (scaleToUse) {}
+    // oscillatorOn: parametro do botao do oscilador; desligado, uma cortina fecha o anel (nos osciladores 2 e 3, como no original)
+    RingKnobControl (Services& s, int p, RingKnob k, Scale scaleToUse = Scale::Normal, int oscillatorOn = -1)
+        : ParamControl (s, Rect (k.radius * 2 + 4, k.radius * 2 + 4).withCentre (k.centre), p), knob (k), scale (scaleToUse), power (oscillatorOn) {}
     bool hitTest (int x, int y) override { return Point ((float) (x + getX()), (float) (y + getY())).getDistanceFrom (knob.centre) < knob.radius + 2.0f; }
+    bool animate (double now, bool instantly) override;
 protected:
     void draw (Graphics&) override;
     bool showsOwnValue() const override { return scale == Scale::Semitones; }
 private:
     RingKnob knob;
     Scale scale;
-};
-
-class FlatKnobControl final : public ParamControl
-{
-public:
-    FlatKnobControl (Services& s, int p, Point c) : ParamControl (s, Rect (44, 44).withCentre (c), p), centre (c) {}
-    bool hitTest (int x, int y) override { return Point ((float) (x + getX()), (float) (y + getY())).getDistanceFrom (centre) < 20.0f; }
-protected:
-    void draw (Graphics& g) override { flatKnob (g, centre, -138.0f + 276.0f * normalised (param)); }
-private:
-    Point centre;
+    int power;
+    Motion closing;
 };
 
 // Texto sobre um visor desenhado no fundo. Arrastar altera, duplo clique digita.
@@ -140,8 +154,8 @@ private:
 class Radio final : public ParamControl
 {
 public:
-    Radio (Services& s, int p, int optionToSelect, Point c, float labelWidth)       // option < 0: alterna
-        : ParamControl (s, Rect (c.x - 5, c.y - 5.5f, 11.0f + labelWidth, 11), p), centre (c), option (optionToSelect) {}
+    Radio (Services& s, int p, int optionToSelect, Point c, const char* label = "")       // option < 0: alterna
+        : ParamControl (s, { c.x - 6, c.y - 6, 12.0f + (label[0] != 0 ? 4.0f + textWidth (label, 7.0f, Face::Label) : 0.0f), 12 }, p), centre (c), option (optionToSelect) {}
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override {}
     void mouseDoubleClick (const juce::MouseEvent&) override {}
@@ -155,10 +169,9 @@ class VSlider final : public ParamControl
 {
 public:
     enum class Kind { FromBottom, FromCentre, Plain };
-    static constexpr float top = 389.0f, bottom = 451.0f;
 
     VSlider (Services& s, int p, float centreX, Kind k, int upperParam = -1)        // upperParam: metade de cima do Attack
-        : ParamControl (s, Rect (centreX - 8, top - 8, 16, bottom - top + 16), p), x (centreX), kind (k), upper (upperParam)
+        : ParamControl (s, Rect (centreX - 9, place::sliderTop - 9, 18, place::sliderBottom - place::sliderTop + 18), p), x (centreX), kind (k), upper (upperParam)
     { if (upper >= 0) watch (upper); }
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override;
@@ -166,56 +179,58 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
 protected:
     void draw (Graphics&) override;
-    float travel (int) const override { return bottom - top; }
+    float travel (int) const override { return place::sliderBottom - place::sliderTop; }
     int paramAt (Point p) const override { return upper >= 0 && p.y < 0.5f * (yOf (param) + yOf (upper)) ? upper : param; }
 private:
-    void orangeTrack (Graphics&, float y, float height) const;
-    float yOf (int p) const { return bottom - (bottom - top) * normalised (p); }
+    float yOf (int p) const { return place::sliderBottom - (place::sliderBottom - place::sliderTop) * normalised (p); }
     float x; Kind kind; int upper;
     bool both = false; float grabLow = 0, grabHigh = 0, grabY = 0;
 };
 
-// Mostrador escuro com as formas de onda de um oscilador.
+// Mostrador escuro com as formas de onda de um oscilador. Desligado, duas cortinas o fecham.
 class WaveDial final : public ParamControl
 {
 public:
-    WaveDial (Services&, int oscillator, Point centre);
+    WaveDial (Services&, int oscillator);
     void mouseDown (const juce::MouseEvent&) override;
-    bool hitTest (int x, int y) override { return Point ((float) (x + getX()), (float) (y + getY())).getDistanceFrom (centre) < 37.0f; }
-    static void drawBody (Graphics&, Point centre);
+    void refresh() override;
+    bool animate (double now, bool instantly) override;
+    bool hitTest (int x, int y) override { return Point ((float) (x + getX()), (float) (y + getY())).getDistanceFrom (centre) < place::dialRadius; }
 protected:
     void draw (Graphics&) override;
     int paramAt (Point) const override;
-    float travel (int p) const override { return p == param ? 150.0f : 260.0f; }
+    float travel (int p) const override { return knobTravel (p == param ? 150.0f : 260.0f); }
     float adjust (int p, float v) const override;
 private:
-    Rect nameArea() const { return Rect (30, 10).withCentre (centre.translated (0, 29.5f)); }
-    void digiMenu();
+    Rect nameArea() const { return Rect (42, 11).withCentre (centre.translated (0, 29.5f)); }
+    void digiwaveMenu();
     float continuousStart() const { return osc == 0 ? es3::kOsc1ContinuousStart : es3::kOsc23ContinuousStart; }
-    int osc, digi; Point centre;
+    int osc, digi;
+    Point centre;
+    Motion closing;
+    String seenName; bool seenMissing = false;
 };
 
-// Botao com texto ou numero que acende (osciladores 1-3, Filter, series/parallel).
-class GlowButton final : public ParamControl
+// Numero que liga e desliga um oscilador.
+class NumberButton final : public ParamControl
 {
 public:
-    enum class Style { Number, Filter, Config };
-    GlowButton (Services& s, int p, Style st, Point c, Rect area, String caption)
-        : ParamControl (s, area, p), style (st), centre (c), label (std::move (caption)) {}
+    NumberButton (Services& s, int oscillator)
+        : ParamControl (s, Rect (17, 22).withCentre (place::number[oscillator]), es3::P::osc (oscillator, es3::P::OOn)), centre (place::number[oscillator]), label (oscillator + 1) {}
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override {}
     void mouseDoubleClick (const juce::MouseEvent&) override {}
 protected:
     void draw (Graphics&) override;
 private:
-    Style style; Point centre; String label;
+    Point centre; int label;
 };
 
 // Letra D/R do Envelope 1: um clique alterna entre Attack/Decay e Attack/Release.
 class EnvLetter final : public ParamControl
 {
 public:
-    EnvLetter (Services& s, int p, Point c) : ParamControl (s, Rect (15, 11).withCentre (c), p), centre (c) {}
+    EnvLetter (Services& s, int p, Point c) : ParamControl (s, Rect (16, 12).withCentre (c), p), centre (c) {}
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override {}
     void mouseDoubleClick (const juce::MouseEvent&) override {}
@@ -223,32 +238,6 @@ protected:
     void draw (Graphics&) override;
 private:
     Point centre;
-};
-
-class BlendArc final : public ParamControl
-{
-public:
-    explicit BlendArc (Services&);
-protected:
-    void draw (Graphics&) override;
-    bool horizontal() const override { return true; }
-    float travel (int) const override { return 72.0f; }
-};
-
-// Corrente: move dois parametros de uma vez. No modo cruzado, vertical = Cut e horizontal = Res.
-class ChainLink final : public Control
-{
-public:
-    ChainLink (Services& s, Point c, float rotation, int a, int b, bool crossed)
-        : Control (s, Rect (18, 14).withCentre (c)), centre (c), degrees (rotation), first (a), second (b), cross (crossed) {}
-    void mouseDown (const juce::MouseEvent&) override;
-    void mouseDrag (const juce::MouseEvent&) override;
-    void mouseUp (const juce::MouseEvent&) override;
-protected:
-    void draw (Graphics& g) override { chain (g, centre, degrees, col::label); }
-private:
-    Point centre; float degrees; int first, second; bool cross;
-    float a0 = 0, b0 = 0; bool active = false;
 };
 
 // Triangulo de mistura e quadrado XY: editam o ponto selecionado do Vector Envelope (ponto 1 com o vetor desligado).
@@ -267,7 +256,8 @@ protected:
     int point() const;
     int paramX() const { return es3::P::point (point(), fx); }
     int paramY() const { return es3::P::point (point(), fy); }
-    void drawHandle (Graphics&, Point) const;
+    void drawNode (Graphics&, Point) const;
+    void drawHandle (Graphics&) const;
 private:
     void move (const juce::MouseEvent&);
     int fx, fy, seenPoint = -1, dragX = -1, dragY = -1;
@@ -279,6 +269,7 @@ class TrianglePad final : public PadControl
 public:
     explicit TrianglePad (Services& s) : PadControl (s, { 228, 126, 70, 78 }, es3::P::PtMixX, es3::P::PtMixY) {}
     static constexpr float left = 235.0f, right = 289.0f, top = 134.0f, bottom = 197.0f;
+    int tipAt (Point) const override { return tip::Triangle; }
 protected:
     void draw (Graphics&) override;
     Point toPanel (float x, float y) const override { return { left + (right - left) * x, bottom + (top - bottom) * y }; }
@@ -288,8 +279,9 @@ protected:
 class SquarePad final : public PadControl
 {
 public:
-    explicit SquarePad (Services& s) : PadControl (s, { 622, 127, 76, 80 }, es3::P::PtPadX, es3::P::PtPadY) {}
-    static constexpr float left = 630.6f, right = 691.6f, top = 135.6f, bottom = 197.0f;
+    explicit SquarePad (Services& s) : PadControl (s, { 624, 129, 75, 76 }, es3::P::PtPadX, es3::P::PtPadY) {}
+    static constexpr float left = 631.0f, right = 692.0f, top = 136.0f, bottom = 197.0f;
+    int tipAt (Point) const override { return tip::Square; }
 protected:
     void draw (Graphics&) override;
     Point toPanel (float x, float y) const override { return { left + (right - left) * 0.5f * (x + 1), bottom + (top - bottom) * 0.5f * (y + 1) }; }
@@ -309,11 +301,29 @@ public:
     void mouseDrag (const juce::MouseEvent&) override;
     void mouseUp (const juce::MouseEvent&) override;
     void refresh() override {}
+    int tipAt (Point) const override;
 protected:
     void draw (Graphics&) override;
 private:
+    void roll();
     bool pressed = false, sliding = false;
     es3::Random rng;
+};
+
+// O nome "ES3" do painel: abre as informacoes do sintetizador. Fica verde com o mouse em cima, para mostrar que e um botao.
+class Brand final : public Control
+{
+public:
+    Brand (Services& s, std::function<void()> onClick) : Control (s, place::brand.expanded (2, 1)), clicked (std::move (onClick)) { setMouseCursor (juce::MouseCursor::PointingHandCursor); }
+    void mouseEnter (const juce::MouseEvent&) override { over = true; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override  { over = false; repaint(); }
+    void mouseUp (const juce::MouseEvent& e) override  { if (getLocalBounds().toFloat().contains (e.position)) clicked(); }
+    int tipAt (Point) const override                   { return tip::Brand; }
+protected:
+    void draw (Graphics&) override;
+private:
+    std::function<void()> clicked;
+    bool over = false;
 };
 
 } // namespace ui

@@ -13,12 +13,8 @@ void StillLayer::paint (Graphics& g)
 {
     const Pixels px (g);
     const auto origin = getPosition().toFloat();
-    if (! still)
-    {
-        g.addTransform (juce::AffineTransform::translation (-origin.x, -origin.y));
-        render (g);
-        return;
-    }
+    g.addTransform (juce::AffineTransform::translation (-origin.x, -origin.y));       // daqui em diante, coordenadas do painel
+    if (! still) { render (g); return; }
 
     const bool sameLook = image.isValid() && imageDark == darkSkin();
     if (! sameLook || std::fabs (px.k - imageScale) > 0.0001f)
@@ -26,24 +22,26 @@ void StillLayer::paint (Graphics& g)
         if (sameLook && ! settled && isShowing())              // a janela esta mudando de tamanho: capricha quando ela parar
         {
             startTimer (110);
-            g.drawImageTransformed (image, juce::AffineTransform::scale (1.0f / imageScale));
+            g.drawImageTransformed (image, juce::AffineTransform::translation ((float) corner.x, (float) corner.y).scaled (1.0f / imageScale));
             return;
         }
         settled = false;
-        // desenhado sempre pelo mesmo programa de desenho do JUCE, igual em todos os sistemas
+        // A imagem comeca e termina em pixels inteiros da tela. E sempre desenhada pelo programa de desenho do proprio JUCE,
+        // igual em todos os sistemas.
+        corner = { (int) std::floor (origin.x * px.k + 0.01f), (int) std::floor (origin.y * px.k + 0.01f) };
         juce::Image fresh (isOpaque() ? juce::Image::RGB : juce::Image::ARGB,
-                           juce::jmax (1, juce::roundToInt (std::ceil ((float) getWidth() * px.k - 0.01f))), juce::jmax (1, juce::roundToInt (std::ceil ((float) getHeight() * px.k - 0.01f))),
-                           true, juce::SoftwareImageType());
+                           juce::jmax (1, (int) std::ceil ((origin.x + (float) getWidth()) * px.k - 0.01f) - corner.x),
+                           juce::jmax (1, (int) std::ceil ((origin.y + (float) getHeight()) * px.k - 0.01f) - corner.y), true, juce::SoftwareImageType());
         {
             Graphics ig (fresh);
-            ig.addTransform (juce::AffineTransform::translation (-origin.x, -origin.y).scaled (px.k));
+            ig.addTransform (juce::AffineTransform::scale (px.k).translated ((float) -corner.x, (float) -corner.y));
             render (ig);
         }
         image = juce::NativeImageType().convert (fresh);
         imageScale = px.k;
         imageDark = darkSkin();
     }
-    g.drawImageTransformed (image, juce::AffineTransform::scale (1.0f / px.k));
+    g.drawImageTransformed (image, juce::AffineTransform::translation ((float) corner.x, (float) corner.y).scaled (1.0f / px.k));
 }
 
 // ==================================================================== ajudas
@@ -385,8 +383,8 @@ void Background::filters (Graphics& g)
     // aro: claro a esquerda, onde bate a luz; escuro a direita e embaixo
     struct Stop { float angle; Colour colour; };
     const Stop stops[] = { { -180, m (0xff4d7784) }, { -150, m (0xff6f929c) }, { -133, m (0xffa4b8bd) }, { -118, m (0xffdfe8ea) },
-                           { -95, m (0xfff5f8f9) }, { -55, m (0xffeef3f5) }, { -40, m (0xffc3d2d6) }, { -27, m (0xff9db4ba) }, { 0, m (0xff8eabb2) },
-                           { 27, m (0xff93afb6) }, { 45, m (0xffa9bdc2) }, { 58, m (0xff87a3ab) }, { 72, m (0xff557f8b) }, { 100, m (0xff4a7380) },
+                           { -95, m (0xfff5f8f9) }, { -50, m (0xfff0f5f6) }, { -20, m (0xffdde6e9) }, { 10, m (0xffcad7db) }, { 32, m (0xffb9c9ce) },
+                           { 46, m (0xffa3b9bf) }, { 58, m (0xff83a0a9) }, { 72, m (0xff557f8b) }, { 100, m (0xff4a7380) },
                            { 140, m (0xff466f7c) }, { 180, m (0xff4b7683) } };
     for (float a = -180.0f; a < 180.0f; a += 0.5f)
     {
@@ -398,7 +396,7 @@ void Background::filters (Graphics& g)
     const float one = px.line (1.0f);
     arc (g, c, 97.9f, 60.0f, 215.0f, one, m (0xffc4d4d8));               // fio de luz externo
     arc (g, c, 90.4f, -150.0f, 150.0f, one, m (0x60405f69));
-    arc (g, c, 97.4f, -60.0f, 60.0f, one, m (0x70405f69));
+    arc (g, c, 97.4f, -150.0f, 60.0f, one, m (0x60405f69));
 
     // ---- RND
     const float row = place::rnd.y;
