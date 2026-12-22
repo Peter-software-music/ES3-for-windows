@@ -17,7 +17,7 @@ $plugin    = "$env:ProgramFiles\Common Files\VST3\ES3.vst3"
 $programa  = "$env:ProgramFiles\ES3\ES3.exe"
 $atalho    = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\ES3.lnk"
 $ajustes   = "$env:APPDATA\ES3\ES3.settings"
-$presets   = Join-Path ([Environment]::GetFolderPath ("MyDocuments")) "ES3\Presets"
+$presets   = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "ES3\Presets"
 $registro  = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{5F0C6D2E-8A53-4B0B-9C6E-E53A11F0E531}_is1"
 $vizinho   = "$env:ProgramFiles\Common Files\VST3\OutroPlugin.vst3"
 
@@ -26,7 +26,7 @@ function Testar ([string] $nome, [scriptblock] $corpo) {
     $relogio = [Diagnostics.Stopwatch]::StartNew()
     $falha = $null
     try { & $corpo | Out-Host } catch { $falha = "$_" }
-    $casos.Add ([pscustomobject] @{ nome = $nome; segundos = $relogio.Elapsed.TotalSeconds; falha = $falha })
+    $casos.Add([pscustomobject] @{ nome = $nome; segundos = $relogio.Elapsed.TotalSeconds; falha = $falha })
     if ($falha) { Write-Host "FALHOU  $nome`n        $falha" -ForegroundColor Red } else { Write-Host "ok      $nome" }
 }
 function Exigir ($condicao, [string] $mensagem) { if (-not $condicao) { throw $mensagem } }
@@ -34,7 +34,7 @@ function Exigir ($condicao, [string] $mensagem) { if (-not $condicao) { throw $m
 function Executar ([string] $arquivo, [string[]] $argumentos, [int] $limite = 120) {
     $p = Start-Process $arquivo -ArgumentList $argumentos -PassThru
     $null = $p.Handle                                      # sem isto o codigo de saida pode vir vazio
-    if (-not $p.WaitForExit ($limite * 1000)) { $p.Kill(); throw "$arquivo nao terminou em $limite s" }
+    if (-not $p.WaitForExit($limite * 1000)) { $p.Kill(); throw "$arquivo nao terminou em $limite s" }
     return $p.ExitCode
 }
 function Instalar ([string] $registroDeTexto) {

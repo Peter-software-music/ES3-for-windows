@@ -37,6 +37,12 @@ add_executable(es3_measure Measure.cpp)
 target_link_libraries(es3_measure PRIVATE es3_core)
 es3_apply_flags(es3_measure)
 
+# ---- docs/PARAMETROS.md e gerado a partir do codigo; o teste acusa um documento desatualizado
+add_executable(es3_parameter_doc ParameterDoc.cpp)
+target_link_libraries(es3_parameter_doc PRIVATE es3_core)
+es3_apply_flags(es3_parameter_doc)
+add_test(NAME documentacao COMMAND es3_parameter_doc --conferir "${PROJECT_SOURCE_DIR}/docs/PARAMETROS.md")
+
 # ---- testes da camada do plugin (processador, estado, parametros no host) e imagens da interface
 if(ES3_BUILD_PLUGIN)
     # Usa o codigo ja compilado do plugin: herda apenas os cabecalhos e as definicoes.

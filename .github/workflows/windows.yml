@@ -176,22 +176,31 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Criar a versao
+      - name: Criar a versao como rascunho
         run: |
           gh run download ${{ github.run_id }} --name ES3-Windows --dir dist
+          gh run download ${{ github.run_id }} --name registros-dos-testes --dir registros
           versao=$(ls dist | sed -n 's/^ES3-\(.*\)-Instalador\.exe$/\1/p')
           test -n "$versao"
+          # um rascunho antigo da mesma versao e refeito; uma versao ja publicada nunca e trocada
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"v$versao\") | \"\(.id) \(.draft)\"" | while read -r id rascunho; do
+            if [ "$rascunho" != true ]; then
+              echo "A versao $versao ja foi publicada. Aumente o numero em CMakeLists.txt para publicar outra." >&2
+              exit 1
+            fi
+            gh api -X DELETE "repos/$GH_REPO/releases/$id"
+          done
+          mkdir -p registros/fotos && cp -r dist/Fotos/. registros/fotos/ 2> /dev/null || true
+          (cd registros && zip -qr "../ES3-$versao-Registros-dos-testes.zip" .)
           {
             echo "Sintetizador ES3 para Windows de 64 bits (VST3 e programa independente)."
             echo
             echo "**Para instalar:** baixe \`ES3-$versao-Instalador.exe\`, execute e depois procure novos plugins no FL Studio."
             echo "O Windows pode mostrar um aviso porque o instalador nao tem assinatura digital paga: clique em *Mais informacoes* e em *Executar assim mesmo*."
             echo
-            echo "O arquivo \`RELATORIO-DE-TESTES.html\` mostra os testes feitos automaticamente neste mesmo pacote."
+            echo "- \`ES3-$versao-Portatil.zip\`: os mesmos arquivos, para copiar a mao, sem instalador."
+            echo "- \`RELATORIO-DE-TESTES.html\`: os testes feitos automaticamente neste mesmo pacote."
+            echo "- \`ES3-$versao-Registros-dos-testes.zip\`: os registros completos e as fotos da tela."
           } > notas.md
-          if gh release view "v$versao" > /dev/null 2>&1; then
-            echo "A versao $versao ja foi publicada. Aumente o numero em CMakeLists.txt para publicar outra." >&2
-            exit 1
-          fi
-          gh release create "v$versao" --title "ES3 $versao" --notes-file notas.md --target ${{ github.sha }} \
-            dist/ES3-*-Instalador.exe dist/ES3-*-Portatil.zip dist/RELATORIO-DE-TESTES.html
+          gh release create "v$versao" --draft --title "ES3 $versao" --notes-file notas.md --target ${{ github.sha }} \
+            dist/ES3-*-Instalador.exe dist/ES3-*-Portatil.zip dist/RELATORIO-DE-TESTES.html "ES3-$versao-Registros-dos-testes.zip"
