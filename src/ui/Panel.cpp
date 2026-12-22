@@ -67,9 +67,13 @@ void triangle (Graphics& g, Point c, float size, float degrees)
 }
 
 // ==================================================================== cabecalho no estilo do Logic
-class Header final : public juce::Component
+class Header final : public juce::Component,
+                     public juce::TooltipClient
 {
 public:
+    // descricao do preset, ao parar o mouse sobre o nome
+    String getTooltip() override { return kPreset.contains (getMouseXYRelative().toFloat()) ? processor.presetInfo().comment : String(); }
+
     explicit Header (Panel& p) : panel (p), processor (p.processor) { setBounds (0, 0, kWidth, 40); }
 
     void refresh()
@@ -217,7 +221,7 @@ private:
                 std::string error;
                 const auto p = es3::readPresets (juce::SystemClipboard::getTextFromClipboard().toStdString(), error);
                 if (p.empty()) panel.message ("Colar som", String::fromUTF8 (error.c_str()));
-                else { processor.setPatch (p.front().patch); processor.setPresetInfo ({ String::fromUTF8 (p.front().name.c_str()), {}, false, p.front().unknown }); }
+                else { processor.setPatch (p.front().patch); processor.setPresetInfo ({ String::fromUTF8 (p.front().name.c_str()), {}, false, p.front().unknown, String::fromUTF8 (p.front().author.c_str()), String::fromUTF8 (p.front().comment.c_str()) }); }
             }
             if (choice == 9) mg.reset();
             refresh();

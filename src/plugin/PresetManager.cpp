@@ -9,7 +9,11 @@ namespace
 juce::String utf8 (const std::string& s) { return juce::String::fromUTF8 (s.data(), (int) s.size()); }
 }
 
-PresetManager::PresetManager (ES3Processor& p) : processor (p) { rescan(); }
+PresetManager::PresetManager (ES3Processor& p) : processor (p)
+{
+    rescan();
+    reset();            // uma instancia nova ja comeca no primeiro preset de fabrica, o som inicial
+}
 
 juce::File PresetManager::userFolder()
 {
@@ -52,10 +56,10 @@ int PresetManager::currentIndex() const
     return -1;
 }
 
-void PresetManager::apply (const es3::Preset& p, const juce::String& name, const juce::String& category)
+void PresetManager::apply (const es3::Preset& p, const juce::String& name, const juce::String& category, bool factory)
 {
     processor.setPatch (p.patch);
-    processor.setPresetInfo ({ name, category, false, p.unknown });
+    processor.setPresetInfo ({ name, category, factory, p.unknown, utf8 (p.author), utf8 (p.comment) });
 }
 
 juce::Result PresetManager::load (int index)
@@ -63,8 +67,7 @@ juce::Result PresetManager::load (int index)
     if (! juce::isPositiveAndBelow (index, (int) list.size())) return juce::Result::fail ("Preset inexistente.");
     const auto e = list[(size_t) index];
     if (! e.factory) return loadFile (e.file);
-    processor.setPatch (e.preset.patch);
-    processor.setPresetInfo ({ e.name, e.category, true, {} });
+    apply (e.preset, e.name, e.category, true);
     return juce::Result::ok();
 }
 
@@ -76,7 +79,7 @@ juce::Result PresetManager::loadFile (const juce::File& f)
     std::string error;
     const auto presets = es3::readPresets (data.toString().toStdString(), error);
     if (presets.empty()) return juce::Result::fail (f.getFileName() + ":\n" + utf8 (error));
-    apply (presets.front(), f.getFileNameWithoutExtension(), utf8 (presets.front().category));
+    apply (presets.front(), f.getFileNameWithoutExtension(), utf8 (presets.front().category), false);
     return juce::Result::ok();
 }
 
@@ -86,13 +89,16 @@ juce::Result PresetManager::save (const juce::File& f, const juce::String& categ
     p.name = f.getFileNameWithoutExtension().toStdString();
     p.category = category.toStdString();
     p.patch = processor.getPatch();
-    p.unknown = processor.presetInfo().unknown;
+    const auto info = processor.presetInfo();
+    p.unknown = info.unknown;
+    p.author = info.author.toStdString();
+    p.comment = info.factory ? std::string() : info.comment.toStdString();      // a descricao de fabrica pode nao valer para o som editado
     const auto text = es3::writePreset (p);
 
     if (const auto r = f.getParentDirectory().createDirectory(); r.failed()) return r;
     if (! f.replaceWithData (text.data(), text.size()))              // grava em arquivo temporario e troca no fim
         return juce::Result::fail (juce::String::fromUTF8 ("Não foi possível gravar:\n") + f.getFullPathName());
-    processor.setPresetInfo ({ f.getFileNameWithoutExtension(), category, false, p.unknown });
+    processor.setPresetInfo ({ f.getFileNameWithoutExtension(), category, false, p.unknown, info.author, utf8 (p.comment) });
     rescan();
     return juce::Result::ok();
 }
@@ -107,8 +113,8 @@ void PresetManager::step (int direction)
 
 void PresetManager::reset()
 {
-    processor.setPatch (es3::Patch());
-    processor.setPresetInfo ({});
+    if (! list.empty() && list.front().factory) load (0);
+    else { processor.setPatch (es3::Patch()); processor.setPresetInfo ({}); }
 }
 
 juce::Result PresetManager::inspectPst (const juce::File& f, juce::String& summary, juce::File& report)

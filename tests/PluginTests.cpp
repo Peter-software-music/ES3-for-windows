@@ -339,7 +339,7 @@ TEST_CASE ("Todos os presets de fabrica carregam e soam", "[plugin][presets]")
         h.off (48); h.off (60);
         h.run (4);
     }
-    CHECK (factory >= 1);
+    CHECK (factory >= 60);
 }
 
 TEST_CASE ("Presets do usuario: salvar, listar, reabrir e recusar arquivo danificado", "[plugin][presets]")
@@ -348,13 +348,15 @@ TEST_CASE ("Presets do usuario: salvar, listar, reabrir e recusar arquivo danifi
     REQUIRE (folder.createDirectory().wasOk());
     ES3Processor a, b;
     a.param (P::Flt1Res).setFromUi (0.77f);
-    a.setPresetInfo ({ "x", {}, false, { { "novo_parametro", "7" } } });
+    a.setPresetInfo ({ "x", {}, false, { { "novo_parametro", "7" } }, "Autora", "Descricao" });
     const auto file = folder.getChildFile (juce::String::fromUTF8 ("Som de Avião.es3"));
     REQUIRE (a.presets().save (file, "Teste").wasOk());
     REQUIRE (b.presets().loadFile (file).wasOk());
     CHECK (b.param (P::Flt1Res).get() == Approx (0.77f));
     CHECK (b.presetInfo().name == juce::String::fromUTF8 ("Som de Avião"));
     CHECK (b.presetInfo().unknown.size() == 1);
+    CHECK (b.presetInfo().author == "Autora");
+    CHECK (b.presetInfo().comment == "Descricao");
 
     file.replaceWithText ("isto nao e um preset");
     CHECK (b.presets().loadFile (file).failed());

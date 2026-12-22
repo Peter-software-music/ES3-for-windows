@@ -36,7 +36,7 @@ public:
     static juce::File userFolder();
 
 private:
-    void apply (const es3::Preset&, const juce::String& name, const juce::String& category);
+    void apply (const es3::Preset&, const juce::String& name, const juce::String& category, bool factory);
 
     ES3Processor& processor;
     std::vector<Entry> list;

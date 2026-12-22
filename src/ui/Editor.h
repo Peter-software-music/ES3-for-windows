@@ -31,6 +31,7 @@ private:
     std::unique_ptr<ui::Panel> panel;
     juce::MidiKeyboardState keys;
     std::unique_ptr<juce::MidiKeyboardComponent> keyboard;      // so no standalone
+    juce::TooltipWindow tips { this, 600 };
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ES3Editor)
 };

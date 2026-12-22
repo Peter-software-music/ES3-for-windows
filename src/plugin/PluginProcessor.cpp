@@ -192,6 +192,8 @@ void ES3Processor::getStateInformation (juce::MemoryBlock& dest)
     p->setAttribute ("name", preset.name);
     p->setAttribute ("category", preset.category);
     p->setAttribute ("factory", preset.factory);
+    p->setAttribute ("author", preset.author);
+    p->setAttribute ("comment", preset.comment);
     for (const auto& [key, value] : preset.unknown)
     {
         auto* e = p->createNewChildElement ("extra");
@@ -226,6 +228,8 @@ void ES3Processor::setStateInformation (const void* data, int size)
         preset.name = e->getStringAttribute ("name");
         preset.category = e->getStringAttribute ("category");
         preset.factory = e->getBoolAttribute ("factory");
+        preset.author = e->getStringAttribute ("author");
+        preset.comment = e->getStringAttribute ("comment");
         for (const auto* extra : e->getChildWithTagNameIterator ("extra"))
             preset.unknown.emplace_back (extra->getStringAttribute ("key").toStdString(), extra->getStringAttribute ("value").toStdString());
     }

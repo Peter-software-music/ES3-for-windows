@@ -338,12 +338,13 @@ TEST_CASE ("Cabecalho: navegar, copiar, colar, voltar ao inicial, Bypass e Side 
     Window w;
     const Point next (51, 28), previous (37, 28), menu (67, 28), bypass (52, 10), side (286, 28);
     const auto& list = w.processor.presets().entries();
-    REQUIRE (list.size() >= 1);
+    REQUIRE (list.size() >= 3);
+    CHECK (w.processor.presetInfo().name == list[0].name);                                          // comeca no som inicial
     w.click (next);
-    CHECK (w.processor.presetInfo().name == list.front().name);
+    CHECK (w.processor.presetInfo().name == list[1].name);                                          // e o primeiro clique ja muda de som
     w.click (next);
     w.click (previous);
-    CHECK (w.processor.presetInfo().name == list.front().name);
+    CHECK (w.processor.presetInfo().name == list[1].name);
 
     w.processor.param (P::Flt2Cut).setFromUi (0.123f);
     const auto edited = w.processor.getPatch();
@@ -351,6 +352,7 @@ TEST_CASE ("Cabecalho: navegar, copiar, colar, voltar ao inicial, Bypass e Side 
     const bool clipboardWorks = juce::SystemClipboard::getTextFromClipboard().startsWith ("ES3 preset");
     w.answer = [] (const juce::PopupMenu&) { return 9; };  w.click (menu);                          // Voltar ao som inicial
     CHECK (w.value (P::Flt2Cut) == Approx (es3::spec (P::Flt2Cut).def));
+    CHECK (w.processor.presetInfo().name == list[0].name);
     if (clipboardWorks)                                                                             // sem area de transferencia em servidores sem tela
     {
         w.answer = [] (const juce::PopupMenu&) { return 8; };  w.click (menu);                      // Colar som

@@ -11,11 +11,19 @@ add_executable(es3_core_tests
     EnvelopeLfoTests.cpp
     ModulationTests.cpp
     EffectsTests.cpp
-    PresetTests.cpp)
+    PresetTests.cpp
+    FactoryTests.cpp)
 target_link_libraries(es3_core_tests PRIVATE es3_core Catch2::Catch2WithMain)
-target_compile_definitions(es3_core_tests PRIVATE ES3_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+target_compile_definitions(es3_core_tests PRIVATE 
+    ES3_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+    ES3_FACTORY_BANK="${PROJECT_SOURCE_DIR}/resources/presets/fabrica.es3bank")
 es3_apply_flags(es3_core_tests)
 add_test(NAME core COMMAND es3_core_tests)
+
+# ---- toca presets e grava WAV (demonstracoes e conferencia de volume)
+add_executable(es3_render Render.cpp)
+target_link_libraries(es3_render PRIVATE es3_core)
+es3_apply_flags(es3_render)
 
 # ---- testes da camada do plugin (processador, estado, parametros no host) e imagens da interface
 if(ES3_BUILD_PLUGIN)

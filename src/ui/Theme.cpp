@@ -348,6 +348,9 @@ ClassicLook::ClassicLook()
 {
     setDefaultSansSerifTypeface (faceData (Face::Vector).typeface);
     const Colour paper (0xfff4f5f6), ink (0xff101a1f), blue (0xff3a6fc4);
+    setColour (juce::TooltipWindow::backgroundColourId, Colour (0xfffdf6d8));
+    setColour (juce::TooltipWindow::textColourId, ink);
+    setColour (juce::TooltipWindow::outlineColourId, Colour (0xff7a8288));
     setColour (juce::PopupMenu::backgroundColourId, paper);
     setColour (juce::PopupMenu::textColourId, ink);
     setColour (juce::PopupMenu::highlightedBackgroundColourId, blue);

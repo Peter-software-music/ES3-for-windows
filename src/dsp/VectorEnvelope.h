@@ -95,7 +95,10 @@ private:
     {
         const double own = wrapping ? s.smoothSeconds : s.seconds[std::min (section == Section::Loop && direction < 0 ? to + 1 : to, last)];
         double t = own * s.timeScale;
-        if (section == Section::Loop && s.loopSeconds > 0.0)       // Loop Rate em sync ou livre
+        // Loop Rate em sync ou livre: os trechos entre os pontos de loop e de sustentacao viram fracoes do ciclo
+        // (o manual diz que passam a ser exibidos em porcentagem), inclusive na primeira passagem.
+        const bool insideLoop = section == Section::Loop || (section == Section::BeforeSustain && to > loopStart && s.loopMode != VectorLoop::Off);
+        if (insideLoop && s.loopSeconds > 0.0)
         {
             // o ciclo inclui o Loop Smooth: no painel de referencia, 40,7% (trecho) + 59,3% (Loop Smooth) = 100%
             double cycle = s.loopMode == VectorLoop::Alternate ? 0.0 : s.smoothSeconds;

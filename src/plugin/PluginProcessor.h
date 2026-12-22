@@ -55,6 +55,7 @@ public:
         juce::String name, category;
         bool factory = false;
         std::vector<std::pair<std::string, std::string>> unknown;    // dados de versoes futuras, preservados
+        juce::String author, comment;
     };
     PresetInfo presetInfo() const;
     void setPresetInfo (PresetInfo);

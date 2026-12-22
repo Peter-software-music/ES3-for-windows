@@ -324,8 +324,9 @@ TEST_CASE ("Vetor: Loop Rate, Time Scaling e Loop Smooth", "[vetor]")
     s.loopSeconds = 1.0;                       // uma passagem (do ponto 1 ao 3) em um segundo
     VectorEnvelope v;
     v.start (s);
-    at (v, s, 0.3);
-    REQUIRE (at (v, s, 0.5) == Approx (2.0).margin (0.02));
+    REQUIRE (at (v, s, 0.05) == Approx (0.5).margin (0.02));       // antes do loop valem os tempos dos pontos
+    REQUIRE (at (v, s, 0.55) == Approx (2.0).margin (0.02));       // a primeira passagem ja segue o Loop Rate
+    REQUIRE (at (v, s, 1.00) == Approx (2.0).margin (0.02));       // um ciclo depois, no mesmo lugar
 
     s = fivePoints();
     s.timeScale = 10.0;
