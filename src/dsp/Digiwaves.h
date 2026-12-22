@@ -26,14 +26,18 @@ public:
     // Maior tabela cujo harmonico mais agudo nao passa de "limit" (fracao da taxa de amostragem).
     static int mipFor (double cyclesPerSample, float limit);
 
+    // Leitura com interpolacao cubica (Hermite de quatro pontos).
     float sample (int wave, int mip, double phase) const
     {
         const auto& m = mips[(size_t) mip];
         const double x = phase * (double) m.size;
-        const int i = (int) x;
+        const int i = std::min ((int) x, m.size - 1);
         const float f = (float) (x - (double) i);
-        const float* t = data.data() + (size_t) wave * stride + m.offset;
-        return t[i] + (t[i + 1] - t[i]) * f;
+        const float* t = data.data() + (size_t) wave * stride + m.offset + i;     // t[0] e o ponto anterior
+        const float c1 = 0.5f * (t[2] - t[0]);
+        const float c2 = t[0] - 2.5f * t[1] + 2.0f * t[2] - 0.5f * t[3];
+        const float c3 = 0.5f * (t[3] - t[0]) + 1.5f * (t[1] - t[2]);
+        return ((c3 * f + c2) * f + c1) * f + t[1];
     }
 
     float peakPhase (int wave) const { return peaks[(size_t) wave]; }   // fase do ponto mais alto

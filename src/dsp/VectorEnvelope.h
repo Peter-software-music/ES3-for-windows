@@ -177,7 +177,8 @@ private:
             return;
         }
 
-        if (s.finish || releaseSeen) leaveSustain (here);
+        // esgotadas as repeticoes do loop, o envelope segue do ponto de sustentacao em diante
+        if (s.finish || releaseSeen || section == Section::Loop) leaveSustain (here);
         else state = State::Holding;
     }
 

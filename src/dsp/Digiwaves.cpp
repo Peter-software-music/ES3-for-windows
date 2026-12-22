@@ -216,7 +216,7 @@ const std::array<DigiwaveBank::Mip, (size_t) DigiwaveBank::kNumMips>& DigiwaveBa
             m[(size_t) i].harmonics = std::max (1, (int) std::floor (kMaxHarmonics * std::pow (2.0, -0.5 * i) + 1e-9));
             m[(size_t) i].size = std::max (64, kTableSize >> (i / 2));
             m[(size_t) i].offset = offset;
-            offset += (size_t) m[(size_t) i].size + 1;
+            offset += (size_t) m[(size_t) i].size + 3;       // um ponto antes e dois depois, para a interpolacao
         }
         return m;
     }();
@@ -236,7 +236,7 @@ const DigiwaveBank& DigiwaveBank::get() { static const DigiwaveBank bank; return
 
 DigiwaveBank::DigiwaveBank() : mips (mipLayout())
 {
-    stride = mips.back().offset + (size_t) mips.back().size + 1;
+    stride = mips.back().offset + (size_t) mips.back().size + 3;
     data.assign (stride * (size_t) kNumDigiwaves, 0.0f);
     const auto& sn = sineTable();
     std::array<double, (size_t) kTableSize> x {};
@@ -273,8 +273,7 @@ DigiwaveBank::DigiwaveBank() : mips (mipLayout())
                 peaks[(size_t) w] = (float) at / (float) m.size;
             }
             float* t = data.data() + (size_t) w * stride + m.offset;
-            for (int i = 0; i < m.size; ++i) t[i] = (float) (x[(size_t) i] * scale);
-            t[m.size] = t[0];
+            for (int i = 0; i < m.size + 3; ++i) t[i] = (float) (x[(size_t) ((i - 1 + m.size) % m.size)] * scale);
         }
     }
 }

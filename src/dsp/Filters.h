@@ -43,7 +43,7 @@ public:
             case Filter1Mode::Lo: return lp;
             case Filter1Mode::Hi: return x - kEff * bp - lp;
             case Filter1Mode::BR: return x - kEff * bp;
-            case Filter1Mode::BP: return kEff > 0.0f ? bp * std::min (kEff, 1.54f) * 0.65f + bp * 0.35f : bp * 0.35f;
+            case Filter1Mode::BP: return bp * (0.54f + 0.65f * std::max (kEff, 0.0f));      // ganho 1 na ressonancia minima
             case Filter1Mode::Peak: default: return x + 3.0f * std::max (kEff, 0.0f) * bp;   // +12 dB na frequencia central
         }
     }

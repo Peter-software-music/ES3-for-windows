@@ -127,7 +127,9 @@ void Engine::updateShared()
     shared.bend = bendNow >= 0.0f ? bendNow * up : bendNow * down;
 
     // ---- osciladores
-    for (int i = 0; i < kNumOscs; ++i) shared.waves[i] = OscillatorBank::waveFor (i, p[(size_t) P::osc (i, P::OWave)]);
+    // desligado, um oscilador tambem deixa de alimentar o FM e o Ring; so o relogio do sync continua
+    for (int i = 0; i < kNumOscs; ++i)
+        shared.waves[i] = target.on (P::osc (i, P::OOn)) ? OscillatorBank::waveFor (i, p[(size_t) P::osc (i, P::OWave)]) : OscillatorBank::Wave::Off;
     const float a = p[(size_t) P::Aliasing];
     shared.kernel.setAliasing (a);
     shared.digiLimit = a <= 0.5f ? 0.5f + 0.2f * a : 0.6f + 0.8f * (a - 0.5f);

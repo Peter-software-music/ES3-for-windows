@@ -159,8 +159,8 @@ inline std::vector<double> powerSpectrum (const std::vector<float>& x, size_t fr
     return out;
 }
 
-// Energia fora dos harmonicos de f0 (aliasing e ruido), em dB relativos ao total.
-inline double inharmonicDb (const std::vector<float>& x, double fs, double f0, size_t from, size_t n)
+// Energia fora dos harmonicos de f0 (aliasing e ruido) abaixo de maxHz, em dB relativos a parte harmonica.
+inline double inharmonicDb (const std::vector<float>& x, double fs, double f0, size_t from, size_t n, double maxHz = 18000.0)
 {
     const auto s = powerSpectrum (x, from, n);
     double harmonic = 0, other = 0;
@@ -168,7 +168,8 @@ inline double inharmonicDb (const std::vector<float>& x, double fs, double f0, s
     for (size_t i = 4; i < s.size(); ++i)
     {
         const double f = (double) i * bin, k = std::max (1.0, std::round (f / f0));
-        (std::fabs (f - k * f0) < 5.0 * bin ? harmonic : other) += s[i];
+        if (std::fabs (f - k * f0) < 5.0 * bin) harmonic += s[i];
+        else if (f < maxHz) other += s[i];
     }
     return 10.0 * std::log10 (std::max (other, 1e-30) / std::max (harmonic, 1e-30));
 }
