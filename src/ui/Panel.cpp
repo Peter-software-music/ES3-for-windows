@@ -140,18 +140,17 @@ public:
         refresh();
     }
 
-    void importPst()
+    // Presets do ES2: arquivos soltos (um ou varios) ou uma pasta inteira.
+    void importPst (bool wholeFolder)
     {
-        chooser = std::make_unique<juce::FileChooser> (utf8 ("Escolha um preset .pst do Logic"), juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.pst");
-        chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, safe = juce::Component::SafePointer<Header> (this)] (const juce::FileChooser& c)
+        chooser = std::make_unique<juce::FileChooser> (wholeFolder ? utf8 ("Escolha a pasta com os presets do ES2 (.pst)") : utf8 ("Escolha um ou mais presets do ES2 (.pst)"),
+                                                       juce::File::getSpecialLocation (juce::File::userDocumentsDirectory), "*.pst");
+        const int flags = juce::FileBrowserComponent::openMode
+                        | (wholeFolder ? juce::FileBrowserComponent::canSelectDirectories
+                                       : juce::FileBrowserComponent::canSelectFiles | juce::FileBrowserComponent::canSelectMultipleItems);
+        chooser->launchAsync (flags, [this, safe = juce::Component::SafePointer<Header> (this)] (const juce::FileChooser& c)
         {
-            if (safe == nullptr || c.getResult() == juce::File()) return;
-            String summary; juce::File report;
-            if (const auto r = processor.presets().inspectPst (c.getResult(), summary, report); r.failed()) { panel.message (utf8 ("Arquivo .pst não reconhecido"), r.getErrorMessage()); return; }
-            panel.message (utf8 ("Preset do Logic lido, mas não convertido"),
-                           summary + utf8 ("\n\nA Apple não publica o significado e a ordem dos parâmetros do ES2 dentro do arquivo .pst. "
-                                           "Para não inventar um som diferente, o ES3 não altera nada e grava um relatório com todos os valores encontrados:\n\n")
-                               + report.getFullPathName());
+            if (safe != nullptr) panel.openPresets (c.getResults());
         });
     }
 
@@ -194,7 +193,9 @@ private:
         m.addItem (3, utf8 ("Salvar preset como…"));
         m.addItem (4, utf8 ("Abrir preset…"));
         m.addItem (5, "Mostrar a pasta dos meus presets");
-        m.addItem (6, utf8 ("Ler preset do Logic (.pst)…"));
+        m.addSeparator();
+        m.addItem (6, utf8 ("Abrir preset do ES2 (.pst)…"));
+        m.addItem (10, utf8 ("Converter uma pasta de presets do ES2…"));
         m.addSeparator();
         m.addItem (7, "Copiar som"); m.addItem (8, "Colar som", juce::SystemClipboard::getTextFromClipboard().startsWith ("ES3 preset"));
         m.addItem (9, "Voltar ao som inicial");
@@ -208,7 +209,7 @@ private:
             if (choice == 3) save();
             if (choice == 4) open();
             if (choice == 5) { PresetManager::userFolder().createDirectory(); PresetManager::userFolder().revealToUser(); }
-            if (choice == 6) importPst();
+            if (choice == 6 || choice == 10) importPst (choice == 10);
             if (choice == 7)
             {
                 es3::Preset p;
@@ -246,12 +247,10 @@ private:
     void open()
     {
         PresetManager::userFolder().createDirectory();
-        chooser = std::make_unique<juce::FileChooser> ("Abrir preset", PresetManager::userFolder(), "*.es3");
+        chooser = std::make_unique<juce::FileChooser> ("Abrir preset", PresetManager::userFolder(), "*.es3;*.pst");
         chooser->launchAsync (juce::FileBrowserComponent::openMode | juce::FileBrowserComponent::canSelectFiles, [this, safe = juce::Component::SafePointer<Header> (this)] (const juce::FileChooser& c)
         {
-            if (safe == nullptr || c.getResult() == juce::File()) return;
-            failure (processor.presets().loadFile (c.getResult()));
-            refresh();
+            if (safe != nullptr) panel.openPresets (c.getResults());
         });
     }
 
@@ -303,14 +302,15 @@ private:
 class AdvancedPage final : public ParamControl
 {
 public:
-    AdvancedPage (Panel& p, std::function<void()> readPst) : ParamControl (p, { 0, 40, 700, 474 }, -1), panel (p)
+    AdvancedPage (Panel& p, std::function<void (bool)> importPst) : ParamControl (p, { 0, 40, 700, 474 }, -1), panel (p)
     {
         watch (P::Aliasing); watch (P::Transpose);
         const int sizes[] = { 75, 100, 125, 150, 175, 200, 250, 300 };
         for (int i = 0; i < 8; ++i)
             buttons.push_back ({ Rect (40.0f + 48.0f * (float) i, 268, 42, 15), String (sizes[i]) + "%", [this, s = sizes[i]] { panel.requestScale ((float) s / 100.0f); }, sizes[i] });
         buttons.push_back ({ { 40, 324, 150, 15 }, "Mostrar a pasta dos meus presets", [] { PresetManager::userFolder().createDirectory(); PresetManager::userFolder().revealToUser(); }, 0 });
-        buttons.push_back ({ { 200, 324, 130, 15 }, utf8 ("Ler preset do Logic (.pst)…"), std::move (readPst), 0 });
+        buttons.push_back ({ { 200, 324, 130, 15 }, utf8 ("Abrir preset do ES2 (.pst)…"), [importPst] { importPst (false); }, 0 });
+        buttons.push_back ({ { 340, 324, 180, 15 }, utf8 ("Converter uma pasta de presets do ES2…"), [importPst] { importPst (true); }, 0 });
         buttons.push_back ({ { 560, 50.0f + 4.0f, 112, 16 }, "Voltar ao painel", [this] { panel.setAdvancedVisible (false); }, 0 });
     }
 
@@ -543,7 +543,7 @@ Panel::Panel (ES3Processor& p, ScaleRequest onScale) : Services (p), scaleReques
 
     header = std::make_unique<Header> (*this);
     addAndMakeVisible (*header);
-    advanced = std::make_unique<AdvancedPage> (*this, [this] { static_cast<Header&> (*header).importPst(); });
+    advanced = std::make_unique<AdvancedPage> (*this, [this] (bool folder) { static_cast<Header&> (*header).importPst (folder); });
     addChildComponent (*advanced);
     tagView = std::make_unique<TagView>();
     addChildComponent (*tagView);
@@ -553,6 +553,61 @@ Panel::Panel (ES3Processor& p, ScaleRequest onScale) : Services (p), scaleReques
 }
 
 Panel::~Panel() { stopTimer(); }
+
+// ==================================================================== arquivos de preset
+bool Panel::isInterestedInFileDrag (const juce::StringArray& paths)
+{
+    for (const auto& path : paths)
+        if (const juce::File f (path); f.hasFileExtension ("es3;pst") || f.isDirectory()) return true;
+    return false;
+}
+
+void Panel::filesDropped (const juce::StringArray& paths, int, int)
+{
+    juce::Array<juce::File> files;
+    for (const auto& path : paths) files.add (juce::File (path));
+    openPresets (files);
+}
+
+void Panel::openPresets (const juce::Array<juce::File>& chosen)
+{
+    auto& presets = processor.presets();
+    juce::Array<juce::File> es2;
+    for (const auto& f : chosen)
+        if (f.isDirectory() || f.hasFileExtension ("pst")) es2.add (f);
+
+    if (es2.isEmpty())
+    {
+        if (! chosen.isEmpty())
+            if (const auto r = presets.loadFile (chosen.getFirst()); r.failed()) message ("ES3", r.getErrorMessage());
+    }
+    else if (es2.size() == 1 && ! es2.getFirst().isDirectory())
+    {
+        juce::StringArray notes;
+        if (const auto r = presets.loadPst (es2.getFirst(), notes); r.failed()) message (utf8 ("Não foi possível converter"), r.getErrorMessage());
+        else if (! notes.isEmpty())
+        {
+            if (notes.size() > 6) { const int rest = notes.size() - 5; notes.removeRange (5, rest); notes.add (utf8 ("… e mais ") + String (rest) + "."); }
+            message ("Preset do ES2 convertido", utf8 ("O som está carregado. O que pode soar diferente do original:\n\n- ") + notes.joinIntoString ("\n- "));
+        }
+    }
+    else
+    {
+        const auto sum = presets.importPst (es2);
+        const int done = sum.converted + sum.existing;
+        String text = done == 0 ? utf8 ("Nenhum preset do ES2 (.pst) foi encontrado.") : String (done) + utf8 (" presets prontos em \"Meus presets\", no menu do cabeçalho.");
+        if (sum.existing > 0)    text << "\n" << sum.existing << utf8 (" já tinham sido convertidos antes.");
+        if (sum.approximate > 0) text << "\n" << sum.approximate << utf8 (" têm alguma parte aproximada (por exemplo, Digiwaves, que no ES3 são ondas próprias).");
+        if (! sum.failures.isEmpty())
+        {
+            text << "\n\n" << sum.failures.size() << utf8 (" não puderam ser convertidos:");
+            for (int i = 0; i < juce::jmin (4, sum.failures.size()); ++i) text << "\n- " << sum.failures[i];
+        }
+        if (sum.report != juce::File()) text << utf8 ("\n\nLista completa: ") << sum.report.getFullPathName();
+        message (done == 0 ? utf8 ("Nada para converter") : utf8 ("Presets do ES2 convertidos"), text);
+    }
+    static_cast<Header&> (*header).refresh();
+}
 
 void Panel::resized() {}
 

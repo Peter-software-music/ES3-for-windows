@@ -210,7 +210,7 @@ TEST_CASE ("Alvos escalados: +1 multiplica por 10 e -1 por 0,04", "[modulacao][m
     auto decayTime = [] (float amount)
     {
         auto p = plainPatch();
-        p[P::Osc1Wave] = 3; p[P::Env3Dec] = 100; p[P::Env3Sus] = 0;
+        p[P::Osc1Wave] = 3; p[P::Env3Dec] = 50; p[P::Env3Sus] = 0;      // o nivel chega a zero no dobro do tempo
         route (p, 4, Target::Env3Dec, Source::Max, amount);
         const auto a = playNote (p, 96, 1.5);
         size_t last = 0;
@@ -370,7 +370,7 @@ TEST_CASE ("Vetor no audio: a mistura caminha do oscilador 1 para o 3 e o quadra
     auto p = plainPatch();
     p[P::Osc1Wave] = 5; p[P::Osc2On] = 0;
     p[P::Osc3Wave] = 0; p[P::Osc3Coarse] = 16;
-    p[P::point (1, P::PtTime)] = 400;
+    p[P::point (1, P::PtTime)] = 800;
     p[P::point (0, P::PtMixY)] = 1; p[P::point (1, P::PtMixY)] = 0; p[P::point (2, P::PtMixY)] = 0;
     p[P::point (1, P::PtPadX)] = 1; p[P::point (2, P::PtPadX)] = 1;
     p[P::VecMode] = (float) (int) VectorMode::Mix;

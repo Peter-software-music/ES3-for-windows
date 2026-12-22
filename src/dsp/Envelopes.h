@@ -8,17 +8,21 @@ namespace es3
 {
 
 // Trecho de forma exponencial que chega ao destino em um tempo finito.
-// level(t) = destino + (inicio - destino) * (e^(-kt/T) - e^-k) / (1 - e^-k)
+// O tempo ajustado e o que o nivel leva para cair 20 dB, isto e, para percorrer nove decimos do caminho; o trecho
+// termina no dobro dele:  nivel(t) = destino + (inicio - destino) * (0,1^(t/T) - 0,01) / 0,99
+// (medicoes de terceiros sobre o ES2 apontam esse significado para o tempo; veja docs/ENVELOPES.md)
 struct ExpSegment
 {
-    static constexpr float kShape = 4.0f;
+    static constexpr float kShape = 4.605170f;          // ln 100
+    static constexpr float kLength = 2.0f;              // duracao total em relacao ao tempo ajustado
 
     // Avanca ate "dt" segundos. Devolve o tempo que sobrou (0 = o trecho ainda nao terminou).
     static float advance (float& level, float target, float start, float seconds, float dt)
     {
         const float distance = level - target, full = start - target;
+        seconds *= kLength;
         if (seconds < 1.0e-5f || std::fabs (distance) < 1.0e-6f) { level = target; return dt; }
-        constexpr float tail = 0.018657f;                        // e^-4 / (1 - e^-4)
+        constexpr float tail = 0.01f / 0.99f;
         // o assintota fica um pouco alem do destino, para que ele seja de fato atingido
         const float asymptote = target - std::max (std::fabs (full), std::fabs (distance)) * tail * (distance > 0.0f ? 1.0f : -1.0f);
         const float remaining = seconds / kShape * std::log ((level - asymptote) / (target - asymptote));

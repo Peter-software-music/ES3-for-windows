@@ -302,7 +302,6 @@ void Engine::startGroup (int note, float velocity, int stack, bool glide, double
     n.velocity = velocity;
     n.glide = glide;
     n.glideFrom = from;
-    n.gain = 1.0f / std::sqrt ((float) stack);
     n.random = rng.bi();
     n.randomCut = rng.bi();
     for (int i = 0; i < stack; ++i)

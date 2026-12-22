@@ -15,9 +15,7 @@ struct EffectSettings
     float distortion = 0.0f, tone = 1.0f;
     bool hard = false;
     ModFx type = ModFx::Chorus;
-    float intensity = 0.0f, speed = 0.3f;
-
-    static float speedHz (float s) { return 0.03f * std::pow (10.0f / 0.03f, clamp01 (s)); }     // 0,03 a 10 Hz
+    float intensity = 0.0f, speed = 0.4f;
 };
 
 class Effects

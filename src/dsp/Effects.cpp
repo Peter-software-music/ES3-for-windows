@@ -33,10 +33,12 @@ void Effects::setTargets (const EffectSettings& s, int length)
     cur = goal;
 
     // ---- Distortion: 0 = desligada
-    goal.gain = fastExp2 (s.distortion * 6.0f);                               // ate +36 dB
+    // O botao vai de 0 a 20 dB, como no ES2. O volume de saida cai com metade do ganho: foi o que deixou os presets
+    // reais com distorcao tao fortes quanto os outros (veja docs/EFEITOS.md).
+    goal.gain = dbToGain (kDistortionDb * clamp01 (s.distortion));
     goal.wetDist = clamp01 (s.distortion * 20.0f);
-    goal.level = 1.0f / (0.55f + 0.45f * std::sqrt (goal.gain));              // compensa parte do ganho
-    goal.tone = 1.0f - std::exp (-2.0f * kPiF * std::min (400.0f * std::pow (50.0f, clamp01 (s.tone)), 0.45f * (float) fs) / (float) fs);
+    goal.level = 1.0f / std::sqrt (goal.gain);
+    goal.tone = 1.0f - std::exp (-2.0f * kPiF * std::min (toneHz (s.tone), 0.45f * (float) fs) / (float) fs);
     const float step = (float) length / (0.005f * (float) fs);                // Soft <-> Hard em ~5 ms, sem estalo
     goal.hard = clamp01 (cur.hard + (s.hard ? step : -step));
     distActive = goal.wetDist > 0.0f || cur.wetDist > 0.0f;
@@ -44,7 +46,7 @@ void Effects::setTargets (const EffectSettings& s, int length)
     // ---- efeito de modulacao: Intensity 0 = desligado
     goal.wetMod = 0.5f * clamp01 (s.intensity * 4.0f);
     goal.depth = s.intensity;
-    lfoStep = EffectSettings::speedHz (s.speed) / fs;
+    lfoStep = fxSpeedHz (s.speed) / fs;
     wantedType = s.type;
     modActive = goal.wetMod > 0.0f || cur.wetMod > 0.0f;
 
@@ -59,8 +61,8 @@ float Effects::distort (Channel& c, float x) const
     if (cur.hard > 0.0f)
     {
         // "Hard": recorte abrupto, como um fuzz
-        const float v = std::min (std::max (1.6f * cur.gain * x, -1.0f), 1.0f);
-        y = cur.hard * 1.15f * (v - 0.12f * v * v * v);
+        const float v = std::min (std::max (cur.gain * x, -1.0f), 1.0f);
+        y = cur.hard * (v - 0.12f * v * v * v);
     }
     if (cur.hard < 1.0f)
     {

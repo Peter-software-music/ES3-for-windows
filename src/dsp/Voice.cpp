@@ -168,8 +168,7 @@ void Voice::makeTargets (const Shared& s)
     // CBD: compensa a desafinacao para que os batimentos fiquem parecidos em todo o teclado (referencia: C3)
     const float cbd = s[P::Cbd] * 0.25f;
     const float beat = cbd > 0.0f ? fastExp2 (-cbd * (float) (pitchNow - 60.0) / 12.0f) : 1.0f;
-    const float analog = s[P::Analog];
-    const float spread = analog > 0.0f ? tuning::analogCents * analog * std::sqrt (analog) : 0.0f;
+    const float analog = s[P::Analog], spread = tuning::analogCents * analog;
     const double common = pitchNow + s.bend + s[P::Transpose]
                         + 0.01 * (double) (s[P::Tune] + mod (Target::Pitch123) + spread * (info.random + info.detune));
     const float detune = tuning::detuneCents * mod (Target::Detune) * beat;
@@ -210,7 +209,7 @@ void Voice::makeTargets (const Shared& s)
     // Coordenadas baricentricas: sobre um lado, dois osciladores se cruzam e o terceiro fica mudo.
     // Vertices do painel: oscilador 1 em (1, 1), oscilador 2 em (0, 0,5) e oscilador 3 em (1, 0).
     const auto& mix = s.solo ? s.vector.points[s.soloPoint] : (s.vectorMix ? vector.value() : s.vector.points[0]);
-    const float x = mix.mixX + mod (Target::OscLevelX), y = mix.mixY + mod (Target::OscLevelY);
+    const float x = mix.mixX, y = mix.mixY;
     float w[kNumOscs] = { std::max (y - 0.5f * (1.0f - x), 0.0f), std::max (1.0f - x, 0.0f), std::max (0.5f + 0.5f * x - y, 0.0f) };
     const float sum = std::max (w[0] + w[1] + w[2], 1.0e-6f);
     const float scale = s.oscScaleRouted ? 4.0f * clamp01 (mod (Target::OscLScle)) : 1.0f;     // 0 = mudo, 1 = +12 dB
@@ -218,7 +217,7 @@ void Voice::makeTargets (const Shared& s)
         oscTarget.level[i] = s.on (P::osc (i, P::OOn)) ? scale * clamp01 (w[i] / sum + mod ((Target) ((int) Target::Osc1Levl + i))) : 0.0f;
 
     // ------------------------------------------------------------------ filtros
-    const float drift = tuning::analogCutoff * analog * info.randomCut;
+    const float drift = analog > 0.0f ? tuning::analogCutoff * std::cbrt (analog * analog) * info.randomCut : 0.0f;
     auto& f = filterTarget;
     f.on = s.on (P::FltOn);
     f.series = s.on (P::FltSeries);
@@ -235,7 +234,7 @@ void Voice::makeTargets (const Shared& s)
 
     // ------------------------------------------------------------------ estagio dinamico
     ampTarget.sine = clamp01 (s[P::SineLevel] + mod (Target::SineLev1));
-    const float gain = tuning::voiceGain * info.gain * source[(size_t) Source::Env3] * std::min (std::max (1.0f + mod (Target::Amp), 0.0f), 4.0f);
+    const float gain = tuning::voiceGain * source[(size_t) Source::Env3] * std::min (std::max (1.0f + mod (Target::Amp), 0.0f), 4.0f);
     const float pan = std::min (std::max (tuning::unisonPan * info.pan + mod (Target::Pan), -1.0f), 1.0f);
     ampTarget.left = gain * std::min (1.0f, 1.0f - pan);
     ampTarget.right = gain * std::min (1.0f, 1.0f + pan);

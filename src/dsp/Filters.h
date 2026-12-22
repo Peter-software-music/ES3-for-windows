@@ -58,8 +58,10 @@ class Filter2
 public:
     void reset (float kick = 0.0f) { s[0] = kick; s[1] = s[2] = s[3] = 0.0f; }
 
-    static constexpr float kMinFeedback = 0.3f;
-    static float feedback (float resonance) { return kMinFeedback + resonance * (4.25f - kMinFeedback); }
+    // A escada oscila sozinha a partir de 4. No ES2 isso ja acontece com ressonancia 0,77 (ha um preset, "Random Sines",
+    // cujo unico som e essa oscilacao); com o maximo em 5,3 o limiar fica em 0,74.
+    static constexpr float kMinFeedback = 0.3f, kMaxFeedback = 5.3f;
+    static float feedback (float resonance) { return kMinFeedback + resonance * (kMaxFeedback - kMinFeedback); }
 
     // slope: 0 = 12 dB, 1 = 18 dB, 2 = 24 dB
     float process (float x, float g, float k, float inputGain, int slope)

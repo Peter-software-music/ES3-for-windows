@@ -24,6 +24,7 @@ private:
 class AdvancedPage;
 
 class Panel final : public juce::Component,
+                    public juce::FileDragAndDropTarget,
                     public Services,
                     private juce::Timer
 {
@@ -39,6 +40,11 @@ public:
     bool advancedVisible() const;
     void setRouterPage (bool);
     void refreshNow();                            // usado pelos testes e ao abrir a janela
+
+    // ---- arquivos .es3 e .pst (ou pastas com .pst) arrastados para a janela, ou escolhidos nos menus
+    bool isInterestedInFileDrag (const juce::StringArray&) override;
+    void filesDropped (const juce::StringArray&, int, int) override;
+    void openPresets (const juce::Array<juce::File>&);
 
     // ---- Services
     void showTag (Point anchor, const String&) override;

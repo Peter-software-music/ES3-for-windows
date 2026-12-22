@@ -260,7 +260,7 @@ DigiwaveBank::DigiwaveBank() : mips (mipLayout())
                     x[(size_t) i] += c * sn[(size_t) ((idx + kTableSize / 4) & (kTableSize - 1))] + s * sn[(size_t) idx];
                 }
             }
-            if (mi == 0)   // mesmo volume medio para todas, sem passar do pico unitario
+            if (mi == 0)   // mesmo volume medio para todas; as muito pontudas ficam limitadas pelo pico
             {
                 double sum = 0, peak = 0; int at = 0;
                 for (int i = 0; i < m.size; ++i)
@@ -269,7 +269,7 @@ DigiwaveBank::DigiwaveBank() : mips (mipLayout())
                     if (x[(size_t) i] > x[(size_t) at]) at = i;
                     peak = std::max (peak, std::fabs (x[(size_t) i]));
                 }
-                scale = std::min (0.5 / std::sqrt (sum / m.size), 1.0 / peak);
+                scale = std::min (0.88 / std::sqrt (sum / m.size), 2.1 / peak);
                 peaks[(size_t) w] = (float) at / (float) m.size;
             }
             float* t = data.data() + (size_t) w * stride + m.offset;

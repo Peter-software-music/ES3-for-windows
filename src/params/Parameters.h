@@ -24,7 +24,8 @@ enum class Unit
 {
     None, Percent, Bipolar, Cents, Semitones, Milliseconds, Decibels, CutNorm,
     LfoRate, Lfo2Rate, LfoEg, SustainTime, Osc1Wave, Osc2Wave, Osc3Wave, Digiwave,
-    BendDown, Intensity, LoopRate, LoopCount, TimeScale, Coordinate, CtrlNumber, Voices, Blend
+    BendDown, Intensity, LoopRate, LoopCount, TimeScale, Coordinate, CtrlNumber, Voices, Blend,
+    Distortion, Tone, FxSpeed
 };
 
 // Grupos usados pelo sorteio de sons (RND) e pela organizacao no host.
@@ -122,7 +123,7 @@ enum class Target
     Pitch123, Pitch1, Pitch2, Pitch3, Detune,
     OscWaves, Osc1Wave, Osc2Wave, Osc3Wave,
     OscWaveB, Osc1WaveB, Osc2WaveB, Osc3WaveB,
-    SineLev1, OscLScle, Osc1Levl, Osc2Levl, Osc3Levl, OscLevelX, OscLevelY,
+    SineLev1, OscLScle, Osc1Levl, Osc2Levl, Osc3Levl,
     Cutoff1, Reso1, Cutoff2, Reso2, LpfFm, Cut12, Cut1Inv2, FltBlend,
     Amp, Pan, Lfo1Asym, Lfo1Curve,
     // alvos escalados
@@ -168,11 +169,18 @@ float positionFromTime (float ms);
 float lfoRateHz (float pos01);              // 0 = DC, depois 0,01..100 Hz
 float lfoRatePosition (float hz);
 
-struct SyncValue { const char* name; double quarters; bool isBars; };   // quarters considera compasso 4/4
+struct SyncValue { const char* name; double quarters; };                 // quarters considera compasso 4/4
 constexpr int kNumSyncValues = 35;
 const SyncValue& syncValue (int index);
 int syncIndexFromPosition (float magnitude01);   // 0+ = mais rapido (perto do centro), 1 = 32 bars
 float positionFromSyncIndex (int index);
+
+// Efeitos: faixas do ES2, com o botao de 0 a 1 percorrendo cada uma.
+constexpr float kDistortionDb = 20.0f;      // 0..20 dB
+float toneHz (float pos01);                 // 2..20 kHz, logaritmico
+float tonePosition (float hz);
+float fxSpeedHz (float pos01);              // 0,1..10 Hz, logaritmico
+float fxSpeedPosition (float hz);
 
 float pitchModCents (float intensity);      // tabela oficial do manual (0..1 -> 0..3600 cents, com sinal)
 float scaledTargetFactor (float mod);       // +1 = x10, -1 = x0,04

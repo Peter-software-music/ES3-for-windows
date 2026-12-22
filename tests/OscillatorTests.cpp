@@ -256,7 +256,7 @@ TEST_CASE ("Triangulo de mistura: vertices, lados e centro", "[osciladores][mix]
         p[P::point (0, P::PtMixX)] = x; p[P::point (0, P::PtMixY)] = y;
         const auto a = playNote (p, 57, 0.95);
         std::array<double, 3> v {};
-        const double unit[] = { 0.77, 0.7071, 0.7071 };
+        const double digi = 0.88 * std::sqrt (2.0), unit[] = { 0.77, digi, digi };     // Digiwaves: volume medio 0,88
         for (int i = 0; i < 3; ++i) v[(size_t) i] = toneAmplitude (a.left, a.fs, noteToHz (57 + p[P::osc (i, P::OCoarse)]), 4800, 38400) / unit[i] / 0.30;
         return v;
     };
@@ -331,7 +331,7 @@ TEST_CASE ("Digiwaves: 100 formas distintas, sem aliasing audivel e com transica
 
     // Osc1Wave percorre a lista; no meio do caminho entre duas ondas ha uma mistura das duas
     const auto& bank = DigiwaveBank::get();
-    REQUIRE (bank.sample (0, 0, 0.25) == Approx (0.7071f).margin (0.01));
+    REQUIRE (bank.sample (0, 0, 0.25) == Approx (0.88 * std::sqrt (2.0)).margin (0.01));
     auto p = only (0, kDigi);
     p[P::Osc1Digi] = 1;
     p[P::router (5, P::RTarget)] = (float) (int) Target::Osc1Wave;

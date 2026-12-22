@@ -88,8 +88,8 @@ void FilterSection::process (int n, float* x, const float* sine1)
             const float d = overdrive (in);
             const float a = f1.process (d, c.g1, c.k1, mode.mode1);
             const float d2 = f2.process (d, g2, c.k2, in2, mode.slope2);
-            const float m = 0.5f * (blend + 1.0f);          // -1 = so filtro 1, +1 = so filtro 2
-            x[i] = a + m * (d2 - a);
+            // -1 = so filtro 1, +1 = so filtro 2; no meio, os dois com ganho 1 (e o que iguala o volume dos presets reais)
+            x[i] = a * std::min (1.0f - blend, 1.0f) + d2 * std::min (1.0f + blend, 1.0f);
         }
     }
 }

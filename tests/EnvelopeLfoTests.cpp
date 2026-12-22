@@ -28,14 +28,14 @@ TEST_CASE ("ENV 2/3: tempos de ataque, decaimento, sustentacao e soltura", "[env
     e.trigger (true);
     REQUIRE (run (e, t, 0.05) == Approx (0.5).margin (0.01));       // ataque linear
     REQUIRE (run (e, t, 0.05) == Approx (1.0).margin (0.01));
-    const float middle = run (e, t, 0.1);                           // decaimento de forma exponencial
-    REQUIRE (middle < 0.7f); REQUIRE (middle > 0.4f);
-    run (e, t, 0.102);
-    REQUIRE (e.value() == 0.4f);                                    // atinge de fato o nivel no tempo ajustado
+    // decaimento e soltura: no tempo ajustado faltam 20 dB (um decimo do caminho); no dobro dele, chegou
+    REQUIRE (run (e, t, 0.2) == Approx (0.4 + 0.6 * 0.0909).margin (0.003));
+    run (e, t, 0.202);
+    REQUIRE (e.value() == 0.4f);
     REQUIRE (run (e, t, 1.0) == 0.4f);
     e.release();
-    REQUIRE (run (e, t, 0.15) < 0.12f);
-    run (e, t, 0.152);
+    REQUIRE (run (e, t, 0.3) == Approx (0.4 * 0.0909).margin (0.003));
+    run (e, t, 0.302);
     REQUIRE (e.value() == 0.0f);
     REQUIRE (e.idle());
 }
@@ -74,12 +74,13 @@ TEST_CASE ("ENV 1: Decay cai com a tecla presa; Release espera a soltura", "[env
     d.trigger (true);
     advance (d, false, 0.05);
     REQUIRE (d.value() > 0.95f);
-    REQUIRE (advance (d, false, 0.12) == 0.0f);
+    REQUIRE (advance (d, false, 0.22) == 0.0f);
 
     Envelope1 r;
     r.trigger (true);
     REQUIRE (advance (r, true, 0.5) == 1.0f);
     r.release();
+    REQUIRE (advance (r, true, 0.1) == Approx (0.09).margin (0.01));
     REQUIRE (advance (r, true, 0.12) == 0.0f);
 }
 

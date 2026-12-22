@@ -6,6 +6,7 @@
 #include <cstdlib>
 #include <new>
 
+#include "PstBuilder.h"
 #include "plugin/PluginProcessor.h"
 
 namespace P = es3::P;
@@ -363,4 +364,63 @@ TEST_CASE ("Presets do usuario: salvar, listar, reabrir e recusar arquivo danifi
     CHECK (b.param (P::Flt1Res).get() == Approx (0.77f));
     CHECK (b.presets().loadFile (folder.getChildFile ("ausente.es3")).failed());
     folder.deleteRecursively();
+}
+
+TEST_CASE ("Presets do ES2: abrir um .pst e converter uma pasta inteira", "[plugin][presets][pst]")
+{
+    const auto root = juce::File::createTempFile ("es3");
+    REQUIRE (root.createDirectory().wasOk());
+    PresetManager::setUserFolder (root.getChildFile ("Presets"));
+    auto write = [&] (const char* path, es3::test::PstBuilder& b, es3::test::PstBuilder::Format format)
+    {
+        const auto f = root.getChildFile (juce::String::fromUTF8 (path));
+        f.getParentDirectory().createDirectory();
+        const auto bytes = b.build (format);
+        REQUIRE (f.replaceWithData (bytes.data(), bytes.size()));
+        return f;
+    };
+    es3::test::PstBuilder one, two, foreign;
+    one[36] = -11; two[36] = -12; two[10] = 0; two[11] = 40; foreign.pluginId = 99;
+    using Format = es3::test::PstBuilder::Format;
+    const auto single = write ("ES2/01 Solos/Primeiro ç.pst", one, Format::Little);
+    write ("ES2/02 Bases/Segundo.pst", two, Format::Big);
+    write ("ES2/Terceiro.pst", one, Format::Oldest);
+    write ("ES2/02 Bases/Outro plugin.pst", foreign, Format::Little);
+
+    {
+        ES3Processor p;
+        juce::StringArray notes;
+        REQUIRE (p.presets().loadPst (single, notes).wasOk());
+        CHECK (notes.isEmpty());
+        CHECK (p.param (P::Volume).get() == Approx (-11));
+        CHECK (p.presetInfo().name == juce::String::fromUTF8 ("Primeiro ç"));
+        CHECK (PresetManager::reportFolder().getNumberOfChildFiles (juce::File::findFiles) == 1);
+        CHECK (p.presets().loadPst (root.getChildFile ("ES2/02 Bases/Outro plugin.pst"), notes).failed());
+        CHECK (p.param (P::Volume).get() == Approx (-11));
+
+        auto sum = p.presets().importPst ({ root.getChildFile ("ES2") });
+        CHECK (sum.converted == 3); CHECK (sum.existing == 0); CHECK (sum.approximate == 1); CHECK (sum.failures.size() == 1);
+        CHECK (sum.report.existsAsFile());
+        const auto converted = root.getChildFile ("Presets/ES2 importados/02 Bases/Segundo.es3");
+        REQUIRE (converted.existsAsFile());
+        CHECK (root.getChildFile ("Presets/ES2 importados/ES2/Terceiro.es3").existsAsFile());
+        const auto& list = p.presets().entries();
+        const auto found = std::find_if (list.begin(), list.end(), [] (const auto& e) { return e.name == "Segundo"; });
+        REQUIRE (found != list.end());
+        CHECK (found->category == "02 Bases");
+        REQUIRE (p.presets().load ((int) (found - list.begin())).wasOk());
+        CHECK (p.param (P::Volume).get() == Approx (-12));
+        CHECK (p.presetInfo().comment.contains ("Digiwaves"));
+
+        // repetir nao duplica; um preset que o usuario mudou depois nao e sobrescrito
+        sum = p.presets().importPst ({ root.getChildFile ("ES2") });
+        CHECK (sum.converted == 0); CHECK (sum.existing == 3);
+        REQUIRE (converted.replaceWithText ("ES3 preset\nname = Segundo\nvolume = -1\n"));
+        sum = p.presets().importPst ({ root.getChildFile ("ES2") });
+        CHECK (sum.converted == 1); CHECK (sum.existing == 2);
+        CHECK (converted.loadFileAsString().contains ("volume = -1"));
+        CHECK (converted.getSiblingFile ("Segundo (2).es3").existsAsFile());
+    }
+    PresetManager::setUserFolder ({});
+    root.deleteRecursively();
 }

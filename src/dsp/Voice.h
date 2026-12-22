@@ -51,7 +51,6 @@ struct NoteStart
     double glideFrom = 60.0;
     float detune = 0.0f;        // posicao no leque do unison, -1..1
     float pan = 0.0f;
-    float gain = 1.0f;
     float random = 0.0f;        // sorteio do parametro Analog, comum as vozes da mesma nota
     float randomCut = 0.0f;
 };

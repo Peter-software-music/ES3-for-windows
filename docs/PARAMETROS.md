@@ -75,7 +75,7 @@ Nos presets `.es3`, os valores podem ser escritos como aparecem no painel (`30%`
 
 | ID | Nome no programa de música | Faixa | Padrão |
 |---|---|---|---|
-| `lfo1_eg` | LFO 1 EG | -10000.0 ms a 10000 ms | OFF |
+| `lfo1_eg` | LFO 1 EG | -10000 ms a 10000 ms | OFF |
 | `lfo1_rate` | LFO 1 Rate | DC a 100.00 Hz | 5.000 Hz |
 | `lfo1_wave` | LFO 1 Wave | Triangle, Saw Down, Saw Up, Square +, Square +/-, Random, Random Smooth | Triangle |
 | `lfo2_rate` | LFO 2 Rate | 32 bars … 1/64T, DC, 0.010 Hz … 100.00 Hz | 1.000 Hz |
@@ -87,34 +87,34 @@ Nos presets `.es3`, os valores podem ser escritos como aparecem no painel (`30%`
 |---|---|---|---|
 | `env1_attack_max_vel` | Env 1 Attack (max vel) | 0.0 ms a 10000 ms | 0.0 ms |
 | `env1_attack_min_vel` | Env 1 Attack (min vel) | 0.0 ms a 10000 ms | 0.0 ms |
-| `env1_decay` | Env 1 Decay/Release | 0.0 ms a 10000 ms | 300 ms |
+| `env1_decay` | Env 1 Decay/Release | 0.0 ms a 10000 ms | 170 ms |
 | `env1_type` | Env 1 Type | Decay, Release | Decay |
 | `env1_trigger` | Env 1 Trigger | Poly, Mono, Retrig | Poly |
 | `env2_attack_max_vel` | Env 2 Attack (max vel) | 0.0 ms a 10000 ms | 0.0 ms |
 | `env2_attack_min_vel` | Env 2 Attack (min vel) | 0.0 ms a 10000 ms | 0.0 ms |
-| `env2_decay` | Env 2 Decay | 0.0 ms a 10000 ms | 600 ms |
+| `env2_decay` | Env 2 Decay | 0.0 ms a 10000 ms | 330 ms |
 | `env2_sustain` | Env 2 Sustain | 0% a 100% | 0% |
 | `env2_sustain_time` | Env 2 Sustain Time | fall 0.0 ms … INF … rise 0.0 ms | INF |
-| `env2_release` | Env 2 Release | 0.0 ms a 10000 ms | 200 ms |
+| `env2_release` | Env 2 Release | 0.0 ms a 10000 ms | 110 ms |
 | `env2_velocity` | Env 2 Velocity | 0% a 100% | 0% |
 | `env3_attack_max_vel` | Env 3 Attack (max vel) | 0.0 ms a 10000 ms | 0.0 ms |
 | `env3_attack_min_vel` | Env 3 Attack (min vel) | 0.0 ms a 10000 ms | 0.0 ms |
-| `env3_decay` | Env 3 Decay | 0.0 ms a 10000 ms | 800 ms |
+| `env3_decay` | Env 3 Decay | 0.0 ms a 10000 ms | 450 ms |
 | `env3_sustain` | Env 3 Sustain | 0% a 100% | 100% |
 | `env3_sustain_time` | Env 3 Sustain Time | fall 0.0 ms … INF … rise 0.0 ms | INF |
-| `env3_release` | Env 3 Release | 0.0 ms a 10000 ms | 25 ms |
+| `env3_release` | Env 3 Release | 0.0 ms a 10000 ms | 14 ms |
 | `env3_velocity` | Env 3 Velocity | 0% a 100% | 50% |
 
 ## Efeitos
 
 | ID | Nome no programa de música | Faixa | Padrão |
 |---|---|---|---|
-| `fx_distortion` | Distortion | 0% a 100% | 0% |
+| `fx_distortion` | Distortion | off a 20.0 dB | off |
 | `fx_dist_type` | Distortion Type | Soft, Hard | Soft |
-| `fx_tone` | Distortion Tone | 0% a 100% | 100% |
+| `fx_tone` | Distortion Tone | 2000 Hz a 20000 Hz | 20000 Hz |
 | `fx_mod_type` | Modulation Effect | Chorus, Flanger, Phaser | Chorus |
 | `fx_mod_intensity` | Modulation Intensity | 0% a 100% | 0% |
-| `fx_mod_speed` | Modulation Speed | 0% a 100% | 30% |
+| `fx_mod_speed` | Modulation Speed | 0.10 Hz a 10.00 Hz | 0.69 Hz |
 
 ## Controladores MIDI
 
@@ -191,6 +191,6 @@ Ligações que já vêm montadas:
 | 3 | Cut 1+2 | Kybd | - off - | 0.000 | 0.000 |
 | 4 | Pitch 2 | ENV1 | - off - | 0.000 | 0.000 |
 
-**Alvos:** Pitch 123, Pitch 1, Pitch 2, Pitch 3, Detune, OscWaves, Osc1Wave, Osc2Wave, Osc3Wave, OscWaveB, Osc1WaveB, Osc2WaveB, Osc3WaveB, SineLev1, OscLScle, Osc1Levl, Osc2Levl, Osc3Levl, OscLevelX, OscLevelY, Cutoff 1, Reso 1, Cutoff 2, Reso 2, LPF FM, Cut 1+2, Cut1inv2, FltBlend, Amp, Pan, Lfo1Asym, Lfo1Curve, LFO1Rate, Env2Atck, Env2Dec, Env2Rel, Env2Time, Env3Atck, Env3Dec, Env3Rel, Env3Time, Glide.
+**Alvos:** Pitch 123, Pitch 1, Pitch 2, Pitch 3, Detune, OscWaves, Osc1Wave, Osc2Wave, Osc3Wave, OscWaveB, Osc1WaveB, Osc2WaveB, Osc3WaveB, SineLev1, OscLScle, Osc1Levl, Osc2Levl, Osc3Levl, Cutoff 1, Reso 1, Cutoff 2, Reso 2, LPF FM, Cut 1+2, Cut1inv2, FltBlend, Amp, Pan, Lfo1Asym, Lfo1Curve, LFO1Rate, Env2Atck, Env2Dec, Env2Rel, Env2Time, Env3Atck, Env3Dec, Env3Rel, Env3Time, Glide.
 
 **Fontes:** LFO1, LFO2, ENV1, ENV2, ENV3, Pad-X, Pad-Y, Max, Kybd, Velo, Bender, ModWhl, Touch, Whl+To, Ctrl A, Ctrl B, Ctrl C, Ctrl D, Ctrl E, Ctrl F, RndN01, RndN02, SideCh.

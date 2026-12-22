@@ -20,7 +20,7 @@ const std::vector<std::string>& targetNames()
         "Pitch 123", "Pitch 1", "Pitch 2", "Pitch 3", "Detune",
         "OscWaves", "Osc1Wave", "Osc2Wave", "Osc3Wave",
         "OscWaveB", "Osc1WaveB", "Osc2WaveB", "Osc3WaveB",
-        "SineLev1", "OscLScle", "Osc1Levl", "Osc2Levl", "Osc3Levl", "OscLevelX", "OscLevelY",
+        "SineLev1", "OscLScle", "Osc1Levl", "Osc2Levl", "Osc3Levl",
         "Cutoff 1", "Reso 1", "Cutoff 2", "Reso 2", "LPF FM", "Cut 1+2", "Cut1inv2", "FltBlend",
         "Amp", "Pan", "Lfo1Asym", "Lfo1Curve",
         "LFO1Rate", "Env2Atck", "Env2Dec", "Env2Rel", "Env2Time", "Env3Atck", "Env3Dec", "Env3Rel", "Env3Time", "Glide"
@@ -71,11 +71,14 @@ std::vector<ParamSpec> buildTable()
 
     using namespace P;
 
+    // As curvas dos botoes (posicao ao quadrado, ao cubo, a quarta potencia) sao as do ES2: os valores gravados
+    // em presets reais caem exatamente nessas grades. Veja docs/PRESETS.md.
+
     // ---- global
     flt     (Tune,      "tune",       "Tune",       Group::Global, -50.0f, 50.0f, 0.0f, Unit::Cents);
-    flt     (Analog,    "analog",     "Analog",     Group::Global, 0.0f, 1.0f, 0.0f, Unit::Percent);
+    flt     (Analog,    "analog",     "Analog",     Group::Global, 0.0f, 1.0f, 0.0f, Unit::Percent, false, 0.5f);
     choice  (Cbd,       "cbd",        "CBD",        Group::Global, { "Off", "25%", "50%", "75%", "100%" }, 0);
-    flt     (P::Glide,  "glide",      "Glide",      Group::Global, 0.0f, 5000.0f, 0.0f, Unit::Milliseconds, false, 0.25f);
+    flt     (P::Glide,  "glide",      "Glide",      Group::Global, 0.0f, 5000.0f, 0.0f, Unit::Milliseconds, false, 1.0f / 3.0f);
     integer (BendUp,    "bend_up",    "Bend Range Up",   Group::Global, 0, 36, 2, Unit::Semitones);
     integer (BendDown,  "bend_down",  "Bend Range Down", Group::Global, -1, 36, -1, Unit::BendDown);
     choice  (P::KeyMode,"key_mode",   "Keyboard Mode", Group::Global, { "Poly", "Mono", "Legato" }, 0);
@@ -110,7 +113,7 @@ std::vector<ParamSpec> buildTable()
     flt    (Flt2Cut,   "flt2_cutoff","Filter 2 Cutoff",Group::Filter, 0.0f, 1.0f, 1.0f, Unit::CutNorm, true);
     flt    (Flt2Res,   "flt2_res",   "Filter 2 Resonance", Group::Filter, 0.0f, 1.0f, 0.0f, Unit::Percent, true);
     flt    (Flt2Fm,    "flt2_fm",    "Filter 2 FM",    Group::Filter, 0.0f, 1.0f, 0.0f, Unit::Percent, true);
-    flt    (SineLevel, "sine_level", "Sine Level",     Group::Amp, 0.0f, 1.0f, 0.0f, Unit::Percent, true);
+    flt    (SineLevel, "sine_level", "Sine Level",     Group::Amp, 0.0f, 1.0f, 0.0f, Unit::Percent, true, 0.5f);
 
     // ---- LFOs
     const std::vector<std::string> lfoWaves { "Triangle", "Saw Down", "Saw Up", "Square +", "Square +/-", "Random", "Random Smooth" };
@@ -123,7 +126,7 @@ std::vector<ParamSpec> buildTable()
     // ---- envelopes
     time   (Env1AtkMin,  "env1_attack_max_vel", "Env 1 Attack (max vel)", Group::Envelope, 0.0f);
     time   (Env1AtkMax,  "env1_attack_min_vel", "Env 1 Attack (min vel)", Group::Envelope, 0.0f);
-    time   (Env1Dec,     "env1_decay",   "Env 1 Decay/Release", Group::Envelope, 300.0f);
+    time   (Env1Dec,     "env1_decay",   "Env 1 Decay/Release", Group::Envelope, 170.0f);
     choice (Env1Release, "env1_type",    "Env 1 Type",          Group::Envelope, { "Decay", "Release" }, 0);
     choice (P::Env1Mode, "env1_trigger", "Env 1 Trigger",       Group::Envelope, { "Poly", "Mono", "Retrig" }, 0);
     for (int e : { 2, 3 })
@@ -131,20 +134,20 @@ std::vector<ParamSpec> buildTable()
         const auto n = std::to_string (e);
         time (env23 (e, EAtkMin), "env" + n + "_attack_max_vel", "Env " + n + " Attack (max vel)", Group::Envelope, 0.0f);
         time (env23 (e, EAtkMax), "env" + n + "_attack_min_vel", "Env " + n + " Attack (min vel)", Group::Envelope, 0.0f);
-        time (env23 (e, EDec),    "env" + n + "_decay",   "Env " + n + " Decay",   Group::Envelope, e == 2 ? 600.0f : 800.0f);
-        flt  (env23 (e, ESus),    "env" + n + "_sustain", "Env " + n + " Sustain", Group::Envelope, 0.0f, 1.0f, e == 2 ? 0.0f : 1.0f, Unit::Percent, true);
+        time (env23 (e, EDec),    "env" + n + "_decay",   "Env " + n + " Decay",   Group::Envelope, e == 2 ? 330.0f : 450.0f);
+        flt  (env23 (e, ESus),    "env" + n + "_sustain", "Env " + n + " Sustain", Group::Envelope, 0.0f, 1.0f, e == 2 ? 0.0f : 1.0f, Unit::Percent, true, 0.5f);
         flt  (env23 (e, ESusTime),"env" + n + "_sustain_time", "Env " + n + " Sustain Time", Group::Envelope, -1.0f, 1.0f, 0.0f, Unit::SustainTime);
-        time (env23 (e, ERel),    "env" + n + "_release", "Env " + n + " Release", Group::Envelope, e == 2 ? 200.0f : 25.0f);
+        time (env23 (e, ERel),    "env" + n + "_release", "Env " + n + " Release", Group::Envelope, e == 2 ? 110.0f : 14.0f);
         flt  (env23 (e, EVel),    "env" + n + "_velocity","Env " + n + " Velocity",Group::Envelope, 0.0f, 1.0f, e == 2 ? 0.0f : 0.5f, Unit::Percent);
     }
 
     // ---- efeitos
-    flt    (DistAmount, "fx_distortion", "Distortion",      Group::Effects, 0.0f, 1.0f, 0.0f, Unit::Percent, true);
+    flt    (DistAmount, "fx_distortion", "Distortion",      Group::Effects, 0.0f, 1.0f, 0.0f, Unit::Distortion, true);
     choice (DistHard,   "fx_dist_type",  "Distortion Type", Group::Effects, { "Soft", "Hard" }, 0);
-    flt    (DistTone,   "fx_tone",       "Distortion Tone", Group::Effects, 0.0f, 1.0f, 1.0f, Unit::Percent, true);
+    flt    (DistTone,   "fx_tone",       "Distortion Tone", Group::Effects, 0.0f, 1.0f, 1.0f, Unit::Tone, true);
     choice (ModFxType,  "fx_mod_type",   "Modulation Effect", Group::Effects, { "Chorus", "Flanger", "Phaser" }, 0);
     flt    (ModFxIntensity, "fx_mod_intensity", "Modulation Intensity", Group::Effects, 0.0f, 1.0f, 0.0f, Unit::Percent, true);
-    flt    (ModFxSpeed, "fx_mod_speed",  "Modulation Speed", Group::Effects, 0.0f, 1.0f, 0.3f, Unit::Percent, true);
+    flt    (ModFxSpeed, "fx_mod_speed",  "Modulation Speed", Group::Effects, 0.0f, 1.0f, fxSpeedPosition (0.69f), Unit::FxSpeed, true);
 
     // ---- controladores MIDI (padroes iguais aos do painel de referencia)
     const int ctrlDefaults[] = { 4, 2, 16, 17, 18, 19 };
@@ -289,25 +292,32 @@ float lfoRatePosition (float hz)
 
 const SyncValue& syncValue (int index)
 {
-    // Do mais rapido (junto ao centro do slider) ao mais lento (32 compassos, na ponta).
+    // Do mais rapido (junto ao centro do slider) ao mais lento (32 compassos, na ponta); em cada figura, tercina,
+    // normal e pontuada, como nas listas de outros instrumentos do Logic. Conferidos: 1/2 e 8 bars pela posicao dos
+    // controles na imagem de referencia, 2 bars por um preset de tutorial do ES2. Os compassos inteiros acima de 2 sao
+    // inferidos (35 posicoes ao todo, 4 bars na 25a).
     static const SyncValue list[kNumSyncValues] = {
-        { "1/64T", 1.0 / 24, false }, { "1/64", 1.0 / 16, false }, { "1/64.", 3.0 / 32, false },
-        { "1/32T", 1.0 / 12, false }, { "1/32", 1.0 / 8, false },  { "1/32.", 3.0 / 16, false },
-        { "1/16T", 1.0 / 6, false },  { "1/16", 1.0 / 4, false },  { "1/16.", 3.0 / 8, false },
-        { "1/8T", 1.0 / 3, false },   { "1/8", 1.0 / 2, false },   { "1/8.", 3.0 / 4, false },
-        { "1/4T", 2.0 / 3, false },   { "1/4", 1.0, false },       { "1/4.", 1.5, false },
-        { "1/2T", 4.0 / 3, false },   { "1/2", 2.0, false },       { "1/2.", 3.0, false },
-        { "1 bar T", 8.0 / 3, true },  { "1 bar", 4.0, true },      { "1 bar .", 6.0, true },
-        { "2 bars T", 16.0 / 3, true },{ "2 bars", 8.0, true },     { "2 bars .", 12.0, true },
-        { "4 bars T", 32.0 / 3, true },{ "4 bars", 16.0, true },    { "4 bars .", 24.0, true },
-        { "8 bars T", 64.0 / 3, true },{ "8 bars", 32.0, true },    { "8 bars .", 48.0, true },
-        { "16 bars T", 128.0 / 3, true },{ "16 bars", 64.0, true }, { "16 bars .", 96.0, true },
-        { "32 bars T", 256.0 / 3, true },{ "32 bars", 128.0, true }
+        { "1/64T", 1.0 / 24 }, { "1/64", 1.0 / 16 }, { "1/64.", 3.0 / 32 },
+        { "1/32T", 1.0 / 12 }, { "1/32", 1.0 / 8 },  { "1/32.", 3.0 / 16 },
+        { "1/16T", 1.0 / 6 },  { "1/16", 1.0 / 4 },  { "1/16.", 3.0 / 8 },
+        { "1/8T", 1.0 / 3 },   { "1/8", 1.0 / 2 },   { "1/8.", 3.0 / 4 },
+        { "1/4T", 2.0 / 3 },   { "1/4", 1.0 },       { "1/4.", 1.5 },
+        { "1/2T", 4.0 / 3 },   { "1/2", 2.0 },       { "1/2.", 3.0 },
+        { "1 bar T", 8.0 / 3 },   { "1 bar", 4.0 },  { "1 bar .", 6.0 },
+        { "2 bars T", 16.0 / 3 }, { "2 bars", 8.0 },
+        { "3 bars", 12.0 },  { "4 bars", 16.0 },  { "5 bars", 20.0 },  { "6 bars", 24.0 },
+        { "8 bars", 32.0 },  { "10 bars", 40.0 }, { "12 bars", 48.0 },
+        { "16 bars", 64.0 }, { "20 bars", 80.0 }, { "24 bars", 96.0 }, { "28 bars", 112.0 }, { "32 bars", 128.0 }
     };
     return list[std::clamp (index, 0, kNumSyncValues - 1)];
 }
-int syncIndexFromPosition (float m) { return std::clamp ((int) std::lround (m * (kNumSyncValues - 1)), 0, kNumSyncValues - 1); }
-float positionFromSyncIndex (int i) { return std::max (0.01f, (float) std::clamp (i, 0, kNumSyncValues - 1) / (float) (kNumSyncValues - 1)); }
+int syncIndexFromPosition (float m) { return std::clamp ((int) std::lround (m * kNumSyncValues) - 1, 0, kNumSyncValues - 1); }
+float positionFromSyncIndex (int i) { return (float) (std::clamp (i, 0, kNumSyncValues - 1) + 1) / (float) kNumSyncValues; }
+
+float toneHz (float p)            { return 2000.0f * std::pow (10.0f, std::clamp (p, 0.0f, 1.0f)); }
+float tonePosition (float hz)     { return std::clamp (std::log10 (std::max (hz, 1.0f) / 2000.0f), 0.0f, 1.0f); }
+float fxSpeedHz (float p)         { return 0.1f * std::pow (100.0f, std::clamp (p, 0.0f, 1.0f)); }
+float fxSpeedPosition (float hz)  { return std::clamp (std::log10 (std::max (hz, 1.0e-3f) / 0.1f) * 0.5f, 0.0f, 1.0f); }
 
 // Manual do ES2: 0-8 em passos de 1,25 c; 8-20 de 3,33 c; 20-28 de 6,25 c; 28-36 de 12,5 c; 36-76 de 25 c; 76-100 de 100 c.
 float pitchModCents (float intensity)
@@ -357,8 +367,9 @@ std::string fmt (const char* f, double x) { char b[64]; std::snprintf (b, sizeof
 
 std::string msText (float ms)
 {
-    if (ms < 9.95f)  return fmt ("%.1f ms", ms);
-    return fmt ("%.0f ms", ms);
+    const float size = std::fabs (ms);
+    if (size < 0.005f) return "0.0 ms";
+    return fmt (size < 0.095f ? "%.2f ms" : (size < 9.95f ? "%.1f ms" : "%.0f ms"), ms);
 }
 
 std::string hzText (float hz)
@@ -429,7 +440,10 @@ std::string valueToText (int index, float v)
 
     switch (s.unit)
     {
-        case Unit::Percent:      return fmt ("%.0f%%", v * 100.0);
+        case Unit::Percent:      return fmt (v > 0.0f && v < 0.0995f && s.skew != 1.0f ? "%.1f%%" : "%.0f%%", v * 100.0);
+        case Unit::Distortion:   return v <= 0.0f ? std::string ("off") : fmt ("%.1f dB", v * kDistortionDb);
+        case Unit::Tone:         return fmt ("%.0f Hz", std::round (toneHz (v) / 10.0f) * 10.0f);
+        case Unit::FxSpeed:      return fmt ("%.2f Hz", fxSpeedHz (v));
         case Unit::Bipolar:
         case Unit::Blend:        return fmt ("%.2f", v);
         case Unit::Coordinate:   return fmt ("%.3f", v);
@@ -502,6 +516,9 @@ bool textToValue (int index, const std::string& input, float& result)
     {
         case Unit::Percent:      return hasNumber ? done (n / 100.0f) : false;
         case Unit::Decibels:     if (contains (text, "inf")) return done (s.min); return hasNumber ? done (n) : false;
+        case Unit::Distortion:   if (text == "off") return done (0.0f); return hasNumber ? done (contains (text, "%") ? n / 100.0f : n / kDistortionDb) : false;
+        case Unit::Tone:         return hasNumber ? done (contains (text, "%") ? n / 100.0f : tonePosition (contains (text, "k") ? n * 1000.0f : n)) : false;
+        case Unit::FxSpeed:      return hasNumber ? done (contains (text, "%") ? n / 100.0f : fxSpeedPosition (n)) : false;
         case Unit::Milliseconds: return hasNumber ? done (ms) : false;
         case Unit::CutNorm:      if (hasNumber && contains (text, "hz")) return done ((float) std::log2 (std::max (20.0, (double) n * (contains (text, "khz") ? 1000.0 : 1.0)) / 20.0) / 10.0f);
                                  return hasNumber ? done (n) : false;

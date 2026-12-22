@@ -5,13 +5,14 @@
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
+#include "PstBuilder.h"
 #include "TestTools.h"
-#include "presets/Preset.h"
-#include "presets/PstReader.h"
+#include "presets/Es2Import.h"
 #include "presets/Randomise.h"
 
 using namespace es3;
 using namespace es3::test;
+using Catch::Approx;
 
 TEST_CASE ("Preset: gravar e ler devolve exatamente os mesmos valores", "[presets]")
 {
@@ -51,42 +52,191 @@ TEST_CASE ("Preset: arquivos invalidos sao recusados com explicacao", "[presets]
     REQUIRE (p[0].patch[P::Env3Rel] == 1500.0f);
 }
 
-TEST_CASE ("Leitor .pst: recipiente valido, truncado e estranho", "[presets][pst]")
+namespace
 {
-    std::vector<std::uint8_t> f;
-    auto put = [&] (std::uint32_t v) { for (int i = 0; i < 4; ++i) f.push_back ((std::uint8_t) (v >> (8 * i))); };
-    auto putFloat = [&] (float v) { std::uint32_t b; std::memcpy (&b, &v, 4); put (b); };
-    put (0); put (1); put (3);
-    for (char c : std::string ("GAMETSPP")) f.push_back ((std::uint8_t) c);
-    put (77);
-    putFloat (0.5f); putFloat (-2.0f); putFloat (440.0f);
-    const size_t mainSize = f.size();
-    for (char c : std::string ("ABCD")) f.push_back ((std::uint8_t) c);
-    put (2); f.push_back (9); f.push_back (8);
-    f[0] = (std::uint8_t) mainSize;
+using Format = PstBuilder::Format;
 
-    PstFile p; std::string error;
-    REQUIRE (readPst (f.data(), f.size(), p, error));
-    REQUIRE (p.pluginId == 77);
-    REQUIRE (p.values == std::vector<float> { 0.5f, -2.0f, 440.0f });
-    REQUIRE (p.chunks.size() == 1);
-    REQUIRE (p.chunks[0].first == "ABCD");
-    REQUIRE (describePst (p, "x.pst").find ("440") != std::string::npos);
+Es2Import convert (const PstBuilder& b, Format format = Format::Little)
+{
+    const auto bytes = b.build (format);
+    PstFile f; std::string error; Es2Import out;
+    REQUIRE (readPst (bytes.data(), bytes.size(), f, error));
+    REQUIRE (convertEs2 (f, "Teste", out, error));
+    return out;
+}
 
-    REQUIRE_FALSE (readPst (f.data(), 30, p, error));
-    REQUIRE_FALSE (error.empty());
-    REQUIRE_FALSE (readPst (f.data(), 3, p, error));
-    f[12] = 'X';
-    REQUIRE_FALSE (readPst (f.data(), f.size(), p, error));
+bool mentions (const Es2Import& r, const char* text)
+{
+    for (const auto& n : r.notes) if (n.find (text) != std::string::npos) return true;
+    return false;
+}
+}
 
-    Random rng (3);                                    // lixo aleatorio nao pode derrubar o leitor
-    for (int t = 0; t < 2000; ++t)
+TEST_CASE ("Leitor .pst: as tres variantes, arquivo truncado e lixo", "[presets][pst]")
+{
+    PstBuilder b (154);
+    b[0] = 440.0f; b[5] = -2.5f;
+    b.points[14][4] = 777;
+    for (auto format : { Format::Little, Format::Big, Format::Oldest })
     {
-        std::vector<std::uint8_t> junk ((size_t) (rng.uni() * 200));
-        for (auto& b : junk) b = (std::uint8_t) (rng.uni() * 255);
-        if (junk.size() >= 20) std::memcpy (junk.data() + 12, "GAMETSPP", 8);
-        readPst (junk.data(), junk.size(), p, error);
+        const auto bytes = b.build (format);
+        PstFile p; std::string error;
+        REQUIRE (readPst (bytes.data(), bytes.size(), p, error));
+        REQUIRE (p.pluginId == kEs2PluginId);
+        REQUIRE (p.values == b.values);
+        REQUIRE (p.points.size() == 15);
+        REQUIRE (p.points[14][4] == 777);
+        REQUIRE (p.bigEndian == (format == Format::Big));
+        REQUIRE (p.oldest == (format == Format::Oldest));
+        REQUIRE (p.chunks.empty());
+        const auto text = describePst (p, "x.pst");
+        REQUIRE (text.find ("440") != std::string::npos);
+        REQUIRE (text.find ("Glide (ms)") != std::string::npos);
+
+        for (size_t size : { (size_t) 0, (size_t) 3, (size_t) 30, (size_t) 200 }) REQUIRE_FALSE (readPst (bytes.data(), size, p, error));
+        REQUIRE_FALSE (error.empty());
     }
+
+    b.recentBlock = true;
+    for (auto format : { Format::Little, Format::Big })
+    {
+        const auto bytes = b.build (format);
+        PstFile p; std::string error;
+        REQUIRE (readPst (bytes.data(), bytes.size(), p, error));
+        REQUIRE (p.chunks.size() == 2);
+        REQUIRE (p.chunks[0].first == "NPAL");
+        REQUIRE (p.chunks[1].first == "VENV");
+        REQUIRE (p.chunks[1].second.size() == 324);
+    }
+
+    Random rng (3);                                    // lixo aleatorio nao pode derrubar o leitor nem o conversor
+    for (int t = 0; t < 3000; ++t)
+    {
+        std::vector<std::uint8_t> junk = t % 2 == 0 ? std::vector<std::uint8_t> ((size_t) (rng.uni() * 200)) : b.build (t % 3 == 0 ? Format::Big : Format::Little);
+        if (t % 2 == 0) for (auto& x : junk) x = (std::uint8_t) (rng.uni() * 255);
+        else for (int k = 0; k < 40; ++k) junk[24 + (size_t) (rng.uni() * (float) (junk.size() - 25))] = (std::uint8_t) (rng.uni() * 255);
+        if (junk.size() >= 24) std::memcpy (junk.data() + 12, t % 3 == 0 ? "EMAGPPST" : "GAMETSPP", 8);
+        PstFile p; std::string error; Es2Import out;
+        if (readPst (junk.data(), junk.size(), p, error) && convertEs2 (p, "lixo", out, error))
+            for (int i = 0; i < kNumParams; ++i) REQUIRE (out.preset.patch[i] == constrain (spec (i), out.preset.patch[i]));
+    }
+}
+
+TEST_CASE ("Conversor do ES2: o resultado nao depende da variante do arquivo", "[presets][pst]")
+{
+    PstBuilder b (154);
+    b[0] = 45; b[1] = 0.25f; b[3] = 2; b[30] = 2; b[33] = 0.4f;
+    b.router (0, 1, 1, 3, 0, 0.2f);
+    b.points[1][0] = 0.25f;
+    const auto little = convert (b), big = convert (b, Format::Big);
+    REQUIRE (little.preset.patch.v == big.preset.patch.v);
+    // na variante mais antiga, 1 = envelope vetorial ligado (mistura e pad)
+    b[140] = 1;
+    REQUIRE (convert (b, Format::Oldest).preset.patch.v == little.preset.patch.v);
+    REQUIRE (convert (b).preset.patch.i (P::VecMode) == 1);
+}
+
+TEST_CASE ("Conversor do ES2: valores e unidades", "[presets][pst]")
+{
+    PstBuilder b;
+    b[0] = 120; b[1] = 0.09f; b[2] = 4; b[3] = 1; b[4] = 12; b[5] = -7; b[6] = 3; b[119] = 1; b[152] = 1; b[153] = 2; b[174] = 5;
+    b[7] = -12; b[8] = 3; b[10] = 104; b[15] = 1; b[20] = 55;
+    b[24] = 1; b[25] = 0.3f; b[26] = 4; b[30] = 1; b[31] = 1; b[36] = -7.5f; b[145] = 1;
+    b[87] = -250; b[89] = 5; b[90] = 5; b[91] = -17; b[92] = 2;
+    b[93] = 40; b[97] = 4; b[94] = 170; b[95] = 1; b[96] = 2;
+    b[98] = 90; b[103] = 9; b[99] = 330; b[100] = 625; b[101] = 0.25f; b[102] = 110; b[104] = 0.5f;
+    b[107] = -625;
+    b[112] = 10; b[113] = 2000; b[114] = 2; b[115] = 10; b[116] = 40; b[127] = 1;
+    b[129] = 3; b[130] = 0; b[131] = 1; b[133] = -23; b[134] = 1; b[138] = 1000; b[175] = -0.3f;
+    b[176] = 71;
+    const auto r = convert (b);
+    const auto& p = r.preset.patch;
+    CHECK (p[P::Glide] == 120); CHECK (p[P::Analog] == 0.09f); CHECK (p.i (P::Voices) == 4); CHECK (p.i (P::KeyMode) == 1);
+    CHECK (p[P::BendUp] == 12); CHECK (p.on (P::Unison)); CHECK (p.on (P::FltReset)); CHECK (p.i (P::OscStart) == 2); CHECK (p[P::Tune] == -7); CHECK (p.i (P::Cbd) == 3);
+    CHECK (p[P::Osc1Coarse] == -12); CHECK (p[P::Osc1Fine] == 3);
+    CHECK (p[P::Osc1Wave] == kWaveMax);                                     // senoide com FM maxima
+    CHECK (p[P::Osc2Wave] == 1);                                            // ring
+    CHECK (p[P::Osc3Wave] == Approx (8.5));                                 // metade do caminho entre quadrada e pulso fino
+    CHECK_FALSE (p.on (P::FltOn)); CHECK_FALSE (p.on (P::FltSeries)); CHECK (p.i (P::Flt1Mode) == 4); CHECK (p.i (P::Flt2Slope) == 1); CHECK (p[P::Volume] == -7.5f);
+    CHECK (timeFromPosition (-p[P::Lfo1Eg]) == Approx (250)); CHECK (p[P::Lfo1Eg] < 0);
+    CHECK (lfoRateHz (p[P::Lfo1Rate]) == Approx (5).epsilon (0.001)); CHECK (p.i (P::Lfo1Wave) == 5);
+    CHECK (valueToText (P::Lfo2Rate, p[P::Lfo2Rate]) == "1/2"); CHECK (p.i (P::Lfo2Wave) == 2);
+    CHECK (p[P::Env1AtkMin] == 4); CHECK (p[P::Env1AtkMax] == 40); CHECK (p[P::Env1Dec] == 170); CHECK (p.on (P::Env1Release)); CHECK (p.i (P::Env1Mode) == 2);
+    CHECK (p[P::Env2AtkMin] == 9); CHECK (p[P::Env2AtkMax] == 90); CHECK (p[P::Env2Sus] == 0.25f); CHECK (p[P::Env2Vel] == 0.5f);
+    CHECK (p[P::env23 (2, P::ESusTime)] == Approx (0.5)); CHECK (p[P::env23 (3, P::ESusTime)] == Approx (-0.5));
+    CHECK (valueToText (P::DistAmount, p[P::DistAmount]) == "10.0 dB"); CHECK (p.on (P::DistHard)); CHECK (p[P::DistTone] == 0);
+    CHECK (p.i (P::ModFxType) == 2); CHECK (p[P::ModFxSpeed] == 1); CHECK (p[P::ModFxIntensity] == Approx (0.4));
+    CHECK (valueToText (P::VecLoopRate, p[P::VecLoopRate]) == "2 bars"); CHECK (p.i (P::VecLoopCount) == 11); CHECK (p.i (P::VecLoop) == 2);
+    CHECK (p[P::VecTimeScale] == 1); CHECK (p.i (P::VecCurve) == 7); CHECK (p.i (P::CtrlA) == 71); CHECK (p.i (P::CtrlB) == 21);
+}
+
+TEST_CASE ("Conversor do ES2: Router, avisos e itens sem equivalente", "[presets][pst]")
+{
+    PstBuilder b;
+    b.router (0, 1, 1, 3, 0, 0.2f);                 // LFO2 -> Pitch123 via ModWhl
+    b.router (1, 13, 16, 0, 0.5f);                  // Pad-X -> Cutoff 2
+    b.router (2, 20, 40, 0, -0.3f);                 // RndN01 -> Lfo1Curve
+    b.router (3, 7, 41, 0, 1);                      // Velo -> Diversity (surround)
+    b.router (4, 5, 14, 9, 0.1f, 0.4f);             // Max -> Cutoff 1 via ENV1 (numero deduzido)
+    b.router (5, 5, 0, 0, 1);                       // sem destino: nao tem efeito
+    b[154 + 2 * 1] = 1; b[155 + 2 * 0] = 1;
+    b[10] = 0; b[11] = 41;
+    const auto r = convert (b);
+    const auto& p = r.preset.patch;
+    auto slot = [&] (int s, int field) { return p[P::router (s, field)]; };
+    CHECK (slot (0, P::RTarget) == (float) (int) Target::Pitch123); CHECK (slot (0, P::RSource) == (float) (int) Source::Lfo2);
+    CHECK (slot (0, P::RVia) == (float) (int) Source::ModWhl); CHECK (slot (0, P::RInt) == 0); CHECK (slot (0, P::RViaInt) == 0.2f); CHECK (slot (0, P::RInv) == 1);
+    CHECK (slot (1, P::RTarget) == (float) (int) Target::Cutoff2); CHECK (slot (1, P::RSource) == (float) (int) Source::PadX); CHECK (slot (1, P::RBypass) == 1);
+    CHECK (slot (2, P::RTarget) == (float) (int) Target::Lfo1Curve); CHECK (slot (2, P::RSource) == (float) (int) Source::RndN01); CHECK (slot (2, P::RInt) == -0.3f);
+    CHECK (slot (3, P::RTarget) == 0);
+    CHECK (slot (4, P::RVia) == (float) (int) Source::Env1);
+    CHECK (slot (5, P::RTarget) == 0);
+    CHECK (mentions (r, "Diversity")); CHECK (mentions (r, "Router 3")); CHECK (mentions (r, "Router 5")); CHECK (mentions (r, "Digiwaves"));
+    CHECK_FALSE (mentions (r, "Router 1:")); CHECK_FALSE (mentions (r, "Router 6"));
+    CHECK (convert (PstBuilder()).notes.empty());                          // um preset simples converte sem ressalvas
+
+    // todos os numeros tem um lugar proprio
+    std::set<float> sources, targets, vias;
+    for (int n = 0; n <= 40; ++n)
+    {
+        PstBuilder c;
+        c.router (0, std::min (n, 22), n, std::min (n, 22), 0.5f, 0.5f);
+        const auto q = convert (c).preset.patch;
+        targets.insert (q[P::router (0, P::RTarget)]); sources.insert (q[P::router (0, P::RSource)]); vias.insert (q[P::router (0, P::RVia)]);
+    }
+    CHECK (targets.size() == 41); CHECK ((int) targets.size() == kNumTargets);
+    CHECK (sources.size() == 23); CHECK (vias.size() == 23);
+
+    PstFile other; std::string error; Es2Import out;
+    b.pluginId = 188;
+    const auto bytes = b.build (Format::Little);
+    REQUIRE (readPst (bytes.data(), bytes.size(), other, error));
+    CHECK_FALSE (convertEs2 (other, "x", out, error));
+    CHECK (error.find ("188") != std::string::npos);
+}
+
+TEST_CASE ("Conversor do ES2: pontos do vetor e posicoes paradas", "[presets][pst]")
+{
+    PstBuilder b;
+    b.recentBlock = true;
+    b[151] = 15; b[128] = 15; b[136] = 3;
+    for (int i = 0; i < 16; ++i)
+    {
+        b.points[i][0] = (float) i / 15; b.points[i][1] = 1.1547005f * (float) i / 15;
+        b.points[i][2] = -1 + (float) i / 8; b.points[i][3] = 0.5f; b.points[i][4] = 10.0f * (float) i;
+    }
+    b[22] = 0.9f; b[23] = 1.0f; b[117] = 0.7f; b[118] = -0.7f;
+    auto p = convert (b).preset.patch;
+    CHECK (p.i (P::VecCount) == 16); CHECK (p.i (P::VecSustain) == 16);
+    CHECK (p[P::point (15, P::PtMixX)] == 1); CHECK (p[P::point (15, P::PtMixY)] == Approx (1)); CHECK (p[P::point (15, P::PtTime)] == 150);
+    CHECK (p[P::point (4, P::PtPadX)] == -0.5f);
+
+    b[140] = 2;                                     // so o pad se move: a mistura fica onde estava, no ponto 1 do ES3
+    p = convert (b).preset.patch;
+    CHECK (p[P::point (0, P::PtMixX)] == 0.9f); CHECK (p[P::point (0, P::PtMixY)] == Approx (1.0 / 1.1547005)); CHECK (p[P::point (0, P::PtPadX)] == -1);
+    b[140] = 3; b[135] = 1;                         // Solo Point: vale a posicao do ponto selecionado
+    p = convert (b).preset.patch;
+    CHECK (p[P::point (3, P::PtMixX)] == 0.9f); CHECK (p[P::point (3, P::PtPadX)] == 0.7f); CHECK (p[P::point (0, P::PtMixX)] == 0);
 }
 
 TEST_CASE ("RND: respeita o grupo, os limites e os parametros protegidos", "[presets][rnd]")

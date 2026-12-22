@@ -139,6 +139,30 @@ TEST_CASE ("Auto-oscilacao: com Flt Reset os filtros cantam na frequencia de cor
     }
 }
 
+TEST_CASE ("Filtro 2 oscila sozinho com ressonancia 0,77 e nao com 0,7", "[filtros][es2]")
+{
+    // Um preset real do ES2 tem os tres osciladores desligados e so faz som por causa desta oscilacao.
+    auto p = plainPatch();
+    p[P::Osc1On] = p[P::Osc2On] = p[P::Osc3On] = 0;
+    p[P::FltOn] = 1; p[P::FltBlend] = 1; p[P::Flt2Slope] = 0; p[P::Flt2Fat] = 0; p[P::Flt2Cut] = 0.43f;
+    p[P::Flt2Res] = 0.77f;
+    REQUIRE (rms (playNote (p, 60, 2.0).left, 48000) > 0.02);
+    p[P::Flt2Res] = 0.7f;
+    REQUIRE (rms (playNote (p, 60, 2.0).left, 48000) < 1e-5);
+}
+
+TEST_CASE ("Filtros em paralelo: no meio do Blend os dois soam com ganho 1", "[filtros][es2]")
+{
+    // passa-baixas e passa-altas bem afastados: cada senoide passa por um so dos filtros
+    FilterTargets t;
+    t.series = false; t.blend = 0; t.mode1 = Filter1Mode::Hi; t.cut1 = cutFor (3000); t.slope2 = 2; t.cut2 = cutFor (300);
+    REQUIRE (gainDb (t, 40) == Approx (0).margin (0.6));
+    REQUIRE (gainDb (t, 15000) == Approx (0).margin (0.6));
+    t.blend = 0.5f;                                                 // meio caminho: filtro 1 pela metade, filtro 2 inteiro
+    REQUIRE (gainDb (t, 40) == Approx (0).margin (0.6));
+    REQUIRE (gainDb (t, 15000) == Approx (-6).margin (0.6));
+}
+
 TEST_CASE ("Blend: nos extremos so um dos filtros atua", "[filtros]")
 {
     for (bool series : { true, false })

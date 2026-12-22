@@ -34,23 +34,27 @@ TEST_CASE ("Com Distortion e Intensity em zero os efeitos nao tocam no som", "[e
 
 TEST_CASE ("Distortion: Soft gera harmonicos pares e impares; Hard satura mais; Tone escurece", "[efeitos][distortion]")
 {
-    auto measure = [] (float amount, bool hard, float tone)
+    auto measure = [] (float amount, bool hard, float tone, int note = 57)
     {
         auto p = sinePatch();
         p[P::DistAmount] = amount; p[P::DistHard] = hard; p[P::DistTone] = tone;
-        const auto a = playNote (p, 57, 0.95);
+        const auto a = playNote (p, note, 0.95);
         std::array<double, 12> h {};
-        for (int k = 1; k <= 12; ++k) h[(size_t) k - 1] = toneAmplitude (a.left, kFs, 220.0 * k, 4800, 38400);
+        for (int k = 1; k <= 12; ++k) h[(size_t) k - 1] = toneAmplitude (a.left, kFs, noteToHz (note) * k, 4800, 38400);
         return h;
     };
-    const auto low = measure (0.2f, false, 1), high = measure (0.8f, false, 1), fuzz = measure (0.8f, true, 1), dark = measure (0.8f, true, 0);
+    const auto low = measure (0.4f, false, 1), high = measure (1, false, 1), fuzz = measure (1, true, 1);
     REQUIRE (toDb (low[1] / low[0]) > -45);                         // segundo harmonico: assimetria da valvula
     REQUIRE (toDb (high[2] / high[0]) > toDb (low[2] / low[0]) + 6);
     REQUIRE (toDb (fuzz[1] / fuzz[0]) < -60);                       // recorte simetrico
     REQUIRE (toDb (fuzz[2] / fuzz[0]) > -12);
-    REQUIRE (toDb (dark[8] / dark[0]) < toDb (fuzz[8] / fuzz[0]) - 6);
-    // o volume sobe, mas nao dispara
-    REQUIRE (toDb (high[0] / measure (0, false, 1)[0]) < 9);
+    // Tone vai de 2 a 20 kHz: em 880 Hz, o 9o harmonico (7,9 kHz) fica bem mais fraco com o botao no minimo
+    const auto bright = measure (1, true, 1, 81), dark = measure (1, true, 0, 81);
+    REQUIRE (toDb (dark[8] / dark[0]) < toDb (bright[8] / bright[0]) - 6);
+    // o ganho vai ate 20 dB, mas o volume muda pouco: a saida desce com metade do ganho
+    const auto clean = measure (0, false, 1);
+    REQUIRE (std::fabs (toDb (high[0] / clean[0])) < 6);
+    REQUIRE (std::fabs (toDb (low[0] / clean[0])) < 4);
 }
 
 TEST_CASE ("Distortion nao deixa nivel continuo", "[efeitos][distortion]")
@@ -102,8 +106,8 @@ TEST_CASE ("Speed controla a velocidade do efeito", "[efeitos][modulacao]")
         return change;
     };
     REQUIRE (wobble (0.8f) > 3 * wobble (0.3f));
-    REQUIRE (EffectSettings::speedHz (0) == Approx (0.03));
-    REQUIRE (EffectSettings::speedHz (1) == Approx (10));
+    REQUIRE (fxSpeedHz (0) == Approx (0.1));
+    REQUIRE (fxSpeedHz (1) == Approx (10));
 }
 
 TEST_CASE ("Trocar de efeito ou girar os controles durante a nota nao estala", "[efeitos][estabilidade]")

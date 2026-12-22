@@ -6,6 +6,7 @@
 #include <set>
 #include <thread>
 
+#include "PstBuilder.h"
 #include "plugin/PluginProcessor.h"
 #include "ui/Editor.h"
 
@@ -362,6 +363,41 @@ TEST_CASE ("Cabecalho: navegar, copiar, colar, voltar ao inicial, Bypass e Side 
     w.click (bypass);  CHECK (w.processor.bypassParameter().get());
     w.click (bypass);  CHECK_FALSE (w.processor.bypassParameter().get());
     w.click (side);    CHECK (w.messages.contains ("Side Chain"));
+}
+
+TEST_CASE ("Arquivos arrastados para a janela: .es3, .pst e pastas", "[interface][presets][pst]")
+{
+    const auto root = juce::File::createTempFile ("es3");
+    REQUIRE (root.createDirectory().wasOk());
+    PresetManager::setUserFolder (root.getChildFile ("Presets"));
+    {
+        Window w;
+        auto& panel = w.panel();
+        es3::test::PstBuilder b;
+        b[36] = -13;
+        auto pst = [&] (const char* name) { const auto f = root.getChildFile (name); const auto bytes = b.build (es3::test::PstBuilder::Format::Little); f.replaceWithData (bytes.data(), bytes.size()); return f; };
+        const auto clean = pst ("Limpo.pst");
+        CHECK (panel.isInterestedInFileDrag ({ clean.getFullPathName() }));
+        CHECK (panel.isInterestedInFileDrag ({ root.getFullPathName() }));
+        CHECK_FALSE (panel.isInterestedInFileDrag ({ root.getChildFile ("musica.wav").getFullPathName() }));
+
+        panel.filesDropped ({ clean.getFullPathName() }, 0, 0);
+        CHECK (w.value (P::Volume) == Approx (-13)); CHECK (w.messages.isEmpty());
+        b[10] = 0; b[11] = 12; b[36] = -14;
+        panel.filesDropped ({ pst ("Com Digiwave.pst").getFullPathName() }, 0, 0);
+        CHECK (w.value (P::Volume) == Approx (-14)); CHECK (w.messages.contains ("Preset do ES2 convertido"));
+        w.messages.clear();
+        panel.filesDropped ({ root.getFullPathName() }, 0, 0);
+        CHECK (w.messages.contains ("Presets do ES2 convertidos"));
+        CHECK (root.getChildFile ("Presets/ES2 importados").getNumberOfChildFiles (juce::File::findDirectories) == 1);
+        w.messages.clear();
+        const auto broken = root.getChildFile ("quebrado.pst");
+        broken.replaceWithText ("nada");
+        panel.filesDropped ({ broken.getFullPathName() }, 0, 0);
+        CHECK (w.messages.size() == 1); CHECK (w.value (P::Volume) == Approx (-14));
+    }
+    PresetManager::setUserFolder ({});
+    root.deleteRecursively();
 }
 
 TEST_CASE ("Tamanho, pagina e grupo do RND sao lembrados junto com o projeto", "[interface][estado]")

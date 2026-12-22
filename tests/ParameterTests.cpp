@@ -121,3 +121,39 @@ TEST_CASE ("Tabelas documentadas no manual do ES2", "[parametros][manual]")
     REQUIRE (valueToText (P::CtrlA, spec (P::CtrlA).def) == "4 Foot");
     REQUIRE (valueToText (P::CtrlC, spec (P::CtrlC).def) == "16 GP1");
 }
+
+// Os valores que o ES2 grava em presets reais caem nestas grades (docs/PRESETS.md).
+TEST_CASE ("Curvas dos botoes iguais as do ES2", "[parametros][es2]")
+{
+    auto at = [] (int i, float position) { return fromNormalised (spec (i), position); };
+    REQUIRE (at (P::Analog, 0.5f) == Approx (0.25)); REQUIRE (at (P::SineLevel, 0.5f) == Approx (0.25));
+    REQUIRE (at (P::Env2Sus, 0.5f) == Approx (0.25)); REQUIRE (at (P::Env3Sus, 0.5f) == Approx (0.25));
+    REQUIRE (at (P::Glide, 0.5f) == Approx (625));
+    REQUIRE (at (P::Env3Dec, 0.5f) == Approx (625)); REQUIRE (timeFromPosition (0.5f) == Approx (625));
+    REQUIRE (lfoRateHz (0.5f) == Approx (1));
+    REQUIRE (toneHz (0) == Approx (2000)); REQUIRE (toneHz (1) == Approx (20000)); REQUIRE (tonePosition (toneHz (0.3f)) == Approx (0.3));
+    REQUIRE (fxSpeedHz (0.5f) == Approx (1)); REQUIRE (fxSpeedPosition (fxSpeedHz (0.7f)) == Approx (0.7));
+
+    float v = 0;
+    REQUIRE (valueToText (P::DistAmount, 0.5f) == "10.0 dB"); REQUIRE (textToValue (P::DistAmount, "5 dB", v)); REQUIRE (v == Approx (0.25));
+    REQUIRE (textToValue (P::DistTone, "6.3 kHz", v)); REQUIRE (toneHz (v) == Approx (6300).epsilon (0.001));
+    REQUIRE (textToValue (P::ModFxSpeed, "2.5 Hz", v)); REQUIRE (fxSpeedHz (v) == Approx (2.5).epsilon (0.001));
+}
+
+TEST_CASE ("Compassos: 35 valores em ordem, com o centro no mais rapido", "[parametros][es2]")
+{
+    for (int i = 0; i < kNumSyncValues; ++i)
+    {
+        REQUIRE (syncIndexFromPosition (positionFromSyncIndex (i)) == i);
+        if (i >= 3 && i < 23) REQUIRE (syncValue (i).quarters == Approx (2 * syncValue (i - 3).quarters));     // tercina, normal e pontuada
+        if (i >= 23) REQUIRE (syncValue (i).quarters > syncValue (i - 1).quarters);
+        float v = 0;
+        REQUIRE (textToValue (P::Lfo2Rate, syncValue (i).name, v));
+        REQUIRE (v == Approx (-positionFromSyncIndex (i)));
+        REQUIRE (valueToText (P::Lfo2Rate, v) == syncValue (i).name);
+    }
+    REQUIRE (positionFromSyncIndex (kNumSyncValues - 1) == 1);
+    REQUIRE (std::string (syncValue (16).name) == "1/2");           // posicoes conferidas na imagem de referencia
+    REQUIRE (std::string (syncValue (27).name) == "8 bars");
+    REQUIRE (std::string (syncValue (22).name) == "2 bars");        // e em um preset de tutorial documentado
+}

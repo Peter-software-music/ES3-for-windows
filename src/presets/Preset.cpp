@@ -68,13 +68,13 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
         if (line == kHeader) { list.emplace_back(); continue; }
         if (list.empty())
         {
-            error = "Este arquivo nao e um preset do ES3.";
+            error = "Este arquivo não é um preset do ES3.";
             return {};
         }
         const auto eq = line.find ('=');
         if (eq == std::string::npos)
         {
-            error = "Linha " + std::to_string (lineNumber) + " invalida: " + line;
+            error = "Linha " + std::to_string (lineNumber) + " inválida: " + line;
             return {};
         }
         const std::string key = trimmed (line.substr (0, eq)), value = trimmed (line.substr (eq + 1));
@@ -89,13 +89,13 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
             if (parse (value, v) || textToValue (i, value, v)) p.patch[i] = constrain (spec (i), v);
             else
             {
-                error = "Valor invalido na linha " + std::to_string (lineNumber) + ": " + line;
+                error = "Valor inválido na linha " + std::to_string (lineNumber) + ": " + line;
                 return {};
             }
         }
         else p.unknown.emplace_back (key, value);
     }
-    if (list.empty()) error = "O arquivo esta vazio.";
+    if (list.empty()) error = "O arquivo está vazio.";
     return list;
 }
 

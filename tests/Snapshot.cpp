@@ -14,7 +14,7 @@ es3::Patch referencePatch()
     p[P::Osc1Coarse] = 22; p[P::Osc1Wave] = 6.0f; p[P::Osc1Digi] = 1;
     p[P::Osc2Coarse] = 19; p[P::Osc2Wave] = 0.0f; p[P::Osc2Digi] = 18;
     p[P::Osc3Coarse] = 0;  p[P::Osc3Wave] = 8.5f; float digi = 0; es3::textToValue (P::Osc3Digi, "glas2", digi); p[P::Osc3Digi] = digi;
-    p[P::Analog] = 0.18f; p[P::KeyMode] = 1; p[P::Voices] = 4; p[P::Unison] = 1;
+    p[P::Analog] = 0.0324f; p[P::KeyMode] = 1; p[P::Voices] = 4; p[P::Unison] = 1;
     p[P::Volume] = -9.2f; p[P::DistAmount] = 0.167f; p[P::ModFxSpeed] = 0.19f;
     p[P::FltBlend] = 1; p[P::Flt1Cut] = 0.48f; p[P::Flt1Res] = 0.09f; p[P::FltDrive] = 0.35f; p[P::Flt2Cut] = 0.78f; p[P::Flt2Res] = 0.77f;
     p[P::Lfo1Rate] = es3::lfoRatePosition (0.5f); p[P::Lfo1Wave] = 4;
