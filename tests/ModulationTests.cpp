@@ -340,6 +340,15 @@ TEST_CASE ("Vetor: Loop Rate, Time Scaling e Loop Smooth", "[vetor]")
     double biggest = 0, previous = v.value().padX;
     for (int i = 0; i < 1200; ++i) { v.advance (s, kTick / kFs); biggest = std::max (biggest, std::fabs (v.value().padX - previous)); previous = v.value().padX; }
     REQUIRE (biggest < 0.01);                  // sem o salto de 0,2
+
+    // com Loop Rate, os trechos e o Loop Smooth dividem o ciclo (painel de referencia: 40,7% + 59,3%)
+    s.loop = 2; s.loopSeconds = 1.0;
+    s.seconds[3] = 0.407; s.smoothSeconds = 0.593;
+    v.start (s);
+    at (v, s, 0.2 + 0.407);
+    REQUIRE (at (v, s, 0.593 / 2) == Approx (2.5).margin (0.02));       // voltando do ponto 3 para o 2
+    REQUIRE (at (v, s, 0.593 / 2 + 0.407 / 2) == Approx (2.5).margin (0.02));
+    REQUIRE (at (v, s, 1.0) == Approx (2.5).margin (0.02));             // um ciclo depois, no mesmo lugar
 }
 
 TEST_CASE ("Vetor: curvas entre pontos", "[vetor]")

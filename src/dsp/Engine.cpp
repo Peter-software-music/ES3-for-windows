@@ -151,7 +151,7 @@ void Engine::updateShared()
     if (lr > 0.02f) v.loopSeconds = 1.0 / lfoRateHz (lr);
     else if (lr < -0.02f) v.loopSeconds = 60.0 / bpm * syncValue (syncIndexFromPosition (-lr)).quarters;
     // em "as set" o Loop Smooth e um tempo; em sync ou livre, uma porcentagem do ciclo (posicao do controle)
-    v.smoothSeconds = v.loopSeconds > 0.0 ? v.loopSeconds * positionFromTime (target[P::VecLoopSmooth]) : target[P::VecLoopSmooth] * 0.001;
+    v.smoothSeconds = target[P::VecLoopSmooth] * 0.001;
     for (int i = 0; i < v.count; ++i)
     {
         v.seconds[i] = i == 0 ? 0.0 : target[P::point (i, P::PtTime)] * 0.001;

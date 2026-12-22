@@ -25,9 +25,9 @@ struct VectorSettings
     bool finish = false;                      // Env Mode "Finish": toca todos os pontos ate o fim
     int curve = 10;                           // 0 hold+step, 1-9 concavas, 10 linear, 11-19 convexas, 20 step+hold
     VectorLoop loopMode = VectorLoop::Off;
-    double loopSeconds = 0.0;                 // duracao de uma passagem do loop; 0 = "as set" (tempos dos pontos)
+    double loopSeconds = 0.0;                 // duracao de um ciclo do loop; 0 = "as set" (tempos dos pontos)
     int loopCount = 11;                       // 11 = infinito
-    double smoothSeconds = 0.0;               // suavizacao do salto do loop
+    double smoothSeconds = 0.0;               // Loop Smooth: tempo da volta entre as pontas do loop
     double timeScale = 1.0;
     double seconds[kMaxVectorPoints] {};      // tempo entre o ponto anterior e este
     VectorPosition points[kMaxVectorPoints];
@@ -57,7 +57,6 @@ public:
         loopStart = std::min (s.loop, sustain);
         to = std::min (to, last);
 
-        jumpLeft = std::max (0.0, jumpLeft - dt);
         if (released && ! releaseSeen) { releaseSeen = true; onRelease (s); }
 
         for (int guard = 0; state == State::Moving && guard < 64; ++guard)
@@ -70,15 +69,9 @@ public:
 
         switch (state)
         {
-            case State::Moving:   position = VectorPosition::blend (from, s.points[to], shape ((float) progress, s.curve)); break;
+            case State::Moving:   position = VectorPosition::blend (from, s.points[to], shape ((float) progress, wrapping ? 10 : s.curve)); break;
             case State::Holding:  position = s.points[sustain]; break;     // acompanha o ponto se ele for arrastado
             case State::Finished: position = frozen ? from : s.points[last]; break;
-        }
-        if (jumpLeft > 0.0)
-        {
-            const float w = (float) (jumpLeft / jumpTotal);
-            position.mixX += jump.mixX * w; position.mixY += jump.mixY * w;
-            position.padX += jump.padX * w; position.padY += jump.padY * w;
         }
     }
 
@@ -100,13 +93,14 @@ private:
 
     double segmentSeconds (const VectorSettings& s) const
     {
-        const double own = s.seconds[std::min (section == Section::Loop && direction < 0 ? to + 1 : to, last)];
+        const double own = wrapping ? s.smoothSeconds : s.seconds[std::min (section == Section::Loop && direction < 0 ? to + 1 : to, last)];
         double t = own * s.timeScale;
         if (section == Section::Loop && s.loopSeconds > 0.0)       // Loop Rate em sync ou livre
         {
-            double sum = 0.0;
-            for (int i = loopStart + 1; i <= sustain; ++i) sum += s.seconds[i];
-            t = sum > 1.0e-9 ? s.loopSeconds * own / sum : s.loopSeconds / std::max (1, sustain - loopStart);
+            // o ciclo inclui o Loop Smooth: no painel de referencia, 40,7% (trecho) + 59,3% (Loop Smooth) = 100%
+            double cycle = s.loopMode == VectorLoop::Alternate ? 0.0 : s.smoothSeconds;
+            for (int i = loopStart + 1; i <= sustain; ++i) cycle += s.seconds[i];
+            t = cycle > 1.0e-9 ? s.loopSeconds * own / cycle : (wrapping ? 0.0 : s.loopSeconds / std::max (1, sustain - loopStart));
         }
         return std::max (t, 1.0e-5);
     }
@@ -115,22 +109,15 @@ private:
     {
         if (s.finish || section == Section::AfterSustain || state == State::Finished) return;
         // "Normal": parte de onde estiver para o ponto seguinte ao de sustentacao
-        jumpLeft = 0.0;
         leaveSustain (position);
     }
 
     void leaveSustain (const VectorPosition& origin)
     {
         section = Section::AfterSustain;
+        wrapping = false;
         if (sustain < last) go (origin, sustain + 1);
         else { from = origin; frozen = true; state = State::Finished; }
-    }
-
-    void jumpBetween (const VectorSettings& s, int a, int b)
-    {
-        const auto &p = s.points[a], &q = s.points[b];
-        jump = { p.mixX - q.mixX, p.mixY - q.mixY, p.padX - q.padX, p.padY - q.padY };
-        jumpTotal = jumpLeft = s.smoothSeconds;
     }
 
     void arrive (const VectorSettings& s)
@@ -144,13 +131,14 @@ private:
         }
         if (section == Section::BeforeSustain && to < sustain) { go (here, to + 1); return; }
 
-        if (section == Section::Loop)       // ainda dentro de uma passagem do loop
+        if (section == Section::Loop)       // ainda dentro de um ciclo do loop
         {
+            if (wrapping) { wrapping = false; go (here, to + direction); return; }
             if (direction > 0 && to < sustain)   { go (here, to + 1); return; }
             if (direction < 0 && to > loopStart) { go (here, to - 1); return; }
         }
 
-        // no ponto de sustentacao ou na ponta de uma passagem do loop
+        // no ponto de sustentacao ou na ponta de um ciclo do loop
         const bool released_ = releaseSeen && ! s.finish;
         if (s.loopMode != VectorLoop::Off && loopStart < sustain && ! released_ && (s.loopCount > 10 || passes < s.loopCount))
         {
@@ -160,14 +148,14 @@ private:
             if (s.loopMode == VectorLoop::Forward)
             {
                 direction = 1;
-                jumpBetween (s, sustain, loopStart);
-                go (s.points[loopStart], loopStart + 1);
+                wrapping = true;
+                go (here, loopStart);
             }
             else if (s.loopMode == VectorLoop::Backward)
             {
                 direction = -1;
-                if (! first) jumpBetween (s, loopStart, sustain);
-                go (s.points[sustain], sustain - 1);
+                wrapping = ! first;
+                go (here, first ? sustain - 1 : sustain);
             }
             else
             {
@@ -182,12 +170,12 @@ private:
         else state = State::Holding;
     }
 
-    VectorPosition position, from, jump { 0.0f, 0.0f, 0.0f, 0.0f };
-    double progress = 0.0, jumpLeft = 0.0, jumpTotal = 1.0;
+    VectorPosition position, from;
+    double progress = 0.0;
     int to = 1, direction = 1, passes = 0, last = 2, sustain = 1, loopStart = 0;
     State state = State::Moving;
     Section section = Section::BeforeSustain;
-    bool released = false, releaseSeen = false, frozen = false;
+    bool wrapping = false, released = false, releaseSeen = false, frozen = false;
 };
 
 } // namespace es3

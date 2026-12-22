@@ -34,6 +34,12 @@ add_library(es3_core STATIC
     src/dsp/BandLimited.h
     src/dsp/Digiwaves.cpp
     src/dsp/Digiwaves.h
+    src/presets/Preset.cpp
+    src/presets/Preset.h
+    src/presets/PstReader.cpp
+    src/presets/PstReader.h
+    src/presets/Randomise.cpp
+    src/presets/Randomise.h
     src/dsp/Effects.cpp
     src/dsp/Effects.h
     src/dsp/Engine.cpp
