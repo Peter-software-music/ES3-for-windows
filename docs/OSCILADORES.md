@@ -75,6 +75,6 @@ O padrão, 50%, é a melhor aproximação obtida. Níveis medidos para a dente d
 
 | Nota | 0% | 50% (padrão) | 100% |
 |---|---|---|---|
-| 60 (dó central) | −57 dB | −43 dB | −23 dB |
+| 60 (dó central) | −58 dB | −43 dB | −23 dB |
 | 84 | −50 dB | −36 dB | −16 dB |
-| 108 | −53 dB | −32 dB | −10 dB |
+| 108 | −54 dB | −32 dB | −10 dB |

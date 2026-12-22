@@ -23,7 +23,7 @@ double aliasing (int note, float amount, double fs)
     auto p = plainPatch();
     p[P::Osc1Wave] = 2;
     p[P::Aliasing] = amount;
-    const auto a = playNote (p, note, 0.8, fs);
+    const auto a = playNote (p, note, 1.0, fs);
     return inharmonicDb (a.left, fs, hz (note), (size_t) (0.1 * fs), 32768);
 }
 
@@ -79,9 +79,8 @@ double load (Patch p, int voices, double fs)
     }
     return 100.0 * best;
 }
-}
 
-int main()
+void measureAll()
 {
     double worst = 0;
     for (int note = 12; note <= 108; note += 6)
@@ -118,5 +117,12 @@ int main()
     report ("uso de um nucleo a 44,1 kHz (8 / 32 vozes)", "%.1f%% / %.1f%%", load (q, 8, 44100), load (q, 32, 44100));
     q[P::Osc1Wave] = 8; q[P::Flt2Fm] = 0.3f; q[P::DistAmount] = 0.4f; q[P::ModFxIntensity] = 0.5f;
     report ("idem com FM, FM do filtro, distorcao e chorus", "%.1f%% / %.1f%%", load (q, 8, 44100), load (q, 32, 44100));
+}
+}
+
+int main()
+{
+    try { measureAll(); }
+    catch (const std::exception& e) { std::fprintf (stderr, "medicao interrompida: %s\n", e.what()); return 1; }
     return 0;
 }

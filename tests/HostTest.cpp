@@ -3,15 +3,27 @@
 //
 //   es3_host_test <caminho do ES3.vst3> [opcoes do Catch2]
 //
-// Com a variavel ES3_FOTOS apontando para uma pasta, grava uma imagem da janela do plugin.
+// No Windows, confere na propria tela se a janela do plugin aparece desenhada. Com a variavel ES3_FOTOS apontando
+// para uma pasta, tambem guarda a foto.
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_session.hpp>
 #include <catch2/catch_test_macros.hpp>
 
 #include <iostream>
+#include <map>
 #include <thread>
 
 #include <juce_audio_processors/juce_audio_processors.h>
+
+#if JUCE_WINDOWS
+ #ifndef NOMINMAX
+  #define NOMINMAX
+ #endif
+ #ifndef WIN32_LEAN_AND_MEAN
+  #define WIN32_LEAN_AND_MEAN
+ #endif
+ #include <windows.h>
+#endif
 
 #include "TestTools.h"
 
@@ -283,6 +295,47 @@ TEST_CASE ("Hospedeiro: troca de taxa de amostragem e de buffer com o projeto ab
     h.on (60); CHECK (peak (h.record (0.2)) > 0.03);
 }
 
+#if JUCE_WINDOWS
+// Copia o que esta visivel na tela, na area da janela. A captura do JUCE nao serve aqui: ela so devolve o que o
+// proprio programa desenhou, e a janela do plugin, que pertence a outro arquivo, sairia sempre preta.
+static juce::Image photograph (juce::Component& window)
+{
+    RECT r {};
+    GetWindowRect ((HWND) window.getWindowHandle(), &r);
+    const int w = r.right - r.left, h = r.bottom - r.top;
+    if (w <= 0 || h <= 0) return {};
+    BITMAPINFO info {};
+    info.bmiHeader.biSize = sizeof (BITMAPINFOHEADER);
+    info.bmiHeader.biWidth = w;
+    info.bmiHeader.biHeight = -h;                          // linhas de cima para baixo
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    void* bits = nullptr;
+    HDC screen = GetDC (nullptr), memory = CreateCompatibleDC (screen);
+    HBITMAP bitmap = CreateDIBSection (screen, &info, DIB_RGB_COLORS, &bits, nullptr, 0);
+    juce::Image image;
+    if (bitmap != nullptr && bits != nullptr)
+    {
+        const HGDIOBJ previous = SelectObject (memory, bitmap);
+        if (BitBlt (memory, 0, 0, w, h, screen, r.left, r.top, SRCCOPY | CAPTUREBLT))
+        {
+            GdiFlush();
+            image = juce::Image (juce::Image::RGB, w, h, true, juce::SoftwareImageType());
+            juce::Image::BitmapData out (image, juce::Image::BitmapData::writeOnly);
+            const auto* px = static_cast<const juce::uint8*> (bits);
+            for (int y = 0; y < h; ++y)
+                for (int x = 0; x < w; ++x, px += 4) out.setPixelColour (x, y, juce::Colour (px[2], px[1], px[0]));
+        }
+        SelectObject (memory, previous);
+        DeleteObject (bitmap);
+    }
+    DeleteDC (memory);
+    ReleaseDC (nullptr, screen);
+    return image;
+}
+#endif
+
 TEST_CASE ("Hospedeiro: a janela abre, muda de tamanho e fecha enquanto o som toca", "[vst3][janela]")
 {
     if (juce::Desktop::getInstance().getDisplays().displays.isEmpty()) SKIP ("sem tela neste computador");
@@ -303,6 +356,7 @@ TEST_CASE ("Hospedeiro: a janela abre, muda de tamanho e fecha enquanto o som to
         window.setUsingNativeTitleBar (true);
         window.setContentNonOwned (editor, true);
         window.setTopLeftPosition (10, 40);
+        window.setAlwaysOnTop (true);                      // outra janela na frente estragaria a foto
         window.setVisible (true);
         window.toFront (true);
         pump (700);
@@ -314,16 +368,24 @@ TEST_CASE ("Hospedeiro: a janela abre, muda de tamanho e fecha enquanto o som to
             pump (400);
             CHECK ((double) editor->getWidth() / editor->getHeight() == Approx (700.0 / 514.0).epsilon (0.01));
         }
-       #if JUCE_WINDOWS      // no Linux, a captura do JUCE derruba o programa de teste (X_ShmDetach)
+       #if JUCE_WINDOWS
+        // a janela precisa aparecer desenhada na tela: o painel tem milhares de cores; uma janela vazia, uma ou duas
+        const auto image = photograph (window);
+        REQUIRE (image.isValid());
+        std::map<juce::uint32, int> colours;
+        int samples = 0, mostCommon = 0;
+        for (int y = image.getHeight() / 8; y < image.getHeight(); y += 3)
+            for (int x = 0; x < image.getWidth(); x += 3, ++samples) mostCommon = juce::jmax (mostCommon, ++colours[image.getPixelAt (x, y).getARGB()]);
+        if (round == 2) std::cout << "MEDIDA janela do VST3 vista na tela = " << colours.size() << " cores diferentes (uma janela vazia teria 1)\n";
+        CHECK (colours.size() > 1000);
+        CHECK (mostCommon < samples / 3);
         if (const auto folder = juce::SystemStats::getEnvironmentVariable ("ES3_FOTOS", {}); round == 2 && folder.isNotEmpty())
         {
-            const auto image = juce::createSnapshotOfNativeWindow (window.getWindowHandle());
             const auto file = juce::File::getCurrentWorkingDirectory().getChildFile (folder).getChildFile ("vst3-no-hospedeiro.png");
             file.getParentDirectory().createDirectory();
             file.deleteFile();
             juce::FileOutputStream out (file);
-            CHECK (image.isValid());
-            if (image.isValid() && out.openedOk()) juce::PNGImageFormat().writeImageToStream (image, out);
+            if (out.openedOk()) juce::PNGImageFormat().writeImageToStream (image, out);
         }
        #endif
         window.clearContentComponent();

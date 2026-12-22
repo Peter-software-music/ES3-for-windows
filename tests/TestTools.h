@@ -3,6 +3,8 @@
 
 #include <complex>
 #include <functional>
+#include <stdexcept>
+#include <string>
 #include <vector>
 
 #include "dsp/Engine.h"
@@ -58,10 +60,19 @@ inline Audio playNote (const Patch& p, int note, double seconds, double fs = 480
     return s.render (seconds);
 }
 
+// Toda analise passa por aqui: ler alem do fim da gravacao daria um numero qualquer, diferente em cada computador.
+inline void checkRange (const std::vector<float>& x, size_t from, size_t count)
+{
+    if (count == 0 || from > x.size() || count > x.size() - from)
+        throw std::out_of_range ("analise de " + std::to_string (count) + " amostras a partir de " + std::to_string (from)
+                                 + " em uma gravacao de " + std::to_string (x.size()));
+}
+
 // Amplitude (pico) de uma componente em "hz", com janela de Blackman-Harris.
 inline double toneAmplitude (const std::vector<float>& x, double fs, double hz, size_t from = 0, size_t count = 0)
 {
     if (count == 0) count = x.size() - from;
+    checkRange (x, from, count);
     double re = 0, im = 0, sum = 0;
     for (size_t i = 0; i < count; ++i)
     {
@@ -80,6 +91,7 @@ inline double toDb (double x) { return 20.0 * std::log10 (std::max (x, 1.0e-12))
 inline double rms (const std::vector<float>& x, size_t from = 0, size_t count = 0)
 {
     if (count == 0) count = x.size() - from;
+    checkRange (x, from, count);
     double s = 0;
     for (size_t i = from; i < from + count; ++i) s += (double) x[i] * x[i];
     return std::sqrt (s / (double) count);
@@ -88,6 +100,7 @@ inline double rms (const std::vector<float>& x, size_t from = 0, size_t count = 
 inline double peak (const std::vector<float>& x, size_t from = 0, size_t count = 0)
 {
     if (count == 0) count = x.size() - from;
+    checkRange (x, from, count);
     double s = 0;
     for (size_t i = from; i < from + count; ++i) s = std::max (s, (double) std::fabs (x[i]));
     return s;
@@ -95,6 +108,7 @@ inline double peak (const std::vector<float>& x, size_t from = 0, size_t count =
 
 inline std::complex<double> toneVector (const std::vector<float>& x, double fs, double hz, size_t from, size_t count)
 {
+    checkRange (x, from, count);
     std::complex<double> sum = 0;
     for (size_t i = 0; i < count; ++i)
     {
@@ -127,6 +141,7 @@ inline bool allFinite (const std::vector<float>& x)
 // FFT radix-2 simples (n potencia de 2); devolve o espectro de potencia com janela de Blackman-Harris.
 inline std::vector<double> powerSpectrum (const std::vector<float>& x, size_t from, size_t n)
 {
+    checkRange (x, from, n);
     std::vector<std::complex<double>> a (n);
     for (size_t i = 0; i < n; ++i)
     {
