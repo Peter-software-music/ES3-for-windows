@@ -44,6 +44,8 @@ public:
     void setPatch (const es3::Patch&);
 
 private:
+    void handleMidi (const juce::uint8* data, int size);
+
     std::vector<PluginParameter*> parameters;   // pertencem ao AudioProcessor
     es3::Engine engine;
     std::atomic<bool> loadingPatch { false };   // evita que o audio leia um preset pela metade

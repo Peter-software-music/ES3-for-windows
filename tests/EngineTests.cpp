@@ -23,5 +23,5 @@ TEST_CASE ("O motor gera som ao tocar uma nota e silencio ao soltar", "[motor]")
 
     e.noteOff (69);
     e.render (l.data(), r.data(), 48000);
-    REQUIRE (std::fabs (l.back()) < 1.0e-6f);
+    REQUIRE (l.back() == 0.0f);
 }

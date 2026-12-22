@@ -1,0 +1,119 @@
+// Uma voz: osciladores, filtros, envelopes, LFO 1, envelope vetorial e modulacao.
+#pragma once
+
+#include "Envelopes.h"
+#include "Filters.h"
+#include "Lfo.h"
+#include "VectorEnvelope.h"
+
+namespace es3
+{
+
+// Uma linha do Router pronta para uso. Para alvos de afinacao, lo e hi ja estao em cents.
+struct Route
+{
+    Target target = Target::Off;
+    Source source = Source::Off, via = Source::Off;
+    bool viaInverted = false;
+    float lo = 0.0f, hi = 0.0f;         // intensidade com "via" no minimo e no maximo
+};
+
+// Tudo o que as vozes leem do motor. Atualizado uma vez por passo de controle.
+struct Shared
+{
+    double sampleRate = 44100.0;
+    std::array<float, (size_t) kNumParams> p {};         // parametros (os continuos ja suavizados)
+    std::array<float, (size_t) kNumSources> source {};   // fontes globais: LFO 2, controladores...
+    std::array<float, 128> polyTouch {};
+    Route routes[kNumRouters + 2];
+    int numRoutes = 0;
+    bool oscScaleRouted = false;                         // ha um "OscLScle" em uso no Router
+    bool globalEnv1 = false;                             // ENV 1 nos modos Mono e Retrig
+    double bend = 0.0;                                   // semitons
+    OscillatorBank::Wave waves[kNumOscs] {};
+    BlepKernel kernel;
+    float digiLimit = 0.6f;
+    const DigiwaveBank* bank = nullptr;
+    VectorSettings vector;
+    bool vectorMix = false, vectorXY = false, solo = false;
+    int soloPoint = 0;
+
+    bool on (int i) const         { return p[(size_t) i] >= 0.5f; }
+    int integer (int i) const     { return (int) std::lround (p[(size_t) i]); }
+    float operator[] (int i) const { return p[(size_t) i]; }
+};
+
+struct NoteStart
+{
+    int note = 60;
+    float velocity = 1.0f;
+    bool glide = false;
+    double glideFrom = 60.0;
+    float detune = 0.0f;        // posicao no leque do unison, -1..1
+    float pan = 0.0f;
+    float gain = 1.0f;
+    float random = 0.0f;        // sorteio do parametro Analog, comum as vozes da mesma nota
+    float randomCut = 0.0f;
+};
+
+class Voice
+{
+public:
+    void prepare (std::uint32_t seed);
+    void start (const Shared&, const NoteStart&);
+    void retrigger (const Shared&, int note, float velocity, bool glide);   // modo Mono
+    void slideTo (const Shared&, int note, bool glide);                     // legato
+    void release();
+    void kill (double sampleRate);                      // desvanece em ~3 ms, ao ceder o lugar a outra nota
+    void stop()                 { state = State::Free; }
+
+    void control (const Shared&, int n);                // prepara as proximas n amostras
+    void render (const Shared&, float* left, float* right, int n);
+
+    bool active() const         { return state != State::Free; }
+    bool dying() const          { return state == State::Dying; }
+    bool released() const       { return isReleased; }
+    int note() const            { return currentNote; }
+    double pitch() const        { return pitchNow; }
+    float level() const         { return env3.value(); }
+    std::uint64_t age = 0;      // ordem de entrada, para o roubo de vozes
+    bool pedalHeld = false;     // tecla solta, mas o pedal de sustain esta pressionado
+
+    const VectorEnvelope& vectorEnvelope() const { return vector; }
+
+private:
+    void evaluate (const Shared&);                      // fontes -> soma das modulacoes por alvo
+    void makeTargets (const Shared&);
+    void setPitchTarget (const Shared&, int note, bool glide, bool newNote);
+    EnvTimes times (const Shared&, int which) const;
+    float mod (Target t) const  { return m[(size_t) t]; }
+
+    enum class State { Free, Playing, Dying };
+    State state = State::Free;
+    bool isReleased = false;
+
+    OscillatorBank oscs;
+    FilterSection filters;
+    Envelope1 env1;
+    Envelope23 env2, env3;
+    Lfo lfo1;
+    VectorEnvelope vector;
+    Random rng;
+
+    OscTargets oscTarget;
+    FilterTargets filterTarget;
+    struct Amp { float left = 0.0f, right = 0.0f, sine = 0.0f; };
+    Amp amp, ampGoal, ampStep, ampTarget;               // atual, fim da rampa, passo por amostra e valor calculado
+
+    std::array<float, (size_t) kNumTargets> m {};       // modulacao acumulada em cada alvo
+    std::array<float, (size_t) kNumSources> source {};
+
+    NoteStart info;
+    int currentNote = 60;
+    double pitchNow = 60.0, glideLeft = 0.0;
+    float velocity = 1.0f, lfoAge = 0.0f;
+    float random1 = 0.0f, random2 = 0.0f, random2Target = 0.0f;
+    float fade = 1.0f, fadeStep = 0.0f;
+};
+
+} // namespace es3

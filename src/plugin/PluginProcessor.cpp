@@ -64,6 +64,11 @@ void ES3Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
     if (! loadingPatch.load (std::memory_order_acquire))
         engine.setPatch (getPatch());
 
+    if (auto* playHead = getPlayHead())
+        if (const auto info = playHead->getPosition())
+            if (const auto bpm = info->getBpm())
+                engine.setTempo (*bpm);
+
     const int total = buffer.getNumSamples();
     float* left = buffer.getWritePointer (0);
     float* right = buffer.getWritePointer (buffer.getNumChannels() > 1 ? 1 : 0);
@@ -75,13 +80,32 @@ void ES3Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
         engine.render (left + position, right + position, offset - position);
         position = offset;
 
-        const auto m = meta.getMessage();
-        if (m.isNoteOn())            engine.noteOn (m.getNoteNumber(), m.getFloatVelocity());
-        else if (m.isNoteOff())      engine.noteOff (m.getNoteNumber());
-        else if (m.isAllNotesOff() || m.isAllSoundOff()) engine.allSoundOff();
+        handleMidi (meta.data, meta.numBytes);
     }
     engine.render (left + position, right + position, total - position);
     midi.clear();
+}
+
+// Le os bytes diretamente: criar um juce::MidiMessage poderia alocar memoria para mensagens longas.
+void ES3Processor::handleMidi (const juce::uint8* d, int size)
+{
+    if (size < 2) return;
+    const int a = d[1] & 0x7f, b = size > 2 ? d[2] & 0x7f : 0;
+    switch (d[0] & 0xf0)
+    {
+        case 0x80: engine.noteOff (a); break;
+        case 0x90: if (b > 0) engine.noteOn (a, (float) b / 127.0f); else engine.noteOff (a); break;
+        case 0xa0: engine.polyPressure (a, (float) b / 127.0f); break;
+        case 0xb0: engine.controller (a, b); break;
+        case 0xd0: engine.channelPressure ((float) a / 127.0f); break;
+        case 0xe0:
+        {
+            const int value = (a | (b << 7)) - 8192;
+            engine.pitchBend (value >= 0 ? (float) value / 8191.0f : (float) value / 8192.0f);
+            break;
+        }
+        default: break;
+    }
 }
 
 // ==================================================================== interface

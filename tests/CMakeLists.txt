@@ -2,8 +2,10 @@ include(Catch)
 
 # ---- testes do nucleo (sem JUCE)
 add_executable(es3_core_tests
+    TestTools.h
     ParameterTests.cpp
-    EngineTests.cpp)
+    EngineTests.cpp
+    VoiceTests.cpp)
 target_link_libraries(es3_core_tests PRIVATE es3_core Catch2::Catch2WithMain)
 target_compile_definitions(es3_core_tests PRIVATE ES3_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 es3_apply_flags(es3_core_tests)

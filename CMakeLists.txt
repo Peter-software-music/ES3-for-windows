@@ -30,9 +30,22 @@ include(cmake/CompilerFlags.cmake)
 add_library(es3_core STATIC
     src/params/Parameters.cpp
     src/params/Parameters.h
+    src/dsp/BandLimited.cpp
+    src/dsp/BandLimited.h
+    src/dsp/Digiwaves.cpp
+    src/dsp/Digiwaves.h
     src/dsp/Engine.cpp
     src/dsp/Engine.h
-    src/dsp/MathUtils.h)
+    src/dsp/Envelopes.h
+    src/dsp/Filters.cpp
+    src/dsp/Filters.h
+    src/dsp/Lfo.h
+    src/dsp/MathUtils.h
+    src/dsp/Oscillators.cpp
+    src/dsp/Oscillators.h
+    src/dsp/VectorEnvelope.h
+    src/dsp/Voice.cpp
+    src/dsp/Voice.h)
 target_include_directories(es3_core PUBLIC src)
 es3_apply_flags(es3_core)
 
