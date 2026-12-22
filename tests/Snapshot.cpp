@@ -87,11 +87,12 @@ bool saveIco (const juce::File& f)
     return f.replaceWithData (out.getData(), out.getDataSize());
 }
 
-// A lateral do instalador e uma fatia do proprio painel, desenhada no tamanho exato de cada tela.
+// A lateral do instalador e uma fatia do proprio painel. Os tamanhos sao os que o assistente ocupa na tela com o Windows
+// em 100% (medidos em uma captura), 125%, 150%, 175% e 200%.
 bool saveInstallerImages (ES3Editor& editor, const juce::File& folder)
 {
     bool ok = true;
-    const std::pair<int, int> sides[] = { { 164, 314 }, { 197, 386 }, { 246, 471 }, { 295, 565 }, { 328, 628 }, { 394, 753 } };
+    const std::pair<int, int> sides[] = { { 202, 386 }, { 252, 482 }, { 303, 579 }, { 353, 675 }, { 404, 772 } };
     for (const auto& [w, h] : sides)
     {
         const float units = 205.0f, scale = (float) w / units;
@@ -101,7 +102,7 @@ bool saveInstallerImages (ES3Editor& editor, const juce::File& folder)
         g.drawImageAt (slice, 0, 0);
         ok = savePng (im, folder.getChildFile ("lateral-" + juce::String (w).paddedLeft ('0', 3) + ".png")) && ok;
     }
-    const std::pair<int, int> small[] = { { 55, 58 }, { 83, 87 }, { 110, 116 }, { 138, 145 } };
+    const std::pair<int, int> small[] = { { 58, 58 }, { 73, 73 }, { 87, 87 }, { 102, 102 }, { 116, 116 } };
     for (const auto& [w, h] : small)
     {
         juce::Image im (juce::Image::RGB, w, h, true, juce::SoftwareImageType());

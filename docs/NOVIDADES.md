@@ -36,4 +36,4 @@
 ## 1.0.0
 
 Primeira versão: três osciladores, dois filtros, Router, vetor, efeitos, 83 presets e conversão de presets `.pst` do ES2. Testada no FL Studio
-pelo autor do projeto.
+pela equipe do projeto.

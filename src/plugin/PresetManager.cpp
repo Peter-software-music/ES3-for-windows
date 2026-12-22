@@ -42,6 +42,12 @@ juce::String safeFolder (const juce::String& path)
 
 juce::String joined (const juce::String& a, const juce::String& b) { return a.isEmpty() ? b : (b.isEmpty() ? a : a + "/" + b); }
 
+// Dentro da pasta dos presets vale o caminho relativo: o projeto continua certo se a pasta mudar de computador.
+juce::String locationOf (const juce::File& f)
+{
+    return f.isAChildOf (userfolder::presets()) ? userfolder::relativePath (f, userfolder::presets()) : f.getFullPathName();
+}
+
 std::vector<es3::Preset> parse (const juce::MemoryBlock& data, std::string& error)
 {
     return es3::readPresets (std::string (static_cast<const char*> (data.getData()), data.getSize()), error);
@@ -97,8 +103,11 @@ void PresetManager::scan (const juce::File& where, const juce::String& path, Fol
     }
     for (const auto& f : found.files)
         if (f.hasFileExtension ("es3bank")) scanBank (f, joined (path, f.getFileName()), into);
+    // um .pst deixado aqui pelo Explorador aparece no menu e e convertido ao abrir; se ja existe a versao .es3, vale ela
+    juce::StringArray own;
+    for (const auto& f : found.files) if (f.hasFileExtension ("es3")) own.add (f.getFileNameWithoutExtension());
     for (const auto& f : found.files)
-        if (f.hasFileExtension ("es3"))
+        if (f.hasFileExtension ("es3") || (f.hasFileExtension ("pst") && ! own.contains (f.getFileNameWithoutExtension(), true)))
         {
             into.presets.push_back ((int) list.size());
             list.push_back ({ f.getFileNameWithoutExtension(), joined (path, f.getFileName()), false, f, -1 });
@@ -187,7 +196,11 @@ juce::Result PresetManager::load (int index)
         apply (p, utf8 (p.name), utf8 (p.category), true, e.location);
         return juce::Result::ok();
     }
-    if (e.inBank < 0) return loadFile (e.file);
+    if (e.inBank < 0)
+    {
+        juce::StringArray notes;                                             // ficam na descricao do preset
+        return e.file.hasFileExtension ("pst") ? loadPst (e.file, notes, false) : loadFile (e.file);
+    }
     const auto& presets = bankFile (e.file);
     if (! juce::isPositiveAndBelow (e.inBank, (int) presets.size())) return cannotOpen (e.file);
     const auto& p = presets[(size_t) e.inBank];
@@ -202,9 +215,7 @@ juce::Result PresetManager::loadFile (const juce::File& f)
     std::string error;
     const auto presets = parse (data, error);
     if (presets.empty()) return juce::Result::fail (f.getFileName() + ":\n" + utf8 (error));
-    const bool ours = f.isAChildOf (userfolder::presets());
-    apply (presets.front(), f.getFileNameWithoutExtension(), utf8 (presets.front().category), false,
-           ours ? userfolder::relativePath (f, userfolder::presets()) : f.getFullPathName());
+    apply (presets.front(), f.getFileNameWithoutExtension(), utf8 (presets.front().category), false, locationOf (f));
     return juce::Result::ok();
 }
 
@@ -232,8 +243,7 @@ juce::Result PresetManager::save (const juce::File& f)
 
     if (const auto r = folder.createDirectory(); r.failed()) return r;
     if (! f.replaceWithData (text.data(), text.size())) return cannotWrite (f);              // grava em arquivo temporario e troca no fim
-    processor.setPresetInfo ({ f.getFileNameWithoutExtension(), category, false, p.unknown, utf8 (p.author), utf8 (p.comment),
-                               ours ? userfolder::relativePath (f, userfolder::presets()) : f.getFullPathName() });
+    processor.setPresetInfo ({ f.getFileNameWithoutExtension(), category, false, p.unknown, utf8 (p.author), utf8 (p.comment), locationOf (f) });
     processor.markAsLoaded();
     rescan();
     return juce::Result::ok();
@@ -273,18 +283,18 @@ juce::Result PresetManager::pasteSound (const juce::String& text)
 }
 
 // ==================================================================== presets do ES2 (.pst)
-juce::Result PresetManager::loadPst (const juce::File& f, juce::StringArray& notes)
+juce::Result PresetManager::loadPst (const juce::File& f, juce::StringArray& notes, bool withReport)
 {
     juce::MemoryBlock data;
     if (f.getSize() > kMaxPresetFile || ! f.loadFileAsData (data)) return cannotOpen (f);
     es3::Es2Import result;
     es3::PstFile raw;
     if (const auto r = convertPst (data, f.getFileNameWithoutExtension(), f.getFileName(), result, raw); r.failed()) return r;
-    apply (result.preset, f.getFileNameWithoutExtension(), {}, false, f.getFullPathName());
+    apply (result.preset, f.getFileNameWithoutExtension(), {}, false, locationOf (f));
 
     juce::String report;
     for (const auto& n : result.notes) { notes.add (utf8 (n)); report << "- " << utf8 (n) << "\n"; }
-    if (userfolder::reports().createDirectory().wasOk())
+    if (withReport && userfolder::reports().createDirectory().wasOk())
         userfolder::reports().getChildFile (f.getFileNameWithoutExtension() + ".txt").replaceWithText (report + "\n" + utf8 (es3::describePst (raw, f.getFileName().toStdString())));
     return juce::Result::ok();
 }
@@ -413,14 +423,23 @@ juce::Result PresetManager::exportSoundbank (const juce::String& name, const juc
     const ImportSource source (root);
     for (const auto& item : source.items())
     {
-        if (! item.is ("es3") && ! item.is ("es3bank")) continue;
+        const bool pst = item.is ("pst"), single = pst || item.is ("es3");
+        if (! single && ! item.is ("es3bank")) continue;
+        if (pst && std::any_of (source.items().begin(), source.items().end(), [&] (const ImportSource::Item& other)
+                                { return other.is ("es3") && other.folder == item.folder && other.stem().equalsIgnoreCase (item.stem()); })) continue;
         juce::MemoryBlock data;
         std::string error;
-        auto presets = source.read (item, data, kMaxPresetFile) ? parse (data, error) : std::vector<es3::Preset>();
+        std::vector<es3::Preset> presets;
+        if (source.read (item, data, kMaxPresetFile))
+        {
+            es3::Es2Import converted;
+            es3::PstFile raw;
+            if (! pst) presets = parse (data, error);
+            else if (convertPst (data, item.stem(), item.name, converted, raw).wasOk()) presets.push_back (converted.preset);
+        }
         if (presets.empty()) damaged.add (item.name);
         for (auto& p : presets)
         {
-            const bool single = item.is ("es3");
             if (single) p.name = item.stem().toStdString();
             p.category = (single ? item.folder : joined (joined (item.folder, item.stem()), utf8 (p.category))).toStdString();
             text += "\n" + es3::writePreset (p);

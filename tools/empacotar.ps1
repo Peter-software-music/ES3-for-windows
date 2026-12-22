@@ -25,23 +25,30 @@ Copy-Item "$raiz\docs\LICENCAS-DE-TERCEIROS.txt" "$pasta\Licencas"
 Copy-Item "$raiz\resources\fonts\LICENCA-*.txt" "$pasta\Licencas"
 Compress-Archive "$pasta\*" "$Saida\ES3-$versao-Portatil.zip" -CompressionLevel Optimal
 
-# ---- instalador: o Inno Setup pede as imagens em .bmp
-Add-Type -AssemblyName System.Drawing
-$imagens = "$Saida\imagens"
-New-Item -ItemType Directory -Force $imagens | Out-Null
-foreach ($png in Get-ChildItem "$raiz\resources\installer\*.png") {
-    $figura = [System.Drawing.Image]::FromFile($png.FullName)
-    $figura.Save("$imagens\$($png.BaseName).bmp", [System.Drawing.Imaging.ImageFormat]::Bmp)
-    $figura.Dispose()
-}
+# ---- instalador
 $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 if (-not $iscc) {
     choco install innosetup --yes --no-progress | Out-Host
     $iscc = "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe"
 }
-& $iscc /Qp "/DVersao=$versao" "/DOrigem=$Origem" "/DImagens=$imagens" "/O$Saida" "$raiz\installer\ES3.iss" | Out-Host
+# o Inno Setup pede as imagens em .bmp
+Add-Type -AssemblyName System.Drawing
+$preparo = "$Saida\preparo"
+New-Item -ItemType Directory -Force $preparo | Out-Null
+foreach ($png in Get-ChildItem "$raiz\resources\installer\*.png") {
+    $figura = [System.Drawing.Image]::FromFile($png.FullName)
+    $figura.Save("$preparo\$($png.BaseName).bmp", [System.Drawing.Imaging.ImageFormat]::Bmp)
+    $figura.Dispose()
+}
+# a traducao que vem com ele escreve "pra" em vez de "para". Latin1 conserva cada byte, seja qual for a codificacao do arquivo
+$latin1 = [Text.Encoding]::Latin1
+$textos = $latin1.GetString([IO.File]::ReadAllBytes("$(Split-Path $iscc)\Languages\BrazilianPortuguese.isl"))
+$textos = $textos -creplace '\bpra\b', 'para' -creplace '\bPra\b', 'Para'
+[IO.File]::WriteAllBytes("$preparo\portugues.isl", $latin1.GetBytes($textos))
+
+& $iscc /Qp "/DVersao=$versao" "/DOrigem=$Origem" "/DImagens=$preparo" "/DPortugues=$preparo\portugues.isl" "/O$Saida" "$raiz\installer\ES3.iss" | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "o Inno Setup falhou com o codigo $LASTEXITCODE" }
-Remove-Item -Recurse -Force $imagens
+Remove-Item -Recurse -Force $preparo
 
 Get-ChildItem $Saida -File | ForEach-Object { "{0,12:N0} bytes  {1}" -f $_.Length, $_.Name }
 if ($env:GITHUB_ENV) { "ES3_VERSAO=$versao", "ES3_ISCC=$iscc" | Out-File $env:GITHUB_ENV -Append -Encoding utf8 }

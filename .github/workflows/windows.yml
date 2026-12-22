@@ -245,7 +245,7 @@ jobs:
             echo "- \`RELATORIO-DE-TESTES.html\`: os testes feitos automaticamente neste mesmo pacote. Baixe e abra no navegador."
             echo "- \`ES3-$versao-Registros-dos-testes.zip\`: os registros completos e as fotos da tela."
             echo
-            echo "Projeto independente, sem fins lucrativos e sem vínculo com a Apple. Os testes automáticos usam o pluginval e um hospedeiro próprio, no Windows. A versão 1.0.0 também foi testada no FL Studio pelo autor do projeto."
+            echo "Projeto independente, sem fins lucrativos e sem vínculo com a Apple. Os testes automáticos usam o pluginval e um hospedeiro próprio, no Windows. A versão 1.0.0 também foi testada no FL Studio pela equipe do projeto."
           } > notas.md
           gh release create "v$versao" --title "ES3 $versao" --notes-file notas.md --target ${{ github.sha }} \
             dist/ES3-*-Instalador.exe dist/ES3-*-Portatil.zip dist/RELATORIO-DE-TESTES.html "ES3-$versao-Registros-dos-testes.zip"

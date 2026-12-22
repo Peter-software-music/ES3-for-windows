@@ -15,6 +15,9 @@
 #ifndef Origem
   #define Origem "..\build\ES3_artefacts\Release"
 #endif
+#ifndef Portugues
+  #define Portugues "compiler:Languages\BrazilianPortuguese.isl"
+#endif
 #ifndef Imagens
   #define Imagens "..\dist\imagens"
 #endif
@@ -37,8 +40,8 @@ OutputBaseFilename=ES3-{#Versao}-Instalador
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
-WizardImageFile={#Imagens}\lateral-164.bmp,{#Imagens}\lateral-197.bmp,{#Imagens}\lateral-246.bmp,{#Imagens}\lateral-295.bmp,{#Imagens}\lateral-328.bmp,{#Imagens}\lateral-394.bmp
-WizardSmallImageFile={#Imagens}\simbolo-055.bmp,{#Imagens}\simbolo-083.bmp,{#Imagens}\simbolo-110.bmp,{#Imagens}\simbolo-138.bmp
+WizardImageFile={#Imagens}\lateral-202.bmp,{#Imagens}\lateral-252.bmp,{#Imagens}\lateral-303.bmp,{#Imagens}\lateral-353.bmp,{#Imagens}\lateral-404.bmp
+WizardSmallImageFile={#Imagens}\simbolo-058.bmp,{#Imagens}\simbolo-073.bmp,{#Imagens}\simbolo-087.bmp,{#Imagens}\simbolo-102.bmp,{#Imagens}\simbolo-116.bmp
 SetupIconFile=..\resources\icons\es3.ico
 SetupMutex=ES3Instalador
 UninstallDisplayIcon={app}\ES3.exe
@@ -56,7 +59,7 @@ VersionInfoCompany=ES3 Project
 VersionInfoCopyright=Projeto livre e gratuito (GNU AGPL 3)
 
 [Languages]
-Name: "ptbr"; MessagesFile: "compiler:Languages\BrazilianPortuguese.isl"
+Name: "ptbr"; MessagesFile: "{#Portugues}"
 Name: "en"; MessagesFile: "compiler:Default.isl"
 
 [Messages]

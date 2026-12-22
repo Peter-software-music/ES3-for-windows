@@ -196,6 +196,49 @@ TEST_CASE ("Presets do ES2: abrir um .pst e converter uma pasta inteira", "[plug
     CHECK (converted.getSiblingFile ("Segundo (2).es3").existsAsFile());
 }
 
+TEST_CASE ("Um .pst deixado na pasta pelo Explorador aparece no menu e e convertido ao abrir", "[plugin][presets][pst]")
+{
+    OwnFolder own;
+    const auto folder = userfolder::presets().getChildFile ("Do Mac");
+    for (int i = 1; i <= 3; ++i) put (folder.getChildFile ("Som " + juce::String (i) + ".pst"), pstWithWave (i, -10.0f - (float) i));
+    put (folder.getChildFile ("SOM 2.es3"), std::string ("ES3 preset\nname = x\nvolume = -1\n"));
+    const auto broken = put (folder.getChildFile ("Quebrado.pst"), std::string ("isto nao e um preset"));
+
+    ES3Processor p;
+    auto& m = p.presets();
+    auto names = [&] { juce::StringArray n; for (int i : tab (m.user(), "Do Mac").presets) n.add (m.entries()[(size_t) i].name); return n; };
+    CHECK (names() == juce::StringArray ("Quebrado", "Som 1", "SOM 2", "Som 3"));                 // o "Som 2" ja convertido aparece uma vez so
+
+    REQUIRE (open (m, "Som 1"));
+    CHECK (p.param (P::Volume).get() == Approx (-11));
+    CHECK (p.presetInfo().location == "Do Mac/Som 1.pst");
+    CHECK (p.presetInfo().comment.contains ("Digiwaves"));
+    CHECK (m.currentFile() == File());                                                            // "Salvar" nunca grava por cima do .pst
+    CHECK_FALSE (userfolder::reports().exists());                                                 // percorrer a lista nao cria arquivos
+    m.step (1);
+    CHECK (p.param (P::Volume).get() == Approx (-1));
+    m.step (1);
+    CHECK (p.param (P::Volume).get() == Approx (-13));
+    CHECK_FALSE (open (m, "Quebrado"));
+    CHECK (p.param (P::Volume).get() == Approx (-13));
+
+    // exportado, o soundbank leva tambem os .pst, ja convertidos
+    const auto exported = own.outside.getChildFile ("Do Mac.es3bank");
+    int count = 0;
+    CHECK (m.exportSoundbank ("Do Mac", exported, count).failed());                               // avisa do arquivo que nao deu para ler
+    CHECK (count == 3);
+    broken.deleteFile();
+    REQUIRE (m.exportSoundbank ("Do Mac", exported, count).wasOk());
+    CHECK (count == 3);
+    std::string error;
+    const auto text = exported.loadFileAsString().toStdString();
+    const auto inside = es3::readPresets (text, error);
+    REQUIRE (inside.size() == 3);
+    CHECK (inside[0].name == "Som 1");
+    CHECK (inside[0].patch[P::Volume] == Approx (-11));
+    CHECK (inside[1].patch[P::Volume] == Approx (-1));
+}
+
 TEST_CASE ("ZIP: a pasta de dentro da o nome, arquivos do macOS e caminhos perigosos ficam de fora", "[plugin][presets][importar]")
 {
     OwnFolder own;

@@ -27,6 +27,13 @@ ES3Editor::ES3Editor (ES3Processor& p) : AudioProcessorEditor (p), processor (p)
             scale = juce::jlimit (1.0f, 2.0f, std::floor (0.72f * (float) d->userBounds.getHeight() / (float) ui::kHeight * 4.0f) / 4.0f);
     }
 
+    // no programa independente, a janela inteira, com a barra de titulo e o teclado, precisa caber na tela
+    if (const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay(); d != nullptr && keyboard != nullptr)
+    {
+        const float fits = juce::jmin ((float) (d->userBounds.getHeight() - 36) / (float) baseHeight(), (float) (d->userBounds.getWidth() - 10) / (float) ui::kWidth);
+        scale = juce::jmax (0.5f, juce::jmin (scale, std::floor (20.0f * fits) / 20.0f));
+    }
+
     setResizable (true, true);
     getConstrainer()->setFixedAspectRatio ((double) ui::kWidth / baseHeight());
     getConstrainer()->setSizeLimits (ui::kWidth / 2, baseHeight() / 2, ui::kWidth * 4, baseHeight() * 4);

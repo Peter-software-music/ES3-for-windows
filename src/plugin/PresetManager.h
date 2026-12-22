@@ -1,5 +1,6 @@
 // Presets de fabrica (incorporados) e do usuario. O menu do usuario espelha a pasta Documentos\ES3\Presets: cada pasta
-// e uma aba, e o que muda no Explorador de Arquivos muda no menu. Usado no thread da interface.
+// e uma aba, e o que muda no Explorador de Arquivos muda no menu, inclusive arquivos .es3bank e .pst deixados ali.
+// Usado no thread da interface.
 //
 // Um "soundbank" e uma pasta de presets. Exportado, vira um unico arquivo .es3bank; importado, volta a ser uma pasta.
 #pragma once
@@ -53,7 +54,7 @@ public:
     // ---- presets do ES2 (.pst)
     // Converte e carrega. Os avisos dizem o que e aproximado; um relatorio com todos os valores do arquivo fica na
     // pasta "Relatorios PST", para que nada se perca.
-    juce::Result loadPst (const juce::File&, juce::StringArray& notes);
+    juce::Result loadPst (const juce::File&, juce::StringArray& notes, bool withReport = true);
     juce::Result savePst (const juce::File&, juce::StringArray& notes);
 
     // ---- pastas, ZIPs e soundbanks: tudo vai para uma aba com o nome do que foi importado

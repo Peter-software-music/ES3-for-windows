@@ -224,6 +224,10 @@ Testar "O programa independente abre, responde e fecha" {
     Exigir $p.Responding "a janela nao responde"
     Exigir ($p.MainWindowTitle -match "ES3") "titulo inesperado: $($p.MainWindowTitle)"
     Fotografar "programa-independente.png"
+    $j = [Tela]::Medir($p.MainWindowHandle)
+    $livre = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
+    "janela de $($j.Direita - $j.Esquerda) x $($j.Base - $j.Topo) em uma area livre de $($livre.Width) x $($livre.Height)"
+    Exigir ($j.Topo -ge $livre.Top -and $j.Base -le $livre.Bottom -and $j.Esquerda -ge $livre.Left -and $j.Direita -le $livre.Right) "a janela nao cabe na tela"
     $p.CloseMainWindow() | Out-Null
     Exigir ($p.WaitForExit(15000)) "nao fechou em 15 s"
     Exigir ($p.ExitCode -eq 0) "terminou com o codigo $($p.ExitCode)"
