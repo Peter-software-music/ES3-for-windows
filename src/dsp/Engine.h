@@ -6,6 +6,7 @@
 
 #include <atomic>
 
+#include "Effects.h"
 #include "Voice.h"
 
 namespace es3
@@ -83,6 +84,7 @@ private:
     float bendTarget = 0.0f, bendNow = 0.0f, touchTarget = 0.0f, touchNow = 0.0f;
     float sideLevel = 0.0f, sidePeak = 0.0f;
     float volume = 0.0f, volumeStep = 0.0f, volumeGoal = 0.0f;
+    Effects effects;
     Lfo lfo2;
     Envelope1 env1;
     float env1Velocity = 1.0f;

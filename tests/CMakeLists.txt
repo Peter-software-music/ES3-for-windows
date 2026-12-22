@@ -9,7 +9,8 @@ add_executable(es3_core_tests
     OscillatorTests.cpp
     FilterTests.cpp
     EnvelopeLfoTests.cpp
-    ModulationTests.cpp)
+    ModulationTests.cpp
+    EffectsTests.cpp)
 target_link_libraries(es3_core_tests PRIVATE es3_core Catch2::Catch2WithMain)
 target_compile_definitions(es3_core_tests PRIVATE ES3_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 es3_apply_flags(es3_core_tests)

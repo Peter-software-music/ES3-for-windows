@@ -16,6 +16,7 @@ void Engine::prepare (double sampleRate)
     shared.sampleRate = fs;
     shared.bank = &DigiwaveBank::get();          // constroi as tabelas aqui, fora do thread de audio
     shared.kernel.setAliasing (target[P::Aliasing]);
+    effects.prepare (fs);
     fastSine (0.0);
     paramTable();
     targetNames();
@@ -29,6 +30,7 @@ void Engine::reset()
     lfo2.seed (rng.next());
     lfo2.restart();
     env1.reset();
+    effects.reset();
     numKeys = 0;
     pedal = false;
     tickPosition = 0;
@@ -163,6 +165,15 @@ void Engine::updateShared()
     shared.soloPoint = std::min (std::max (target.i (P::VecSelected) - 1, 0), v.count - 1);
 
     updateRoutes();
+
+    EffectSettings fx;
+    fx.distortion = p[(size_t) P::DistAmount];
+    fx.hard = target.on (P::DistHard);
+    fx.tone = p[(size_t) P::DistTone];
+    fx.type = (ModFx) target.i (P::ModFxType);
+    fx.intensity = p[(size_t) P::ModFxIntensity];
+    fx.speed = p[(size_t) P::ModFxSpeed];
+    effects.setTargets (fx, kTick);
 
     const float db = p[(size_t) P::Volume];
     volume = volumeGoal;
@@ -448,6 +459,7 @@ void Engine::render (float* left, float* right, int n, const float* sideLeft, co
             for (int i = done; i < done + length; ++i)
                 sidePeak = std::max (sidePeak, std::max (std::fabs (sideLeft[i]), std::fabs (sideRight != nullptr ? sideRight[i] : 0.0f)));
 
+        effects.process (l, r, length);
         for (int i = 0; i < length; ++i)
         {
             volume += volumeStep;
