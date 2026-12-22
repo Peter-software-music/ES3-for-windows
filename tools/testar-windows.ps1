@@ -84,7 +84,13 @@ Testar "Nenhuma dependencia externa alem das bibliotecas do proprio Windows" {
     Exigir $dumpbin "dumpbin nao encontrado"
     foreach ($f in $plugin, $programa) {
         $dlls = & $dumpbin.Source /nologo /dependents $f | Where-Object { $_ -match '^\s+(\S+\.dll)\s*$' } | ForEach-Object { $Matches[1] }
-        $faltando = $dlls | Where-Object { -not (Test-Path "$env:SystemRoot\System32\$_") }
+        # Pede ao Windows que carregue cada biblioteca apenas da pasta do sistema. Procurar o arquivo nao serve:
+        # nomes "api-ms-win-..." sao apelidos que o Windows resolve sozinho, sem um arquivo com esse nome.
+        $faltando = $dlls | Where-Object {
+            $h = [IntPtr]::Zero
+            -not [Runtime.InteropServices.NativeLibrary]::TryLoad($_, [object].Assembly, [Runtime.InteropServices.DllImportSearchPath]::System32, [ref] $h)
+        }
+        Exigir $dlls "nao foi possivel ler as dependencias de $f"
         $externas = $dlls | Where-Object { $_ -match '^(vcruntime|msvcp|concrt|ucrtbase)' }
         Exigir (-not $faltando) "$f precisa de: $faltando"
         Exigir (-not $externas) "$f precisa do Visual C++ Redistributable: $externas"
