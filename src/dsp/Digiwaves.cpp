@@ -181,19 +181,20 @@ std::vector<DigiwaveSource> buildSpectra()
     return w;
 }
 
-const std::vector<DigiwaveSource>& spectra()
+} // namespace
+
+const std::vector<DigiwaveSource>& nativeDigiwaves()
 {
     static const auto w = buildSpectra();
     return w;
 }
-} // namespace
 
 const std::array<std::string, (size_t) kNumDigiwaves>& digiwaveNames()
 {
     static const auto names = []
     {
         std::array<std::string, (size_t) kNumDigiwaves> n;
-        const auto& w = spectra();
+        const auto& w = nativeDigiwaves();
         for (size_t i = 0; i < n.size(); ++i) n[i] = w[i].name;
         return n;
     }();
@@ -227,7 +228,7 @@ int DigiwaveBank::mipFor (double cyclesPerSample, float limit)
     return i;
 }
 
-const DigiwaveBank& DigiwaveBank::native() { static const DigiwaveBank bank (spectra()); return bank; }
+const DigiwaveBank& DigiwaveBank::native() { static const DigiwaveBank bank (nativeDigiwaves()); return bank; }
 
 DigiwaveBank::DigiwaveBank (const std::vector<DigiwaveSource>& list) : mips (mipLayout())
 {

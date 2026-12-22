@@ -1,5 +1,6 @@
 #include "PstReader.h"
 
+#include "../params/Language.h"
 #include "Es2Import.h"
 
 #include <algorithm>
@@ -44,7 +45,7 @@ bool readPst (const std::uint8_t* d, size_t size, PstFile& out, std::string& err
     int order = signature (d, size, 0);
     if (order == 0)
     {
-        error = "O arquivo não tem a assinatura de um preset do Logic (Plug-in Setting).";
+        error = tr ("O arquivo não tem a assinatura de um preset do Logic (Plug-in Setting).", "The file does not carry the signature of a Logic preset (Plug-in Setting).");
         return false;
     }
     size_t at = 0;
@@ -58,7 +59,7 @@ bool readPst (const std::uint8_t* d, size_t size, PstFile& out, std::string& err
     at += kHeaderSize;
     if (count > 65536 || 4 * count > size - at)
     {
-        error = "O arquivo está incompleto: anuncia " + std::to_string (count) + " parâmetros, mas termina antes.";
+        error = tr ("O arquivo está incompleto: termina antes do fim dos parâmetros anunciados (", "The file is incomplete: it ends before all the announced parameters (") + std::to_string (count) + ").";
         return false;
     }
     out.values.resize (count);
@@ -89,8 +90,8 @@ bool readPst (const std::uint8_t* d, size_t size, PstFile& out, std::string& err
 std::string describePst (const PstFile& f, const std::string& fileName)
 {
     char b[160];
-    std::string s = "Conteúdo do preset .pst, lido pelo ES3\nArquivo: " + fileName + "\n";
-    std::snprintf (b, sizeof b, "Identificador do plug-in: %u%s\nVersão do recipiente: %u\nParâmetros: %zu\n\n",
+    std::string s = std::string (tr ("Conteúdo do preset .pst, lido pelo ES3\nArquivo: ", "Contents of the .pst preset, as read by ES3\nFile: ")) + fileName + "\n";
+    std::snprintf (b, sizeof b, tr ("Identificador do plug-in: %u%s\nVersão do recipiente: %u\nParâmetros: %zu\n\n", "Plug-in identifier: %u%s\nContainer version: %u\nParameters: %zu\n\n"),
                    f.pluginId, f.pluginId == kEs2PluginId ? " (ES2)" : "", f.version, f.values.size());
     s += b;
     for (size_t i = 0; i < f.values.size(); ++i)
@@ -99,7 +100,7 @@ std::string describePst (const PstFile& f, const std::string& fileName)
         s += b;
         s += (f.pluginId == kEs2PluginId ? "  " + es2ParameterName ((int) i - 1) : std::string()) + "\n";
     }
-    if (! f.points.empty()) s += "\nPontos do envelope vetorial (X, Y, Pad X, Pad Y, tempo em ms)\n";
+    if (! f.points.empty()) s += tr ("\nPontos do envelope vetorial (X, Y, Pad X, Pad Y, tempo em ms)\n", "\nVector envelope points (X, Y, Pad X, Pad Y, time in ms)\n");
     for (size_t i = 0; i < f.points.size(); ++i)
     {
         const auto& p = f.points[i];
@@ -108,7 +109,7 @@ std::string describePst (const PstFile& f, const std::string& fileName)
     }
     for (const auto& [tag, bytes] : f.chunks)
     {
-        std::snprintf (b, sizeof b, "Bloco extra '%s': %zu bytes\n", tag.c_str(), bytes.size());
+        std::snprintf (b, sizeof b, tr ("Bloco extra '%s': %zu bytes\n", "Extra block '%s': %zu bytes\n"), tag.c_str(), bytes.size());
         s += b;
     }
     return s;

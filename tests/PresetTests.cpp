@@ -7,6 +7,8 @@
 
 #include "PstBuilder.h"
 #include "TestTools.h"
+#include "dsp/DigiwaveImport.h"
+#include "params/Language.h"
 #include "presets/Es2Import.h"
 #include "presets/Randomise.h"
 
@@ -21,6 +23,8 @@ TEST_CASE ("Preset: gravar e ler devolve exatamente os mesmos valores", "[preset
     p.name = "Teste \xC3\xA7\xC3\xA3o"; p.category = "Baixos"; p.author = "ES3"; p.comment = "linha 1\nlinha 2";
     for (int i = 0; i < kNumParams; ++i) p.patch[i] = fromNormalised (spec (i), rng.uni());
     p.unknown.emplace_back ("parametro_do_futuro", "0.25");
+    p.digiwaves[1] = { kEs2Bank, "glas1" };
+    p.digiwaves[2] = { "Minhas ondas/Graves", "onda 12" };
 
     std::string error;
     const auto back = readPresets (writePreset (p), error);
@@ -30,10 +34,54 @@ TEST_CASE ("Preset: gravar e ler devolve exatamente os mesmos valores", "[preset
     REQUIRE (back[0].comment == "linha 1 linha 2");
     REQUIRE (back[0].patch.v == p.patch.v);
     REQUIRE (back[0].unknown == p.unknown);            // dados desconhecidos nao se perdem
+    REQUIRE (back[0].digiwaves == p.digiwaves);
 
     const auto again = readPresets (writePreset (back[0], true) + writePreset (p), error);
     REQUIRE (again.size() == 2);
     REQUIRE (again[0].patch.v == p.patch.v);
+}
+
+TEST_CASE ("Preset: o Aliasing gravado pela versao 1.0.0 passa para a escala nova", "[presets][versoes]")
+{
+    std::string error;
+    auto read = [&] (const std::string& text) { const auto p = readPresets (text, error); REQUIRE (p.size() == 1); return p[0]; };
+    auto old = [&] (const char* value) { return read (std::string ("ES3 preset\nname = Antigo\naliasing = ") + value + "\n").patch[P::Aliasing]; };
+    REQUIRE (old ("0.5") == 0.5f);                                 // quem nunca mexeu fica no padrao novo
+    REQUIRE (old ("0") == 0.0f);
+    REQUIRE (old ("0.8") == Approx (0.5));                         // 80% virou 50%
+    REQUIRE (old ("1") == Approx (0.65));                          // o antigo maximo, sem correcao nenhuma
+    REQUIRE (old ("0.4") == Approx (0.24));
+    REQUIRE (read ("ES3 preset\nformat = 2\naliasing = 0.8\n").patch[P::Aliasing] == 0.8f);        // ja na escala nova
+    REQUIRE (read ("ES3 preset\nname = Sem a linha\n").patch[P::Aliasing] == spec (P::Aliasing).def);
+    Preset p;
+    p.patch[P::Aliasing] = 0.9f;
+    REQUIRE (read (writePreset (p)).patch[P::Aliasing] == 0.9f);
+
+    // em um banco, cada preset tem a propria versao
+    const auto list = readPresets ("ES3 preset\nformat = 2\naliasing = 0.8\nES3 preset\naliasing = 0.8\n", error);
+    REQUIRE (list.size() == 2);
+    REQUIRE (list[0].patch[P::Aliasing] == 0.8f);
+    REQUIRE (list[1].patch[P::Aliasing] == Approx (0.5));
+}
+
+TEST_CASE ("Preset: conversoes da versao 1.0.0 recuperam a Digiwave original do ES2", "[presets][versoes][digiwaves]")
+{
+    std::string error;
+    auto read = [&] (const char* comment, int digiwave)
+    {
+        const auto p = readPresets ("ES3 preset\ncomment = " + std::string (comment) + "\nosc1_digiwave = " + std::to_string (digiwave) + "\n", error);
+        REQUIRE (p.size() == 1);
+        return p[0];
+    };
+    const char* converted = "Convertido de um preset do ES2 (.pst).";
+    float fm2 = 0;
+    REQUIRE (textToValue (P::Osc1Digi, "fm2", fm2));
+    const auto a = read (converted, (int) fm2);                                 // "fm2" substituia a onda 7 do ES2
+    REQUIRE (a.digiwaves[0] == DigiwaveRef { kEs2Bank, es2DigiwaveNames()[7] });
+    REQUIRE (a.patch.i (P::Osc1Digi) == nativeForEs2 (7) + 1);
+    REQUIRE (read (converted, 1).digiwaves[0] == DigiwaveRef { kEs2Bank, "sine" });
+    REQUIRE (read ("Som feito no ES3", (int) fm2).digiwaves[0].bank.empty());         // presets comuns nao mudam
+    REQUIRE (read ("Som feito no ES3", (int) fm2).patch[P::Osc1Digi] == fm2);
 }
 
 TEST_CASE ("Preset: arquivos invalidos sao recusados com explicacao", "[presets]")
@@ -143,6 +191,7 @@ TEST_CASE ("Conversor do ES2: valores e unidades", "[presets][pst]")
     b[7] = -12; b[8] = 3; b[10] = 104; b[15] = 1; b[20] = 55;
     b[24] = 1; b[25] = 0.3f; b[26] = 4; b[30] = 1; b[31] = 1; b[36] = -7.5f; b[145] = 1;
     b[87] = -250; b[89] = 5; b[90] = 5; b[91] = -17; b[92] = 2;
+    b[11] = 0; b[16] = 44; b[21] = 250;
     b[93] = 40; b[97] = 4; b[94] = 170; b[95] = 1; b[96] = 2;
     b[98] = 90; b[103] = 9; b[99] = 330; b[100] = 625; b[101] = 0.25f; b[102] = 110; b[104] = 0.5f;
     b[107] = -625;
@@ -167,6 +216,8 @@ TEST_CASE ("Conversor do ES2: valores e unidades", "[presets][pst]")
     CHECK (valueToText (P::DistAmount, p[P::DistAmount]) == "10.0 dB"); CHECK (p.on (P::DistHard)); CHECK (p[P::DistTone] == 0);
     CHECK (p.i (P::ModFxType) == 2); CHECK (p[P::ModFxSpeed] == 1); CHECK (p[P::ModFxIntensity] == Approx (0.4));
     CHECK (valueToText (P::VecLoopRate, p[P::VecLoopRate]) == "2 bars"); CHECK (p.i (P::VecLoopCount) == 11); CHECK (p.i (P::VecLoop) == 2);
+    CHECK (r.preset.digiwaves[0] == DigiwaveRef { kEs2Bank, "sine" }); CHECK (r.preset.digiwaves[1] == DigiwaveRef { kEs2Bank, "orgn3" });
+    CHECK (r.preset.digiwaves[2] == DigiwaveRef { kEs2Bank, "iron2" }); CHECK (p.i (P::Osc2Digi) == nativeForEs2 (44) + 1);
     CHECK (p[P::VecTimeScale] == 1); CHECK (p.i (P::VecCurve) == 7); CHECK (p.i (P::CtrlA) == 71); CHECK (p.i (P::CtrlB) == 21);
 }
 
@@ -191,7 +242,7 @@ TEST_CASE ("Conversor do ES2: Router, avisos e itens sem equivalente", "[presets
     CHECK (slot (3, P::RTarget) == 0);
     CHECK (slot (4, P::RVia) == (float) (int) Source::Env1);
     CHECK (slot (5, P::RTarget) == 0);
-    CHECK (mentions (r, "Diversity")); CHECK (mentions (r, "Router 3")); CHECK (mentions (r, "Router 5")); CHECK (mentions (r, "Digiwaves"));
+    CHECK (mentions (r, "Diversity")); CHECK (mentions (r, "Router 3")); CHECK (mentions (r, "Router 5")); CHECK (mentions (r, es2DigiwaveNames()[41]));
     CHECK_FALSE (mentions (r, "Router 1:")); CHECK_FALSE (mentions (r, "Router 6"));
     CHECK (convert (PstBuilder()).notes.empty());                          // um preset simples converte sem ressalvas
 
@@ -237,6 +288,99 @@ TEST_CASE ("Conversor do ES2: pontos do vetor e posicoes paradas", "[presets][ps
     b[140] = 3; b[135] = 1;                         // Solo Point: vale a posicao do ponto selecionado
     p = convert (b).preset.patch;
     CHECK (p[P::point (3, P::PtMixX)] == 0.9f); CHECK (p[P::point (3, P::PtPadX)] == 0.7f); CHECK (p[P::point (0, P::PtMixX)] == 0);
+}
+
+TEST_CASE ("Gravacao em .pst: o arquivo gerado e lido de volta com os mesmos valores", "[presets][pst]")
+{
+    Random rng (11);
+    for (int t = 0; t < 60; ++t)
+    {
+        Preset a;
+        a.name = "Ida e volta";
+        if (t > 0) for (int i = 0; i < kNumParams; ++i) a.patch[i] = fromNormalised (spec (i), rng.uni());
+        for (int o = 0; o < kNumOscs; ++o)
+        {
+            const int number = (int) (rng.next() % 100);
+            a.digiwaves[(size_t) o] = { kEs2Bank, es2DigiwaveNames()[(size_t) number] };
+            a.patch[P::osc (o, P::ODigi)] = (float) (nativeForEs2 (number) + 1);
+            auto& wave = a.patch[P::osc (o, P::OWave)];
+            if (wave < (o == 0 ? kOsc1ContinuousStart : kOsc23ContinuousStart)) wave = std::round (wave);      // posicoes fixas do botao
+        }
+        // o que o ES2 nao guarda: valores proprios do ES3 ou sem efeito
+        auto& p = a.patch;
+        p[P::Aliasing] = spec (P::Aliasing).def; p[P::VecLoopSmooth] = spec (P::VecLoopSmooth).def;
+        p[P::Transpose] = 0;
+        p[P::point (0, P::PtTime)] = 0;
+        for (int i : { (int) P::VecSelected, (int) P::VecSustain, (int) P::VecLoop }) p[i] = std::min (p[i], p[P::VecCount]);
+        for (int r = 0; r < kNumRouters; ++r)
+        {
+            if (p.i (P::router (r, P::RSource)) == 0) p[P::router (r, P::RSource)] = 1;
+            if (p.i (P::router (r, P::RVia)) == (int) Source::Max) p[P::router (r, P::RVia)] = 0;      // conferido a parte, abaixo
+        }
+        for (int i : { (int) P::Lfo2Rate, (int) P::VecLoopRate }) if (p[i] < 0) p[i] = -positionFromSyncIndex (syncIndexFromPosition (-p[i]));      // valores de compasso
+        for (int e : { 2, 3 }) if (auto& hold = p[P::env23 (e, P::ESusTime)]; std::fabs (hold) < 0.012f) hold = 0;      // sustentacao infinita
+        const int mode = p.i (P::VecMode);
+        if (p.on (P::VecSolo)) for (int f = P::PtMixX; f <= P::PtPadY; ++f)       // com Solo Point, a posicao parada e a do ponto escolhido
+            if (! (f <= P::PtMixY ? mode == 1 || mode == 3 : mode >= 2)) p[P::point (0, f)] = p[P::point (p.i (P::VecSelected) - 1, f)];
+
+        std::vector<std::string> notes;
+        std::string error;
+        const auto bytes = exportEs2 (a, notes);
+        PstFile file;
+        Es2Import back;
+        REQUIRE (readPst (bytes.data(), bytes.size(), file, error));
+        REQUIRE (file.values.size() == 189);
+        REQUIRE (file.points.size() == 15);
+        REQUIRE (file.chunks.size() == 2);
+        REQUIRE (convertEs2 (file, "Ida e volta", back, error));
+        REQUIRE (notes.empty());
+        REQUIRE (back.preset.digiwaves == a.digiwaves);
+        for (int i = 0; i < kNumParams; ++i)
+        {
+            INFO ("sorteio " << t << ", " << spec (i).id << ": " << p[i] << " -> " << back.preset.patch[i]);
+            REQUIRE (toNormalised (spec (i), back.preset.patch[i]) == Approx (toNormalised (spec (i), p[i])).margin (0.002));
+        }
+    }
+
+    // "via Max" nao existe no ES2: a linha recebe a intensidade fixa equivalente
+    for (bool inverted : { false, true })
+    {
+        Preset a;
+        auto& q = a.patch;
+        q[P::router (4, P::RSource)] = (float) (int) Source::Lfo1; q[P::router (4, P::RTarget)] = (float) (int) Target::Pan;
+        q[P::router (4, P::RVia)] = (float) (int) Source::Max;     q[P::router (4, P::RInv)] = inverted ? 1.0f : 0.0f;
+        q[P::router (4, P::RInt)] = 0.2f;                          q[P::router (4, P::RViaInt)] = 0.7f;
+        std::vector<std::string> none;
+        std::string error;
+        const auto bytes = exportEs2 (a, none);
+        PstFile file;
+        Es2Import back;
+        REQUIRE (readPst (bytes.data(), bytes.size(), file, error));
+        REQUIRE (convertEs2 (file, "Max", back, error));
+        CHECK (back.preset.patch.i (P::router (4, P::RVia)) == 0);
+        CHECK (back.preset.patch[P::router (4, P::RInt)] == Approx (inverted ? 0.2f : 0.7f));
+    }
+
+    // o que so o ES3 tem e aproximado, com aviso
+    Preset p;
+    p.patch[P::Osc1Wave] = 0;
+    p.patch[P::Osc1Digi] = 5;
+    p.patch[P::Transpose] = spec (P::Transpose).max;
+    p.patch[P::Osc2Coarse] = 36;
+    std::vector<std::string> notes;
+    exportEs2 (p, notes);
+    REQUIRE (notes.size() == 2);
+}
+
+TEST_CASE ("Mensagens nos dois idiomas", "[presets][idioma]")
+{
+    std::string pt, en;
+    readPresets ("", pt);
+    languageSetting() = Language::English;
+    readPresets ("", en);
+    languageSetting() = Language::Portuguese;
+    REQUIRE (pt != en);
+    REQUIRE (en == "The file is empty.");
 }
 
 TEST_CASE ("RND: respeita o grupo, os limites e os parametros protegidos", "[presets][rnd]")

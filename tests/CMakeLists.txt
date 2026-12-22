@@ -18,6 +18,7 @@ add_executable(es3_core_tests
     ModulationTests.cpp
     EffectsTests.cpp
     QualityTests.cpp
+    DigiwaveTests.cpp
     PresetTests.cpp
     FactoryTests.cpp)
 target_link_libraries(es3_core_tests PRIVATE es3_core Catch2::Catch2WithMain)

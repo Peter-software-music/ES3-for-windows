@@ -20,6 +20,13 @@ struct Es2Import
 // "name" e o nome dado ao preset (normalmente, o do arquivo).
 bool convertEs2 (const PstFile&, const std::string& name, Es2Import& out, std::string& error);
 
+// O caminho contrario: um arquivo .pst na variante mais recente (Macs com processador Intel ou Apple). "notes" lista o
+// que o ES2 nao tem ou so consegue aproximar. O formato foi deduzido de arquivos publicos; nao foi conferido no Logic.
+std::vector<std::uint8_t> exportEs2 (const Preset&, std::vector<std::string>& notes);
+
+// Presets convertidos pela versao 1.0.0 guardavam so a onda substituta; aqui o numero original e recuperado dela.
+void recoverEs2Digiwaves (Preset&);
+
 // Nome do parametro "n" do ES2 (posicao n + 1 do arquivo); vazio se desconhecido.
 std::string es2ParameterName (int n);
 

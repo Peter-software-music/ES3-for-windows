@@ -23,6 +23,8 @@ struct DigiwaveSource                       // um ciclo descrito pelos harmonico
     std::array<double, (size_t) kDigiHarmonics + 1> c {}, s {};      // cosseno e seno de cada harmonico
 };
 
+const std::vector<DigiwaveSource>& nativeDigiwaves();        // as 100 ondas proprias do ES3
+
 class DigiwaveBank
 {
 public:

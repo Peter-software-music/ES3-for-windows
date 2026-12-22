@@ -29,9 +29,12 @@ include(cmake/CompilerFlags.cmake)
 # ------------------------------------------------------------------ nucleo: motor, parametros e presets (sem JUCE)
 add_library(es3_core STATIC
     src/params/Parameters.cpp
+    src/params/Language.h
     src/params/Parameters.h
     src/dsp/BandLimited.cpp
     src/dsp/BandLimited.h
+    src/dsp/DigiwaveImport.cpp
+    src/dsp/DigiwaveImport.h
     src/dsp/Digiwaves.cpp
     src/dsp/Digiwaves.h
     src/presets/Es2Import.cpp

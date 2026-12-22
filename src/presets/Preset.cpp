@@ -3,12 +3,16 @@
 #include <charconv>
 #include <cstdio>
 
+#include "../params/Language.h"
+#include "Es2Import.h"
+
 namespace es3
 {
 
 namespace
 {
 constexpr const char* kHeader = "ES3 preset";
+constexpr int kFormat = 2;
 
 std::string trimmed (const std::string& s)
 {
@@ -37,17 +41,32 @@ bool parse (const std::string& s, float& v)
 }
 }
 
+float aliasingFromVersion1 (float v)
+{
+    if (v == 0.5f) return 0.5f;
+    if (v < 0.5f) return 0.6f * v;
+    return v < 0.8f ? 0.3f + (v - 0.5f) * (2.0f / 3.0f) : std::min (1.0f, 0.5f + (v - 0.8f) * 0.75f);
+}
+
 std::string writePreset (const Preset& p, bool onlyChanged)
 {
     std::string out = std::string (kHeader) + "\n";
     auto line = [&] (const std::string& key, const std::string& value) { out += key + " = " + singleLine (value) + "\n"; };
+    line ("format", std::to_string (kFormat));
     line ("name", p.name);
+    if (! p.englishName.empty()) line ("name_en", p.englishName);
     line ("category", p.category);
     if (! p.author.empty())  line ("author", p.author);
     if (! p.comment.empty()) line ("comment", p.comment);
     for (int i = 0; i < kNumParams; ++i)
         if (! onlyChanged || p.patch[i] != spec (i).def)
             line (spec (i).id, number (p.patch[i]));
+    for (int o = 0; o < kNumOscs; ++o)
+        if (const auto& d = p.digiwaves[(size_t) o]; ! d.bank.empty())
+        {
+            line ("osc" + std::to_string (o + 1) + "_digiwave_bank", d.bank);
+            line ("osc" + std::to_string (o + 1) + "_digiwave_name", d.wave);
+        }
     for (const auto& [key, value] : p.unknown) line (key, value);
     return out;
 }
@@ -55,6 +74,15 @@ std::string writePreset (const Preset& p, bool onlyChanged)
 std::vector<Preset> readPresets (const std::string& text, std::string& error)
 {
     std::vector<Preset> list;
+    int format = 1;
+    bool hasAliasing = false;
+    auto finish = [&]                       // chamado ao fim de cada preset
+    {
+        if (list.empty() || format >= 2) return;
+        auto& p = list.back();
+        if (hasAliasing) p.patch[P::Aliasing] = aliasingFromVersion1 (p.patch[P::Aliasing]);
+        recoverEs2Digiwaves (p);
+    };
     size_t start = 0;
     if (text.rfind ("\xEF\xBB\xBF", 0) == 0) start = 3;            // marca UTF-8 do Bloco de Notas
     int lineNumber = 0;
@@ -65,37 +93,54 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
         start = end + 1;
         ++lineNumber;
         if (line.empty() || line[0] == '#') continue;
-        if (line == kHeader) { list.emplace_back(); continue; }
+        if (line == kHeader)
+        {
+            finish();
+            list.emplace_back();
+            format = 1;
+            hasAliasing = false;
+            continue;
+        }
         if (list.empty())
         {
-            error = "Este arquivo não é um preset do ES3.";
+            error = tr ("Este arquivo não é um preset do ES3.", "This file is not an ES3 preset.");
             return {};
         }
         const auto eq = line.find ('=');
         if (eq == std::string::npos)
         {
-            error = "Linha " + std::to_string (lineNumber) + " inválida: " + line;
+            error = tr ("Linha inválida (", "Invalid line (") + std::to_string (lineNumber) + "): " + line;
             return {};
         }
         const std::string key = trimmed (line.substr (0, eq)), value = trimmed (line.substr (eq + 1));
         auto& p = list.back();
         if (key == "name") p.name = value;
+        else if (key == "format") { float v = 1.0f; parse (value, v); format = (int) v; }
+        else if (key == "name_en") p.englishName = value;
         else if (key == "category") p.category = value;
         else if (key == "author") p.author = value;
         else if (key == "comment") p.comment = value;
+        else if (key.size() == 18 && key.rfind ("osc", 0) == 0 && key[3] >= '1' && key[3] < '1' + kNumOscs && key.compare (4, 10, "_digiwave_") == 0)
+        {
+            auto& d = p.digiwaves[(size_t) (key[3] - '1')];
+            if (key.compare (14, 4, "bank") == 0) d.bank = value;
+            else if (key.compare (14, 4, "name") == 0) d.wave = value;
+        }
         else if (const int i = findParam (key); i >= 0)
         {
+            hasAliasing |= i == P::Aliasing;
             float v = 0.0f;
             if (parse (value, v) || textToValue (i, value, v)) p.patch[i] = constrain (spec (i), v);
             else
             {
-                error = "Valor inválido na linha " + std::to_string (lineNumber) + ": " + line;
+                error = tr ("Valor inválido na linha ", "Invalid value in line ") + std::to_string (lineNumber) + ": " + line;
                 return {};
             }
         }
         else p.unknown.emplace_back (key, value);
     }
-    if (list.empty()) error = "O arquivo está vazio.";
+    finish();
+    if (list.empty()) error = tr ("O arquivo está vazio.", "The file is empty.");
     return list;
 }
 

@@ -1,6 +1,7 @@
 // Presets do ES3 em texto puro (extensao .es3). Independente do JUCE, para ser testado isoladamente.
 //
 //   ES3 preset
+//   format = 2
 //   name = Nome do som
 //   category = Baixos
 //   osc1_wave = 2.0
@@ -8,8 +9,10 @@
 //
 // Linhas de parametros usam os IDs estaveis da tabela. Parametros ausentes ficam no valor padrao.
 // Chaves desconhecidas (de uma versao futura, por exemplo) sao preservadas e gravadas de volta.
+// Arquivos da versao 1.0.0 nao tem a linha "format"; ao serem lidos, o ajuste de Aliasing passa para a escala nova.
 #pragma once
 
+#include <array>
 #include <string>
 #include <utility>
 #include <vector>
@@ -19,10 +22,21 @@
 namespace es3
 {
 
+// De onde vem a Digiwave de um oscilador. Banco vazio = ondas nativas, e o parametro oscN_digiwave basta.
+struct DigiwaveRef
+{
+    std::string bank;       // kEs2Bank, ou a pasta dentro de Documentos\ES3\Digiwaves
+    std::string wave;       // nome da onda: continua valendo mesmo que a ordem dos arquivos mude
+    bool operator== (const DigiwaveRef&) const = default;
+};
+constexpr const char* kEs2Bank = "es2";       // as 100 ondas do ES2, quando importadas pelo usuario
+
 struct Preset
 {
     std::string name, category, author, comment;
+    std::string englishName;                                    // so nos presets de fabrica
     Patch patch;
+    std::array<DigiwaveRef, (size_t) kNumOscs> digiwaves;
     std::vector<std::pair<std::string, std::string>> unknown;
 };
 
@@ -30,5 +44,8 @@ std::string writePreset (const Preset&, bool onlyChanged = false);
 
 // Le um arquivo com um ou mais presets. Devolve lista vazia e preenche "error" se o texto nao for do ES3.
 std::vector<Preset> readPresets (const std::string& text, std::string& error);
+
+// Aliasing da versao 1.0.0 na escala atual: 80% virou 50%, e quem nunca mexeu continua no padrao.
+float aliasingFromVersion1 (float);
 
 } // namespace es3
