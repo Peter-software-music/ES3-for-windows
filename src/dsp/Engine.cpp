@@ -17,7 +17,6 @@ void Engine::prepare (double sampleRate)
     for (auto& b : shared.banks) if (b == nullptr) b = &DigiwaveBank::native();      // constroi as tabelas aqui, fora do thread de audio
     shared.kernel.setAliasing (target[P::Aliasing]);
     effects.prepare (fs);
-    fastSine (0.0);
     paramTable();
     targetNames();
     reset();
@@ -145,6 +144,9 @@ void Engine::updateShared()
 
     const float upwards = target[P::BendUp], downwards = target[P::BendDown] < 0.0f ? upwards : target[P::BendDown];
     shared.bend = bendNow * (bendNow >= 0.0f ? upwards : downwards);
+    shared.lfo1Hz = lfoRateHz (p[(size_t) P::Lfo1Rate]);
+    const float analog = p[(size_t) P::Analog];
+    shared.analogCut = analog > 0.0f ? tuning::analogCutoff * std::cbrt (analog * analog) : 0.0f;
 
     // ---- osciladores
     // desligado, um oscilador tambem deixa de alimentar o FM e o Ring; so o relogio do sync continua

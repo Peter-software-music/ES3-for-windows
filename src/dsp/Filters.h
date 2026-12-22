@@ -12,7 +12,7 @@ namespace es3
 // gravacoes de referencia (3o harmonico em torno de -38 dB).
 struct Overdrive
 {
-    static F4 saturate (F4 x)        { return F4 (2.0f) * fastTanh (F4 (0.5f) * x); }
+    static ES3_INLINE F4 saturate (F4 x)        { return F4 (2.0f) * fastTanh (F4 (0.5f) * x); }
     static float gain (float drive)  { return fastExp2 (drive * 5.3f); }             // ate +32 dB
     static float level (float gain)  { return 1.0f / (1.0f + 0.7f * (1.0f - 1.0f / gain)); }
 };
@@ -29,7 +29,7 @@ struct Filter1
 
     F4 s1, s2;
 
-    F4 process (F4 x, F4 g, F4 k, Filter1Mode mode)
+    ES3_INLINE F4 process (F4 x, F4 g, F4 k, Filter1Mode mode)
     {
         const F4 kEff = k + F4 (0.09f) * s1 * s1;             // limita a auto-oscilacao, como um circuito
         const F4 a1 = F4 (1.0f) / (F4 (1.0f) + g * (g + kEff));
@@ -60,7 +60,7 @@ struct Filter2
     F4 s[4];
 
     // slope: 0 = 12 dB, 1 = 18 dB, 2 = 24 dB
-    F4 process (F4 x, F4 g, F4 k, F4 inputGain, int slope)
+    ES3_INLINE F4 process (F4 x, F4 g, F4 k, F4 inputGain, int slope)
     {
         // uma divisao so para as duas necessarias: 1 / (1 + g) e 1 / (1 + k G^4), com G = g / (1 + g)
         const F4 h = F4 (1.0f) + g, h2 = h * h, h4 = h2 * h2, g2 = g * g, g4 = g2 * g2;

@@ -7,25 +7,27 @@ namespace es3
 static constexpr float kSineLevel = 0.77f;
 static constexpr float kNoisePeak = 0.54f;      // ruido uniforme com valor eficaz de 0,31
 
-static double wrap01 (double x)                 // parte fracionaria, tambem para valores negativos
+static ES3_INLINE double wrap01 (double x)                 // parte fracionaria, tambem para valores negativos
 {
     x -= (double) (std::int64_t) x;
     return x < 0.0 ? x + 1.0 : x;
 }
 
+// Pronta desde a abertura do programa: uma tabela criada no primeiro uso seria conferida a cada amostra.
+static constexpr int kSineSize = 2048;
+static const auto sineTable = []
+{
+    std::array<float, (size_t) kSineSize + 1> t {};
+    for (int i = 0; i <= kSineSize; ++i) t[(size_t) i] = (float) std::sin (2.0 * kPi * i / kSineSize);
+    return t;
+}();
+
 float fastSine (double phase)
 {
-    constexpr int size = 2048;
-    static const auto table = []
-    {
-        std::array<float, size + 1> t {};
-        for (int i = 0; i <= size; ++i) t[(size_t) i] = (float) std::sin (2.0 * kPi * i / size);
-        return t;
-    }();
-    const double x = wrap01 (phase) * size;
-    const int i = std::min ((int) x, size - 1);
+    const double x = wrap01 (phase) * kSineSize;
+    const int i = std::min ((int) x, kSineSize - 1);
     const float f = (float) (x - i);
-    return table[(size_t) i] + (table[(size_t) i + 1] - table[(size_t) i]) * f;
+    return sineTable[(size_t) i] + (sineTable[(size_t) i + 1] - sineTable[(size_t) i]) * f;
 }
 
 OscillatorBank::Wave OscillatorBank::waveFor (int osc, float v)

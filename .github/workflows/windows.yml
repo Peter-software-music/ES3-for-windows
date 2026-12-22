@@ -94,7 +94,7 @@ jobs:
             }
           }
           "ES3_COMPILADOR=Visual Studio $(& $vswhere -latest -property catalog_productDisplayVersion)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
-          "ES3_SISTEMA=$((Get-CimInstance Win32_OperatingSystem).Caption), versao $([Environment]::OSVersion.Version)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "ES3_SISTEMA=$((Get-CimInstance Win32_OperatingSystem).Caption), versao $([Environment]::OSVersion.Version), processador $(@(Get-CimInstance Win32_Processor)[0].Name.Trim())" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           "CCACHE_DIR=$env:GITHUB_WORKSPACE\.ccache" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           "CCACHE_MAXSIZE=500M" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
           "CCACHE_COMPILERCHECK=content" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
@@ -133,6 +133,21 @@ jobs:
         run: |
           & (Get-ChildItem -Recurse build/tests -Filter es3_measure.exe).FullName | Tee-Object reports/medicoes.log
           & (Get-ChildItem -Recurse build/tests -Filter es3_snapshot.exe).FullName "$env:GITHUB_WORKSPACE/reports/fotos" | Out-Host
+
+      - name: Comparar com versoes anteriores (temporario)
+        continue-on-error: true
+        run: |
+          foreach ($c in $env:ANTERIOR_COMMIT, "c2af89a21c17c27b491b65aee072176702852b95") {
+            git fetch --depth 1 origin $c
+            git worktree add --detach "$env:RUNNER_TEMP/v-$c" $c | Out-Null
+            cmake -S "$env:RUNNER_TEMP/v-$c" -B "$env:RUNNER_TEMP/b-$c" -G Ninja -DCMAKE_BUILD_TYPE=Release -DES3_BUILD_PLUGIN=OFF "-DES3_CATCH2_PATH=$env:GITHUB_WORKSPACE/external/Catch2" | Out-Null
+            cmake --build "$env:RUNNER_TEMP/b-$c" --target es3_measure | Out-Null
+          }
+          $atual = (Get-ChildItem -Recurse build/tests -Filter es3_measure.exe).FullName
+          foreach ($vez in 1..3) {
+            foreach ($c in $env:ANTERIOR_COMMIT, "c2af89a21c17c27b491b65aee072176702852b95") { "COMPARAR $vez $($c.Substring(0,7))"; & "$env:RUNNER_TEMP/b-$c/tests/es3_measure.exe" | Select-String "vozes|idem" }
+            "COMPARAR $vez atual"; & $atual | Select-String "vozes"
+          }
 
       - name: Montar o instalador e o pacote portatil
         run: ./tools/empacotar.ps1
@@ -223,12 +238,12 @@ jobs:
             fi
             gh api -X DELETE "repos/$GH_REPO/releases/$id"
           done
-          mkdir -p registros/fotos && cp -r dist/Fotos/. registros/fotos/ 2> /dev/null || true
+          docs="$GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/docs"
           (cd registros && zip -qr "../ES3-$versao-Registros-dos-testes.zip" .)
           {
             echo "Sintetizador gratuito inspirado no ES2 clássico do Logic Pro, para Windows 10 e 11 de 64 bits: plugin VST3 e programa independente."
             echo
-            awk '/^## /{n++} n==1' registros/reports/NOVIDADES.md | sed '1s/.*/## Novidades/'
+            awk '/^## /{n++} n==1' registros/reports/NOVIDADES.md | sed "1s/.*/## Novidades/; s#](\([A-Z-]*\.md\)#]($docs/\1#g" | sed -z 's/\n  \([^ ]\)/ \1/g'
             echo
             echo "## Como instalar"
             echo
@@ -237,7 +252,7 @@ jobs:
             echo "3. Se já houver um ES3 no computador, escolha *Atualizar*: presets, Digiwaves e projetos continuam no lugar."
             echo "4. No FL Studio: *Options* > *Manage plugins* > *Find installed plugins*."
             echo
-            echo "[Passo a passo completo e solução de problemas]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/docs/INSTALACAO.md) · [Abrir presets do ES2 (.pst)]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/docs/PRESETS.md) · [Limitações conhecidas]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/docs/LIMITACOES.md)"
+            echo "[Passo a passo completo e solução de problemas]($docs/INSTALACAO.md) · [Abrir presets do ES2 (.pst)]($docs/PRESETS.md) · [Usar as Digiwaves do ES2]($docs/DIGIWAVES.md) · [Limitações conhecidas]($docs/LIMITACOES.md)"
             echo
             echo "## Outros arquivos"
             echo

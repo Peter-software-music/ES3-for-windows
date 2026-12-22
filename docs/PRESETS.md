@@ -1,5 +1,32 @@
 # Presets
 
+## O menu
+
+Clique no nome do preset, no alto da janela:
+
+| Parte | Conteúdo |
+|---|---|
+| **Factory Presets** | os 83 sons que acompanham o ES3, separados por assunto (Sync, FM, Ring, Envelopes…) |
+| suas pastas | cada pasta importada ou criada vira **uma aba com o nome dela**; o que havia dentro fica dentro |
+| Salvar | *Salvar como .es3…* e *Salvar como .pst (Logic)…* |
+| Soundbanks | criar, guardar o som atual, exportar e importar |
+| Importar | uma pasta, ou arquivos e ZIP |
+| outros | mostrar a pasta, copiar e colar o som, voltar ao som inicial, tamanho da janela |
+
+As setas ◀ ▶ percorrem a lista inteira, na ordem do menu.
+
+## A pasta no Windows
+
+Os seus presets ficam em `Documentos\ES3\Presets`, e o menu é um espelho dela. Criar, renomear, mover ou apagar pastas e arquivos pelo
+Explorador muda o menu em cerca de dois segundos. Podem ser deixados ali arquivos `.es3`, `.es3bank` e também `.pst`, que são convertidos ao
+abrir.
+
+## Soundbanks
+
+Um soundbank é uma pasta de presets com um nome. *Criar soundbank…* cria a aba; *Guardar o som atual em* acrescenta sons a ela. *Exportar*
+grava tudo em **um arquivo `.es3bank`**, que qualquer pessoa com o ES3 pode arrastar para a janela para receber a mesma aba. As Digiwaves
+importadas não vão junto: só os nomes delas.
+
 ## Formato do ES3 (`.es3`)
 
 É um arquivo de texto, uma linha por parâmetro. Só o que difere do padrão precisa aparecer:
@@ -15,18 +42,18 @@ env3_release = 250 ms
 
 - Os IDs estão em [PARAMETROS.md](PARAMETROS.md). O valor pode ser um número cru ou o texto que o painel mostra (`30%`, `1/16`, `800 Hz`).
 - Linhas com IDs desconhecidos são **guardadas** e gravadas de volta: um preset de uma versão futura não perde dados.
+- Uma Digiwave importada aparece como `osc1_digiwave_bank` (a pasta) e `osc1_digiwave_name`.
 - Um `.es3bank` é uma sequência de presets no mesmo arquivo.
-- Os seus ficam em `Documentos\ES3\Presets`. Cada subpasta vira uma categoria no menu.
 
-O ES3 vem com **83 presets próprios** em 11 categorias, em `resources/presets/fabrica.es3bank`. Nenhum foi copiado do ES2.
+Os **83 presets próprios** estão em `resources/presets/fabrica.es3bank`. Nenhum foi copiado do ES2.
 
 ## Presets originais do ES2 (`.pst`)
 
 O ES3 **abre e converte** presets do ES2 gravados pelo Logic ou pelo GarageBand:
 
-- **um ou alguns arquivos:** menu ▾ do cabeçalho > *Abrir preset do ES2 (.pst)…*, ou arraste os arquivos para a janela;
-- **uma pasta inteira:** menu ▾ > *Converter uma pasta de presets do ES2…*. Os sons aparecem em *Meus presets*, separados por
-  subpasta. Repetir a conversão não duplica nem sobrescreve nada que você tenha alterado.
+- **um arquivo:** menu > *Abrir preset…*, ou arraste-o para a janela;
+- **uma pasta ou um ZIP:** arraste para a janela, ou menu > *Importar uma pasta de presets…*. Tudo aparece em **uma aba com o nome da pasta**,
+  com as subpastas dentro. Repetir a importação não duplica nem sobrescreve nada que você tenha alterado.
 
 No Mac, os presets salvos pelo usuário costumam ficar em `~/Music/Audio Music Apps/Plug-In Settings/ES2`. O ES3 não traz presets da
 Apple; use apenas arquivos que você tem o direito de usar.
@@ -35,16 +62,27 @@ Apple; use apenas arquivos que você tem o direito de usar.
 
 O som convertido é **o mais próximo que o ES3 consegue**, não uma cópia idêntica. Conferido com 257 arquivos `.pst` públicos, só para
 análise (eles não acompanham o projeto): todos abriram e produziram som. Destes, 155 converteram sem nenhuma ressalva e 102 com
-alguma, quase sempre (93) porque usam Digiwaves. Nenhum foi comparado de ouvido com o ES2 original.
+alguma. Em 91 desses 102 a única ressalva é o uso de Digiwaves, que deixa de existir quando as ondas do ES2 são importadas
+([como](DIGIWAVES.md)). Nenhum foi comparado de ouvido com o ES2 original.
 
 | Situação | O que o ES3 faz |
 |---|---|
-| Digiwaves | usa uma onda própria no lugar; o timbre muda |
+| Digiwaves | usa a onda original, se importada; senão, a nativa mais parecida |
 | Fontes "via" pouco usadas | usa a numeração deduzida e avisa |
 | Destino Diversity, posições surround, modo MIDI mono | não existem no ES3; avisa e ignora |
 | Parâmetro ausente em arquivos antigos | usa o valor padrão do ES2 |
 
 Os avisos aparecem na tela, acompanham o preset e ficam em `Documentos\ES3\Relatorios PST`, junto com **todos** os números do arquivo.
+
+### Salvar em `.pst`
+
+*Salvar como .pst (Logic)…* grava o som atual no formato do ES2, na variante dos Macs com processador Intel ou Apple. O caminho de ida e volta foi
+testado com os 257 arquivos públicos: exportar e abrir de novo **no ES3** devolve o mesmo som. **Falta conferir no Logic**, que não está
+disponível para o projeto; guarde sempre uma cópia em `.es3`.
+
+O que muda na exportação, porque o ES2 não tem equivalente: a transposição é somada à afinação dos osciladores, a ligação "via Max" vira uma
+intensidade fixa, Digiwaves nativas viram a do ES2 mais parecida, e o Aliasing, a qualidade e a descrição não são gravados. O ES3 avisa quando uma onda
+ou a afinação precisou ser trocada.
 
 ### Como o arquivo é organizado
 
@@ -129,7 +167,7 @@ Estas grades foram testadas contra os valores gravados nos 257 arquivos, e o ES3
 Quem programa presets procura volumes parecidos. Por isso, um erro sistemático no motor aparece como um grupo de presets alto ou
 baixo demais. Comparando o volume dos 257 sons convertidos com as características de cada um, foi possível corrigir o ganho da
 distorção, o nível das Digiwaves e a mistura dos filtros em paralelo, e confirmar a soma das vozes no unison. O que resta é uma
-variação de **3,6 dB** entre presets, sem ligação clara com nenhum recurso. É um indício de coerência, não uma prova de fidelidade.
+variação de **3,7 dB** entre presets, sem ligação clara com nenhum recurso. É um indício de coerência, não uma prova de fidelidade.
 
 ### Créditos
 

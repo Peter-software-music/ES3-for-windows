@@ -9,6 +9,17 @@
 namespace es3
 {
 
+// Valores escolhidos por aproximacao; o manual do ES2 descreve o efeito, mas nao publica numeros.
+namespace tuning
+{
+constexpr float voiceGain = 0.30f;          // folga para acordes
+constexpr float analogCents = 50.0f;        // desafinacao maxima do botao Analog
+constexpr float analogCutoff = 0.05f;       // desvio maximo do corte (em 10 oitavas)
+constexpr float unisonPan = 0.6f;
+constexpr float fmIndex = 8.0f;             // desvio de frequencia maximo do FM, em multiplos da nota
+constexpr float detuneCents = 1.0f;
+}
+
 // Uma linha do Router pronta para uso. Para alvos de afinacao, lo e hi ja estao em cents.
 struct Route
 {
@@ -30,6 +41,8 @@ struct Shared
     bool oscScaleRouted = false;                         // ha um "OscLScle" em uso no Router
     bool globalEnv1 = false;                             // ENV 1 nos modos Mono e Retrig
     double bend = 0.0;                                   // semitons
+    double lfo1Hz = 0.0;
+    float analogCut = 0.0f;                              // desvio maximo do corte dos filtros pelo botao Analog
     OscillatorBank::Wave waves[kNumOscs] {};
     BlepKernel kernel;
     float digiLimit = 0.6f;
@@ -41,7 +54,7 @@ struct Shared
     int soloPoint = 0;
 
     bool on (int i) const         { return p[(size_t) i] >= 0.5f; }
-    int integer (int i) const     { return (int) std::lround (p[(size_t) i]); }
+    int integer (int i) const     { const float v = p[(size_t) i]; return (int) (v + (v < 0.0f ? -0.5f : 0.5f)); }
     float operator[] (int i) const { return p[(size_t) i]; }
 };
 
@@ -107,6 +120,8 @@ private:
     VectorEnvelope vector;
     Random rng;
 
+    struct Tuned { double note = -1.0e9, hz = 0.0; };
+    Tuned tuned[kNumOscs];                              // ultima nota convertida em frequencia: a conta e cara e quase sempre se repete
     OscTargets oscTarget;
     FilterTargets filterTarget;
     struct Amp { float left = 0.0f, right = 0.0f, sine = 0.0f; };

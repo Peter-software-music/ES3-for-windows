@@ -4,7 +4,7 @@ namespace es3
 {
 
 // g = tan(pi * fc / fs), com o corte limitado a 47% da taxa de amostragem
-template <typename T> static T warp (T cutNorm, T invRate, T limit)
+template <typename T> static ES3_INLINE T warp (T cutNorm, T invRate, T limit)
 {
     const T hz = T (20.0f) * fastExp2 (T (10.0f) * lower (upper (cutNorm, T (-0.2f)), T (1.1f)));
     return fastTan (T (kPiF) * lower (hz * invRate, limit));

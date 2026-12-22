@@ -3,17 +3,6 @@
 namespace es3
 {
 
-// Valores escolhidos por aproximacao; o manual do ES2 descreve o efeito, mas nao publica numeros.
-namespace tuning
-{
-constexpr float voiceGain = 0.30f;          // folga para acordes
-constexpr float analogCents = 50.0f;        // desafinacao maxima do botao Analog
-constexpr float analogCutoff = 0.05f;       // desvio maximo do corte (em 10 oitavas)
-constexpr float unisonPan = 0.6f;
-constexpr float fmIndex = 8.0f;             // desvio de frequencia maximo do FM, em multiplos da nota
-constexpr float detuneCents = 1.0f;
-}
-
 void Voice::prepare (std::uint32_t seed)
 {
     rng = Random (seed);
@@ -176,8 +165,9 @@ void Voice::makeTargets (const Shared& s)
     {
         const float cents = s[P::osc (i, P::OFine)] * beat + mod ((Target) ((int) Target::Pitch1 + i))
                           + (i == 0 ? 0.0f : (i == 1 ? detune : -detune));
-        const double hz = noteToHz (common + s[P::osc (i, P::OCoarse)] + 0.01 * (double) cents);
-        oscTarget.inc[i] = std::min (std::max (hz / s.sampleRate, 1.0e-7), 0.49);
+        const double note = common + s[P::osc (i, P::OCoarse)] + 0.01 * (double) cents;
+        if (note != tuned[i].note) tuned[i] = { note, noteToHz (note) };
+        oscTarget.inc[i] = std::min (std::max (tuned[i].hz / s.sampleRate, 1.0e-7), 0.49);
     }
 
     // ------------------------------------------------------------------ formas de onda
@@ -218,7 +208,7 @@ void Voice::makeTargets (const Shared& s)
         oscTarget.level[i] = s.on (P::osc (i, P::OOn)) ? scale * clamp01 (w[i] / sum + mod ((Target) ((int) Target::Osc1Levl + i))) : 0.0f;
 
     // ------------------------------------------------------------------ filtros
-    const float drift = analog > 0.0f ? tuning::analogCutoff * std::cbrt (analog * analog) * info.randomCut : 0.0f;
+    const float drift = s.analogCut * info.randomCut;
     auto& f = filterTarget;
     f.on = s.on (P::FltOn);
     f.series = s.on (P::FltSeries);
@@ -247,7 +237,7 @@ void Voice::control (const Shared& s, int n)
     const float dt = (float) ((double) n / s.sampleRate);
 
     lfoAge += dt;
-    lfo1.advance ((double) lfoRateHz (s[P::Lfo1Rate]) * scaledTargetFactor (mod (Target::Lfo1Rate)) * dt);
+    lfo1.advance (s.lfo1Hz * scaledTargetFactor (mod (Target::Lfo1Rate)) * dt);
     const float attack1 = lerp (s[P::Env1AtkMax], s[P::Env1AtkMin], velocity) * 0.001f;
     env1.advance (attack1, s[P::Env1Dec] * 0.001f, s.on (P::Env1Release), dt);
     env2.advance (times (s, 2), dt);

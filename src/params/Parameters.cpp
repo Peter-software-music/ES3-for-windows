@@ -336,6 +336,7 @@ float pitchModCents (float intensity)
 // Manual do ES2: 0 = sem mudanca, +1 = multiplica por 10, -1 = multiplica por 0,04.
 float scaledTargetFactor (float m)
 {
+    if (m == 0.0f) return 1.0f;          // o caso comum: nada modula este destino
     m = std::clamp (m, -1.0f, 1.0f);
     return m >= 0.0f ? std::pow (10.0f, m) : std::pow (0.04f, -m);
 }

@@ -14,6 +14,7 @@ namespace
 // ---- os quatro quadros da pagina
 const Rect kSound { 14, 54, 332, 246 }, kLooks { 354, 54, 332, 246 }, kMouse { 14, 310, 332, 160 }, kFiles { 354, 310, 332, 160 };
 const Rect kTrack { 32, 187, 296, 8 }, kTranspose { 122, 230, 44, 11 }, kVoices { 122, 250, 44, 11 }, kLoad { 122, 270, 44, 11 };
+const Rect kGroove = kTrack.withSizeKeepingCentre (kTrack.getWidth(), 2.0f);       // a linha do trilho
 
 int countWaves (const DigiwaveLibrary::Folder& f)
 {
@@ -196,8 +197,8 @@ void AdvancedPage::drawBackdrop (Graphics& g)
     g.setColour (metal (0xfff4f8f9).withAlpha (0.8f)); g.fillRoundedRectangle (groove.translated (0.0f, one), 9);
     g.setColour (metal (0xff6d8892)); g.fillRoundedRectangle (groove, 9);
     g.setColour (metal (0xff9db2b9)); g.fillRoundedRectangle (groove.reduced (one), 9);
-    g.setColour (Colour (0xff10222a));
-    g.fillRect (px (Rect (kTrack.getX(), kTrack.getCentreY() - 1.0f, kTrack.getWidth(), 2.0f)));
+    g.setColour (darkSkin() ? look().glassRim : Colour (0xff10222a));
+    g.fillRect (px (kGroove));
     for (int i = 0; i <= 10; ++i)
     {
         const float tx = px.mid (kTrack.getX() + kTrack.getWidth() * 0.1f * (float) i);
@@ -269,6 +270,8 @@ void AdvancedPage::drawOptions (Graphics& g)
     text (g, say (line[0], line[1]), { 28, 128 }, 6.0f, ink (0xff3c5661), Face::Vector, Align::Left, 0.0f, 306);
 
     // ---- Aliasing, transposicao e vozes
+    g.setColour (look().value);
+    g.fillRect (Pixels (g) (kGroove.withWidth (kTrack.getWidth() * value (P::Aliasing))));
     sliderThumb (g, { kTrack.getX() + kTrack.getWidth() * value (P::Aliasing), kTrack.getCentreY() }, 7.0f);
     text (g, textOf (P::Aliasing), { 332, 170 }, 6.4f, ink (0xff10262f), Face::VectorBold, Align::Right);
     text (g, textOf (P::Transpose), kTranspose.getCentre(), 7.0f, col::lcdText, Face::Lcd, Align::Centre, 0.0f, kTranspose.getWidth() - 3.0f);

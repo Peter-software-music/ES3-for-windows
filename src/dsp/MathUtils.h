@@ -5,6 +5,14 @@
 #include <cmath>
 #include <cstdint>
 
+// Funcoes pequenas do caminho do audio. O compilador do Windows precisa da ordem explicita para embutir as que
+// trabalham com quatro valores (Simd.h); sem ela, cada soma passa pela memoria.
+#ifdef _MSC_VER
+ #define ES3_INLINE __forceinline
+#else
+ #define ES3_INLINE inline
+#endif
+
 namespace es3
 {
 
@@ -16,7 +24,7 @@ constexpr float  kPiF = 3.14159265358979323846f;
 constexpr int kTick = 16, kMaxTick = 32;
 
 // Qualidade do processamento. Os osciladores sao os mesmos nas tres, para o carater do som nao mudar.
-//   Draft: passo longo e filtros simplificados, para ocupar menos o processador;
+//   Draft: passo longo, para ocupar menos o processador;
 //   HQ: filtros, saturacao, FM e distorcao no dobro da taxa de amostragem.
 enum class Quality { Draft, Default, HQ };
 
