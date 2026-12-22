@@ -1,5 +1,7 @@
 # Compila, testa e empacota o ES3 em um Windows do GitHub.
-# Para publicar uma versao na pagina "Releases", inclua [publicar] na mensagem do commit.
+#
+# Publicar uma versao e uma decisao do dono do projeto, tomada pelo site: Actions > Windows > Run workflow, com a opcao
+# "Publicar" marcada. Enviar codigo nunca publica nada.
 name: Windows
 
 on:
@@ -7,6 +9,11 @@ on:
     branches: [ "**" ]
     paths-ignore: [ "docs/*.md", "README.md" ]
   workflow_dispatch:
+    inputs:
+      publicar:
+        description: "Publicar esta versao na pagina Releases"
+        type: boolean
+        default: false
 
 concurrency:
   group: windows-${{ github.ref }}
@@ -18,6 +25,8 @@ permissions:
 env:
   JUCE_COMMIT: ae9ad0d7bc5f7a96d11c69b23c1560132aadb99a      # JUCE 9.0.7
   CATCH2_COMMIT: 08092139210881f01a34e60c5f2fd6afa0ea4024    # Catch2 3.16.1
+  FREETYPE_COMMIT: 42608f77f20749dd6ddc9e0536788eaad70ea4b5  # FreeType 2.13.3
+  ANTERIOR_COMMIT: c8a19540fbb3dc6e07e320be1728e521a704776f  # ES3 1.0.0, para testar a atualizacao
   CCACHE_VERSION: 4.14.4
   CCACHE_SHA256: e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e
   PLUGINVAL_VERSION: v1.0.4
@@ -49,6 +58,13 @@ jobs:
           repository: catchorg/Catch2
           ref: ${{ env.CATCH2_COMMIT }}
           path: external/Catch2
+
+      - name: Obter o FreeType (versao fixada)
+        uses: actions/checkout@v7
+        with:
+          repository: freetype/freetype
+          ref: ${{ env.FREETYPE_COMMIT }}
+          path: external/freetype
 
       - name: Recuperar compilacoes anteriores
         uses: actions/cache/restore@v6
@@ -91,6 +107,7 @@ jobs:
           -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           -DES3_JUCE_PATH="$env:GITHUB_WORKSPACE/external/JUCE"
           -DES3_CATCH2_PATH="$env:GITHUB_WORKSPACE/external/Catch2"
+          -DES3_FREETYPE_PATH="$env:GITHUB_WORKSPACE/external/freetype"
 
       - name: Compilar o VST3, o programa independente e os testes
         run: |
@@ -120,6 +137,17 @@ jobs:
       - name: Montar o instalador e o pacote portatil
         run: ./tools/empacotar.ps1
 
+      # O mesmo roteiro que gerou o instalador da 1.0.0, com arquivos de mentira dentro
+      - name: Montar o instalador da versao anterior
+        run: |
+          git fetch --depth 1 origin $env:ANTERIOR_COMMIT
+          cmd /c "git show ${env:ANTERIOR_COMMIT}:installer/ES3.iss > installer\anterior.iss"
+          New-Item -ItemType Directory -Force anterior/VST3/ES3.vst3/Contents/x86_64-win, anterior/Standalone | Out-Null
+          Set-Content anterior/VST3/ES3.vst3/Contents/x86_64-win/ES3.vst3 "plugin da versao 1.0.0"
+          Set-Content anterior/Standalone/ES3.exe "programa da versao 1.0.0"
+          & $env:ES3_ISCC /Qp /DVersao=1.0.0 "/DOrigem=$PWD\anterior" "/O$PWD\anterior" installer\anterior.iss | Out-Host
+          exit $LASTEXITCODE
+
       - name: Validar o VST3 com o pluginval (rigor 10)
         run: |
           $p = Start-Process "$env:RUNNER_TEMP/pluginval/pluginval.exe" -PassThru -Wait -RedirectStandardOutput reports/pluginval.log -ArgumentList `
@@ -131,7 +159,11 @@ jobs:
         run: |
           $instalador = (Get-ChildItem dist/ES3-*-Instalador.exe).FullName
           $hospedeiro = (Get-ChildItem -Recurse build/tests -Filter es3_host_test.exe).FullName
-          ./tools/testar-windows.ps1 -Instalador $instalador -Hospedeiro $hospedeiro -Saida reports
+          ./tools/testar-windows.ps1 -Instalador $instalador -Anterior anterior/ES3-1.0.0-Instalador.exe -Hospedeiro $hospedeiro -Saida reports
+
+      - name: Mostrar as fotos no registro
+        if: always() && contains(github.event.head_commit.message, '[fotos]')
+        run: ./tools/mostrar-fotos.ps1 reports/fotos
 
       - name: Gerar o relatorio
         if: always()
@@ -144,7 +176,8 @@ jobs:
           $codigo = $LASTEXITCODE
           Get-Content dist/RELATORIO-DE-TESTES.md | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
           Move-Item -Force dist/RELATORIO-DE-TESTES.md reports
-          Copy-Item docs/LEIA-ME.txt dist
+          Copy-Item docs/LEIA-ME.txt, docs/READ-ME.txt dist
+          Copy-Item docs/NOVIDADES.md reports
           if (Test-Path reports/fotos) { Copy-Item -Recurse -Force reports/fotos dist/Fotos }
           exit $codigo
 
@@ -167,7 +200,7 @@ jobs:
   publicar:
     name: Publicar na pagina de versoes
     needs: build
-    if: contains(github.event.head_commit.message, '[publicar]')
+    if: github.event_name == 'workflow_dispatch' && inputs.publicar
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -176,7 +209,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       GH_REPO: ${{ github.repository }}
     steps:
-      - name: Criar a versao como rascunho
+      - name: Criar a versao
         run: |
           gh run download ${{ github.run_id }} --name ES3-Windows --dir dist
           gh run download ${{ github.run_id }} --name registros-dos-testes --dir registros
@@ -193,13 +226,16 @@ jobs:
           mkdir -p registros/fotos && cp -r dist/Fotos/. registros/fotos/ 2> /dev/null || true
           (cd registros && zip -qr "../ES3-$versao-Registros-dos-testes.zip" .)
           {
-            echo "Sintetizador inspirado no ES2 clássico do Logic Pro, para Windows 10 e 11 de 64 bits: plugin VST3 e programa independente."
+            echo "Sintetizador gratuito inspirado no ES2 clássico do Logic Pro, para Windows 10 e 11 de 64 bits: plugin VST3 e programa independente."
+            echo
+            awk '/^## /{n++} n==1' registros/reports/NOVIDADES.md | sed '1s/.*/## Novidades/'
             echo
             echo "## Como instalar"
             echo
             echo "1. Baixe **\`ES3-$versao-Instalador.exe\`**, logo abaixo, em *Assets*."
             echo "2. Execute. Se aparecer *O Windows protegeu o computador*, clique em *Mais informações* e em *Executar assim mesmo*. O aviso existe porque o ES3 não tem assinatura digital paga."
-            echo "3. No FL Studio: *Options* > *Manage plugins* > *Find installed plugins*."
+            echo "3. Se já houver um ES3 no computador, escolha *Atualizar*: presets, Digiwaves e projetos continuam no lugar."
+            echo "4. No FL Studio: *Options* > *Manage plugins* > *Find installed plugins*."
             echo
             echo "[Passo a passo completo e solução de problemas]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/docs/INSTALACAO.md) · [Abrir presets do ES2 (.pst)]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/docs/PRESETS.md) · [Limitações conhecidas]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/docs/LIMITACOES.md)"
             echo
@@ -209,7 +245,7 @@ jobs:
             echo "- \`RELATORIO-DE-TESTES.html\`: os testes feitos automaticamente neste mesmo pacote. Baixe e abra no navegador."
             echo "- \`ES3-$versao-Registros-dos-testes.zip\`: os registros completos e as fotos da tela."
             echo
-            echo "Projeto independente, sem vínculo com a Apple. Ainda não foi testado dentro do FL Studio: os testes usam o pluginval e um hospedeiro próprio, no Windows."
+            echo "Projeto independente, sem fins lucrativos e sem vínculo com a Apple. Os testes automáticos usam o pluginval e um hospedeiro próprio, no Windows. A versão 1.0.0 também foi testada no FL Studio pelo autor do projeto."
           } > notas.md
-          gh release create "v$versao" --draft --title "ES3 $versao" --notes-file notas.md --target ${{ github.sha }} \
+          gh release create "v$versao" --title "ES3 $versao" --notes-file notas.md --target ${{ github.sha }} \
             dist/ES3-*-Instalador.exe dist/ES3-*-Portatil.zip dist/RELATORIO-DE-TESTES.html "ES3-$versao-Registros-dos-testes.zip"

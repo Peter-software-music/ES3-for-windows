@@ -76,11 +76,11 @@ Colour m (juce::uint32 c) { return metal (c); }
 // luz ou sombra por cima da chapa; na skin escura, bem mais discreta
 Colour glow (float alpha) { return darkSkin() ? Colour (0xff6f97aa).withAlpha (alpha * 0.35f) : juce::Colours::white.withAlpha (alpha); }
 
-void label (Graphics& g, const char* s, float x, float y, Align a = Align::Centre)
-{ text (g, utf8 (s), { x, y }, 7.0f, col::label(), Face::Label, a); }
+void label (Graphics& g, const char* s, float x, float y, Align a = Align::Centre, float room = 0.0f)
+{ text (g, utf8 (s), { x, y }, 7.0f, col::label(), Face::Label, a, 0.0f, room); }
 
-void small (Graphics& g, const char* s, float x, float y, Align a = Align::Centre)
-{ text (g, utf8 (s), { x, y }, 6.0f, col::label(), Face::Small, a); }
+void small (Graphics& g, const char* s, float x, float y, Align a = Align::Centre, float room = 0.0f)
+{ text (g, utf8 (s), { x, y }, 6.0f, col::label(), Face::Small, a, 0.0f, room); }
 }
 
 void brushed (Graphics& g, Rect area, float strength, int seed)
@@ -355,14 +355,14 @@ void Background::oscillators (Graphics& g)
     // ---- modos de teclado
     const float row = place::topRow;
     label (g, "poly", place::poly.x + 7.4f, row, Align::Left);
-    label (g, "mono", place::mono.x + 7.4f, row, Align::Left);
+    label (g, "mono", place::mono.x + 7.4f, row, Align::Left, 18.8f);
     label (g, "legato", place::legato.x + 7.4f, row, Align::Left);
     lcd (g, place::voices);
     label (g, "voices", 430.6f, row, Align::Left);
     label (g, "unison", place::unison.x + 7.4f, row, Align::Left);
     menuArrow (g, place::oscStartArrow);
     lcd (g, place::oscStart);
-    label (g, "Osc Start", 535, row, Align::Left);
+    label (g, "Osc Start", 535, row, Align::Left, 30.5f);
     label (g, "Flt Reset", place::fltReset.x + 7.6f, row, Align::Left);
 }
 
@@ -450,23 +450,23 @@ void Background::output (Graphics& g)
         ringKnobBody (g, { k });
     }
     ringTick (g, place::volume, 90.0f, 21.5f, 25.0f);
-    small (g, "-", 494.5f, 144.0f);
-    text (g, utf8 ("∞"), { 500.5f, 144.0f }, 5.0f, col::label(), Face::Vector);
-    small (g, "dB", 509.0f, 144.0f);
-    small (g, "-0dB", 551.6f, 121.5f, Align::Left);
-    small (g, "+6dB", 552.0f, 144.0f);
-    label (g, "Volume", 527.4f, 150.5f);
-    small (g, "0", 507.0f, 223.5f); small (g, "full", 550.0f, 223.5f);
-    label (g, "Sine Level", 527.0f, 230.0f);
+    small (g, "-", 494.5f, 143.5f);
+    text (g, utf8 ("∞"), { 500.5f, 143.5f }, 5.0f, col::label(), Face::Vector);
+    small (g, "dB", 509.0f, 143.5f);
+    small (g, "-0dB", 551.6f, 121.5f, Align::Left, 14.2f);
+    small (g, "+6dB", 552.0f, 143.5f);
+    label (g, "Volume", 527.4f, 149.2f);
+    small (g, "0", 507.0f, 222.0f); small (g, "full", 550.0f, 222.0f);
+    label (g, "Sine Level", 527.0f, 228.4f);
 
     small (g, "0", 570.5f, 115.0f); small (g, "full", 614.0f, 115.0f);
-    label (g, "Distortion", 592.2f, 121.0f);
+    label (g, "Distortion", 592.2f, 120.0f);
     small (g, "dark", 642.5f, 108.5f); small (g, "bright", 685.5f, 108.5f);
-    label (g, "Tone", 663.5f, 113.5f);
+    label (g, "Tone", 663.5f, 112.0f);
     small (g, "0", 570.5f, 246.5f); small (g, "full", 614.0f, 246.5f);
-    label (g, "Intensity", 591.0f, 253.0f);
+    label (g, "Intensity", 591.0f, 251.8f);
     small (g, "low", 641.5f, 256.0f); small (g, "high", 686.5f, 256.0f);
-    label (g, "Speed", 664.0f, 262.0f);
+    label (g, "Speed", 664.0f, 261.0f);
 
     label (g, "Soft", place::soft.x + 8, place::soft.y, Align::Left);
     label (g, "Hard", place::hard.x + 8, place::hard.y, Align::Left);

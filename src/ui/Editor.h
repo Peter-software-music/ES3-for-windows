@@ -23,6 +23,7 @@ private:
     void handleNoteOn (juce::MidiKeyboardState*, int, int note, float velocity) override;
     void handleNoteOff (juce::MidiKeyboardState*, int, int note, float) override;
     void applyScale (float);
+    void rememberScale();
     void place();
     void translateOptions();
     int baseHeight() const { return ui::kHeight + (keyboard != nullptr ? kKeyboardHeight : 0); }
@@ -33,6 +34,7 @@ private:
     std::unique_ptr<ui::Panel> panel;
     juce::MidiKeyboardState keys;
     std::unique_ptr<juce::MidiKeyboardComponent> keyboard;      // so no programa independente
+    bool opened = false, sizeChanged = false;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ES3Editor)
 };

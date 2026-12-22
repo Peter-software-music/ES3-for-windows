@@ -1,0 +1,88 @@
+ES3 - synthesizer for 64-bit Windows 10 and 11
+VST3 plugin for FL Studio and other hosts, plus a standalone program
+======================================================================
+
+ES3 is free and independent. You should not have paid for it, and it is not
+an official Apple product.
+General creator: Peter Afton. Programmer and co-creator: Adriel Gibran.
+
+
+1. INSTALL
+
+   a) Open ES3-(version)-Instalador.exe.
+   b) Windows may show "Windows protected your PC". This is because ES3 has
+      no paid digital signature. Click "More info" and "Run anyway".
+   c) Accept the permission request and click Next until it finishes.
+
+   Files are placed in:
+      C:\Program Files\Common Files\VST3\ES3.vst3    the plugin
+      C:\Program Files\ES3\                          the program and this text
+
+
+2. FIND ES3 IN FL STUDIO
+
+   Options > Manage plugins, keep "Verify plugins" on and click "Find
+   installed plugins". Then, in the Browser: Plugin database > Installed >
+   Generators > New (or VST3) > ES3.
+
+
+3. PLAY
+
+   Click the preset name, at the top of the window, to open the list. Drag
+   knobs up and down; Shift gives fine control; double-click restores the
+   default; right-click lets you type a value. Rest the mouse on a control
+   for two seconds to read what it does.
+
+
+4. PRESETS
+
+   "Factory Presets" holds the sounds that come with ES3. Each folder of
+   yours shows up below it as a tab. The menu lets you import folders, files
+   and ZIPs (.es3 and .pst from ES2), save as .es3 or .pst, and create,
+   export and import soundbanks. The .pst files it saves follow the ES2
+   format, but have not been checked inside Logic yet.
+   Your presets live in Documents\ES3\Presets: whatever you change there in
+   Explorer shows up in ES3.
+   A converted .pst sounds as close as possible, not identical.
+
+
+5. ES2 DIGIWAVES
+
+   ES3 comes with 100 waves of its own. The ES2 ones belong to Apple and are
+   not included. If you have their files (.aif or .wav), drag the folder or
+   the ZIP onto the ES3 window once. They become the default Digiwaves on
+   this computer, and every .pst uses the right wave, including the ones you
+   had already converted. They live in Documents\ES3\Digiwaves.
+
+
+6. "ADVANCED" BUTTON
+
+   Quality (Draft, Default, HQ), aliasing, classic or dark skin, classic or
+   modern top bar, language, window size, help window and animations.
+
+
+7. UPDATE AND UNINSTALL
+
+   Close your music software and run the new installer. If ES3 is already
+   installed, it offers to update or to uninstall it. Your projects, presets
+   and Digiwaves are kept when updating.
+
+
+8. IF SOMETHING GOES WRONG
+
+   ES3 does not show up in FL Studio: check that the ES3.vst3 file above
+      exists, turn on "Rescan previously verified plugins" and search again.
+      Use the 64-bit version of FL Studio.
+   Clicks or dropouts: raise the audio buffer length, lower Voices or use
+      Draft quality.
+   The Digiwave name is amber: the preset asks for a wave that has not been
+      imported. A native one plays instead until you import it.
+
+
+----------------------------------------------------------------------
+ES3 is an independent project, not affiliated with Apple. ES2 and Logic are
+trademarks of Apple Inc. VST and ASIO are trademarks of Steinberg Media
+Technologies GmbH. FL Studio is a trademark of Image-Line.
+Free software under the GNU AGPL version 3, without any warranty.
+Full licences are in the "Licencas" folder. More documentation, in
+Portuguese, comes with the source code.

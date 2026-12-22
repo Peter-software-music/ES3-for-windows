@@ -2,6 +2,10 @@ ES3 - sintetizador para Windows 10 e 11 de 64 bits
 Plugin VST3 para o FL Studio e programa independente
 ======================================================================
 
+O ES3 é gratuito e independente. Você não deve ter pagado por ele, e ele
+não é um produto oficial da Apple.
+Criador geral: Peter Afton. Programador e co-criador: Adriel Gibran.
+
 
 1. INSTALAR
 
@@ -39,29 +43,63 @@ Plugin VST3 para o FL Studio e programa independente
    b) A janela do ES3 abre com um som simples. Toque no teclado MIDI, no
       teclado do computador (com "Typing keyboard to piano keyboard"
       ligado no FL Studio) ou escreva notas no Piano roll.
-   c) Clique no nome do preset, no alto da janela do ES3, para escolher
-      entre os sons de fábrica. As setas ao lado passam de um em um.
+   c) Clique no nome do preset, no alto da janela, para abrir a lista. As
+      setas ao lado passam de um em um.
 
-   Dentro do ES3: arraste os botões para cima e para baixo. Shift deixa o
-   ajuste fino. Duplo clique volta ao valor padrão. O botão direito permite
-   digitar o valor.
+   Arraste os botões para cima e para baixo. Shift deixa o ajuste fino.
+   Duplo clique volta ao valor padrão. O botão direito permite digitar o
+   valor. Pare o mouse sobre um controle por dois segundos para ler o que
+   ele faz.
 
 
-4. ABRIR PRESETS ORIGINAIS DO ES2 (.pst)
+4. PRESETS
 
-   a) Clique na seta para baixo, ao lado do nome do preset.
-   b) Escolha "Abrir preset do ES2 (.pst)..." para um ou mais arquivos, ou
-      "Converter uma pasta de presets do ES2..." para a pasta inteira.
-      Também dá para arrastar os arquivos para dentro da janela do ES3.
-   c) Os sons convertidos de uma pasta aparecem em "Meus presets".
+   Clique no nome do preset. A aba "Factory Presets" traz os sons que
+   acompanham o ES3. Abaixo dela aparece uma aba para cada pasta sua.
 
-   O som fica o mais próximo possível, mas não idêntico. A maior diferença
-   está nas Digiwaves: no ES3 elas são ondas próprias. Quando algo é
-   aproximado, o ES3 avisa.
+   Importar uma pasta de presets...   aceita .es3 e .pst (ES2)
+   Importar arquivos ou ZIP...        idem, com arquivos soltos
+   Salvar como .es3 / .pst            o .pst usa o formato do ES2 e ainda
+                                      não foi conferido dentro do Logic
+   Soundbanks                         criar, exportar e importar coleções
+   Mostrar a pasta dos presets        abre Documentos\ES3\Presets
+
+   Nessa pasta você pode criar, renomear, mover e apagar pelo Explorador.
+   O menu do ES3 acompanha. Também dá para arrastar arquivos, pastas e ZIPs
+   para dentro da janela do ES3.
+
+   O som convertido de um .pst fica o mais próximo possível, mas não
+   idêntico. Quando algo é aproximado, o ES3 avisa.
    O ES3 não traz presets da Apple. Ele abre os que você já tem.
 
 
-5. PROGRAMA INDEPENDENTE
+5. DIGIWAVES DO ES2
+
+   O ES3 traz 100 ondas próprias. As do ES2 pertencem à Apple e não vêm no
+   programa. Se você tem os arquivos delas (.aif ou .wav):
+
+   a) Arraste a pasta ou o ZIP para a janela do ES3. Uma vez basta.
+   b) O ES3 reconhece as 100 ondas pelos nomes dos arquivos, e elas passam
+      a ser as Digiwaves padrão neste computador.
+   c) Todo preset .pst passa a usar a onda certa, inclusive os que você já
+      tinha convertido.
+
+   Clique no nome da onda, dentro do mostrador do oscilador, para escolher
+   entre "Nativas do ES3" e "Importadas". As importadas ficam em
+   Documentos\ES3\Digiwaves, e você pode organizar as pastas pelo Explorador.
+
+
+6. BOTÃO "AVANÇADO"
+
+   Qualidade    Draft usa menos processador, Default equilibra e HQ é o
+                mais limpo. "Processador" mostra o consumo na hora.
+   Aliasing     0% é o mais limpo; 50% é o padrão, próximo do ES2; acima
+                disso, mais áspero.
+   Aparência    skin clássica ou escura, barra superior clássica ou moderna,
+                idioma, tamanho da janela, dicas e animações.
+
+
+7. PROGRAMA INDEPENDENTE
 
    Abra "ES3" no menu Iniciar. Toque clicando no teclado da tela ou pelas
    teclas do computador (A, W, S, E, D, F, T, G, Y, H, U, J).
@@ -69,7 +107,7 @@ Plugin VST3 para o FL Studio e programa independente
    escolha a saída de áudio e o teclado MIDI.
 
 
-6. SE ALGO DER ERRADO
+8. SE ALGO DER ERRADO
 
    O ES3 não aparece no FL Studio
       Confira se existe C:\Program Files\Common Files\VST3\ES3.vst3.
@@ -80,11 +118,16 @@ Plugin VST3 para o FL Studio e programa independente
    Aparece, mas não sai som
       Veja se o canal do ES3 está ligado a uma trilha do Mixer que não
       esteja muda, e se Volume, no ES3, não está no mínimo.
-      Teste o som "Inicial" e o programa independente.
+      Teste "Voltar ao som inicial", no menu de presets, e o programa
+      independente.
 
    Estalos ou som cortado
       No FL Studio, em Options > Audio settings, aumente o "Buffer length".
-      No ES3, diminua Voices.
+      No ES3, diminua Voices ou use a qualidade Draft.
+
+   O nome da Digiwave está em âmbar
+      O preset pede uma onda que não foi importada. Uma nativa toca no
+      lugar dela até você importar. Veja o item 5.
 
    O instalador diz que o ES3 está sendo usado
       Salve o projeto, feche o FL Studio e o ES3 e clique em Repetir.
@@ -96,22 +139,23 @@ Plugin VST3 para o FL Studio e programa independente
       reduz a proteção do computador; a decisão é sua.
 
 
-7. ATUALIZAR
+9. ATUALIZAR
 
-   Feche o FL Studio e execute o instalador novo por cima. Projetos e
-   presets salvos continuam funcionando. Se o FL Studio mostrar algo
-   estranho depois, procure os plugins de novo com "Rescan previously
-   verified plugins" ligado.
-
-
-8. DESINSTALAR
-
-   Windows > Configurações > Aplicativos > ES3 > Desinstalar.
-   Seus presets ficam em Documentos\ES3; a desinstalação pergunta se você
-   quer apagá-los.
+   Feche o FL Studio, execute o instalador novo e escolha "Atualizar". Ele
+   substitui o ES3 instalado. Projetos, presets e Digiwaves continuam no
+   lugar. Se o FL Studio mostrar algo estranho depois, procure os plugins de
+   novo com "Rescan previously verified plugins" ligado.
 
 
-9. INSTALAR SEM O INSTALADOR (pacote portátil)
+10. DESINSTALAR
+
+   Execute o instalador e escolha "Desinstalar o ES3", ou vá em Windows >
+   Configurações > Aplicativos > ES3 > Desinstalar.
+   Seus presets e Digiwaves ficam em Documentos\ES3; a desinstalação
+   pergunta se você quer apagá-los.
+
+
+11. INSTALAR SEM O INSTALADOR (pacote portátil)
 
    Extraia ES3-(versão)-Portatil.zip e copie ES3.vst3 para
    C:\Program Files\Common Files\VST3. O ES3.exe funciona de qualquer pasta.

@@ -1027,6 +1027,8 @@ TEST_CASE ("Tamanho, pagina e grupo do RND sao lembrados junto com o projeto", "
     }
     w.editor->setSize (1400, 1028);                                                                 // arrastar o canto
     CHECK (w.processor.uiState().scale == Approx (2.0f));
+    w.editor.reset();
+    CHECK (keep.settings->get().scale == Approx (2.0f));
 
     juce::MemoryBlock state;
     w.processor.getStateInformation (state);
@@ -1034,8 +1036,12 @@ TEST_CASE ("Tamanho, pagina e grupo do RND sao lembrados junto com o projeto", "
     other.setStateInformation (state.getData(), (int) state.getSize());
     CHECK (other.uiState().scale == Approx (2.0f));
     CHECK (other.uiState().routerPage);
-    const std::unique_ptr<juce::AudioProcessorEditor> editor (other.createEditor());
-    CHECK (editor->getWidth() == 1400);
+    keep.settings->change ([] (Settings::Values& v) { v.scale = 1.25f; });
+    {
+        const std::unique_ptr<juce::AudioProcessorEditor> editor (other.createEditor());
+        CHECK (editor->getWidth() == 1400);                                                         // o projeto abre no tamanho dele...
+    }
+    CHECK (keep.settings->get().scale == Approx (1.25f));                                           // ...sem mudar a sua escolha
 }
 
 TEST_CASE ("Abrir e fechar a interface enquanto o som toca", "[interface][estabilidade]")

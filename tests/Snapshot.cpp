@@ -1,5 +1,9 @@
-// Gera imagens da interface real, sem abrir janela: es3_snapshot <pasta de saida>
-// O primeiro estado repete os ajustes visiveis na imagem de referencia, para comparacao lado a lado.
+// Gera imagens da interface real, sem abrir janela:
+//
+//   es3_snapshot <pasta de saida>             fotos de todas as telas
+//   es3_snapshot --desenhos <pasta resources> refaz o icone e as imagens do instalador
+//
+// O estado usado nas fotos repete os ajustes visiveis na imagem de referencia, para comparacao lado a lado.
 #include <juce_audio_utils/juce_audio_utils.h>
 
 #include "plugin/PluginProcessor.h"
@@ -35,19 +39,86 @@ es3::Patch referencePatch()
     return p;
 }
 
-bool savePng (juce::Component& c, const juce::File& f, float scale)
+bool savePng (const juce::Image& image, const juce::File& f)
 {
-    const auto image = c.createComponentSnapshot (c.getLocalBounds(), true, scale, juce::SoftwareImageType());
+    f.getParentDirectory().createDirectory();
     f.deleteFile();
     juce::FileOutputStream out (f);
     return out.openedOk() && juce::PNGImageFormat().writeImageToStream (image, out);
+}
+
+juce::Image picture (juce::Component& c, juce::Rectangle<int> area, float scale)
+{
+    return c.createComponentSnapshot (area, true, scale, juce::SoftwareImageType());
+}
+
+// ==================================================================== icone e imagens do instalador
+juce::Image icon (int size)
+{
+    juce::Image im (juce::Image::ARGB, size, size, true, juce::SoftwareImageType());
+    juce::Graphics g (im);
+    const float half = 0.5f * (float) size;
+    ui::discLogo (g, { half, half }, half - (size >= 64 ? 0.02f * (float) size : 0.0f));
+    return im;
+}
+
+// Um arquivo .ico com cada tamanho desenhado em separado: reduzir um desenho grande deixaria os pequenos borrados.
+bool saveIco (const juce::File& f)
+{
+    const int sizes[] = { 16, 20, 24, 32, 40, 48, 64, 128, 256 };
+    std::vector<juce::MemoryBlock> images;
+    for (int n : sizes)
+    {
+        juce::MemoryOutputStream png;
+        if (! juce::PNGImageFormat().writeImageToStream (icon (n), png)) return false;
+        images.push_back (png.getMemoryBlock());
+    }
+    juce::MemoryOutputStream out;
+    out.writeShort (0); out.writeShort (1); out.writeShort ((short) std::size (sizes));
+    int offset = 6 + 16 * (int) std::size (sizes);
+    for (size_t i = 0; i < images.size(); ++i)
+    {
+        out.writeByte ((char) (sizes[i] & 255)); out.writeByte ((char) (sizes[i] & 255));               // 256 se escreve como 0
+        out.writeByte (0); out.writeByte (0); out.writeShort (1); out.writeShort (32);
+        out.writeInt ((int) images[i].getSize()); out.writeInt (offset);
+        offset += (int) images[i].getSize();
+    }
+    for (const auto& i : images) out << i;
+    return f.replaceWithData (out.getData(), out.getDataSize());
+}
+
+// A lateral do instalador e uma fatia do proprio painel, desenhada no tamanho exato de cada tela.
+bool saveInstallerImages (ES3Editor& editor, const juce::File& folder)
+{
+    bool ok = true;
+    const std::pair<int, int> sides[] = { { 164, 314 }, { 197, 386 }, { 246, 471 }, { 295, 565 }, { 328, 628 }, { 394, 753 } };
+    for (const auto& [w, h] : sides)
+    {
+        const float units = 205.0f, scale = (float) w / units;
+        const auto slice = picture (editor.getPanel(), { 297, 42, (int) units, (int) std::ceil ((float) h / scale) + 1 }, scale);
+        juce::Image im (juce::Image::RGB, w, h, true, juce::SoftwareImageType());
+        juce::Graphics g (im);
+        g.drawImageAt (slice, 0, 0);
+        ok = savePng (im, folder.getChildFile ("lateral-" + juce::String (w).paddedLeft ('0', 3) + ".png")) && ok;
+    }
+    const std::pair<int, int> small[] = { { 55, 58 }, { 83, 87 }, { 110, 116 }, { 138, 145 } };
+    for (const auto& [w, h] : small)
+    {
+        juce::Image im (juce::Image::RGB, w, h, true, juce::SoftwareImageType());
+        juce::Graphics g (im);
+        g.fillAll (juce::Colours::white);
+        ui::discLogo (g, { 0.5f * (float) w, 0.5f * (float) h }, 0.43f * (float) w);
+        ok = savePng (im, folder.getChildFile ("simbolo-" + juce::String (w).paddedLeft ('0', 3) + ".png")) && ok;
+    }
+    return ok;
 }
 }
 
 int main (int argc, char** argv)
 {
     const juce::ScopedJuceInitialiser_GUI gui;
-    const auto folder = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : ".");
+    const bool drawings = argc > 2 && juce::String (argv[1]) == "--desenhos";
+    const auto folder = juce::File::getCurrentWorkingDirectory().getChildFile (drawings ? argv[2] : argc > 1 ? argv[1] : ".");
     folder.createDirectory();
 
     // preferencias e pasta do usuario proprias: nada do computador aparece nas imagens, nem e alterado
@@ -73,11 +144,25 @@ int main (int argc, char** argv)
         editor.getPanel().setRouterPage (router);
         editor.getPanel().refreshNow();
         if (change) { change (editor.getPanel()); }
-        ok = savePng (editor, folder.getChildFile (juce::String (name) + ".png"), scale) && ok;
+        ok = savePng (picture (editor, editor.getLocalBounds(), scale), folder.getChildFile (juce::String (name) + ".png")) && ok;
     };
     auto advanced = [] (ui::Panel& p) { p.setAdvancedVisible (true); };
     auto set = [&] (int p, float v) { processor.param (p).setFromUi (v); };
     namespace P = es3::P;
+
+    if (drawings)
+    {
+        processor.setPatch (referencePatch());
+        const std::unique_ptr<juce::AudioProcessorEditor> base (processor.createEditor());
+        auto& editor = dynamic_cast<ES3Editor&> (*base);
+        editor.getPanel().setRouterPage (false);
+        editor.getPanel().refreshNow();
+        ok = saveInstallerImages (editor, folder.getChildFile ("installer"));
+        const auto icons = folder.getChildFile ("icons");
+        ok = savePng (icon (512), icons.getChildFile ("es3-512.png")) && savePng (icon (64), icons.getChildFile ("es3-64.png")) && saveIco (icons.getChildFile ("es3.ico")) && ok;
+        own.deleteRecursively();
+        return ok ? 0 : 1;
+    }
 
     shoot ("inicial", true, 2.0f);
     processor.setPatch (referencePatch());

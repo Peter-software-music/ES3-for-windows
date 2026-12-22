@@ -3,7 +3,7 @@
 ES3Editor::ES3Editor (ES3Processor& p) : AudioProcessorEditor (p), processor (p)
 {
     setOpaque (true);
-    panel = std::make_unique<ui::Panel> (p, [this] (float s) { applyScale (s); });
+    panel = std::make_unique<ui::Panel> (p, [this] (float s) { applyScale (s); rememberScale(); });
     addAndMakeVisible (*panel);
 
     if (juce::JUCEApplicationBase::isStandaloneApp())
@@ -32,10 +32,12 @@ ES3Editor::ES3Editor (ES3Processor& p) : AudioProcessorEditor (p), processor (p)
     getConstrainer()->setSizeLimits (ui::kWidth / 2, baseHeight() / 2, ui::kWidth * 4, baseHeight() * 4);
     applyScale (scale);
     if (auto* corner = resizableCorner.get()) corner->setLookAndFeel (&panel->getLookAndFeel());
+    opened = true;
 }
 
 ES3Editor::~ES3Editor()
 {
+    if (sizeChanged) rememberScale();                        // o canto da janela foi arrastado
     if (auto* corner = resizableCorner.get()) corner->setLookAndFeel (nullptr);
     keys.removeListener (this);
     keyboard.reset();
@@ -61,12 +63,19 @@ void ES3Editor::paint (juce::Graphics& g)
 void ES3Editor::applyScale (float s)
 {
     setSize (juce::roundToInt ((float) ui::kWidth * s), juce::roundToInt ((float) baseHeight() * s));
-    panel->settings->change ([s] (Settings::Values& v) { v.scale = s; });
+}
+
+// O tamanho escolhido vale para as proximas janelas. Um projeto que abre no tamanho dele nao muda esta escolha.
+void ES3Editor::rememberScale()
+{
+    panel->settings->change ([s = (float) getWidth() / (float) ui::kWidth] (Settings::Values& v) { v.scale = s; });
+    sizeChanged = false;
 }
 
 void ES3Editor::resized()
 {
     if (panel == nullptr || getWidth() <= 0) return;
+    sizeChanged = opened;
     auto state = processor.uiState();
     state.scale = (float) getWidth() / (float) ui::kWidth;
     processor.setUiState (state);

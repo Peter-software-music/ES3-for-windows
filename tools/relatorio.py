@@ -1,6 +1,6 @@
 """Monta o relatorio de testes a partir dos arquivos gravados pelos proprios testes.
 
-    python tools/relatorio.py --testes build/relatorios reports --pacote dist --versao 1.0.0 --saida dist
+    python tools/relatorio.py --testes build/relatorios reports --pacote dist --versao 1.5.0 --saida dist
 
 Entrada: arquivos JUnit (*.xml) e registros (*.log) das pastas indicadas. Linhas "MEDIDA nome = valor" dos
 registros entram na tabela de medicoes. Saida: RELATORIO-DE-TESTES.html (para ler no navegador) e .md
@@ -95,8 +95,8 @@ def main():
     else:
         titulo = f"Todos os {len(casos)} testes passaram"
     milhar = lambda n: f"{n:,}".replace(",", ".")
-    limites = ("Este relatório cobre só o que as máquinas conseguem verificar. Ele não inclui o uso dentro do FL Studio, "
-               "que não está instalado no servidor de testes, nem a comparação de ouvido com um ES2 original.")
+    limites = ("Este relatório cobre só o que as máquinas conseguem verificar. O uso dentro do FL Studio é testado à parte, "
+               "por uma pessoa: o programa não está instalado no servidor de testes. A comparação de ouvido com um ES2 original também fica de fora.")
 
     # ---------------------------------------------------------------- Markdown
     md = [f"# ES3 — {titulo}", ""] + [f"- **{n}:** {v}" for n, v in dados] + [f"- **Verificações individuais:** {milhar(verificacoes)}", "", "| Grupo | Testes | Falhas |", "|---|---|---|"]
