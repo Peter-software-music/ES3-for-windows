@@ -5,6 +5,8 @@ juce_add_plugin(ES3
     DESCRIPTION              "Sintetizador de tres osciladores inspirado no ES2 classico"
     COMPANY_NAME             "ES3 Project"
     BUNDLE_ID                "org.es3project.es3"
+    ICON_BIG                 "${PROJECT_SOURCE_DIR}/resources/icons/es3-512.png"
+    ICON_SMALL               "${PROJECT_SOURCE_DIR}/resources/icons/es3-64.png"
     PLUGIN_MANUFACTURER_CODE Es3p
     PLUGIN_CODE              Es3s
     FORMATS                  VST3 Standalone
@@ -57,6 +59,12 @@ target_compile_definitions(ES3 PUBLIC
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_REPORT_APP_USAGE=0
+    # o ES3 nao abre nem grava arquivos de audio: sem estes formatos o plugin fica menor
+    JUCE_USE_FLAC=0
+    JUCE_USE_OGGVORBIS=0
+    JUCE_USE_OPUS=0
+    JUCE_USE_MP3AUDIOFORMAT=0
+    JUCE_USE_WINDOWS_MEDIA_FORMAT=0
     JUCE_ASIO=1
     JUCE_WASAPI=1
     JUCE_DIRECTSOUND=1

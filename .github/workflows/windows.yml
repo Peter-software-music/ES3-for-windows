@@ -1,9 +1,11 @@
+# Compila, testa e empacota o ES3 em um Windows do GitHub.
+# Para publicar uma versao na pagina "Releases", inclua [publicar] na mensagem do commit.
 name: Windows
 
 on:
   push:
     branches: [ "**" ]
-    paths-ignore: [ "docs/**", "README.md" ]
+    paths-ignore: [ "docs/*.md", "README.md" ]
   workflow_dispatch:
 
 concurrency:
@@ -16,6 +18,10 @@ permissions:
 env:
   JUCE_COMMIT: ae9ad0d7bc5f7a96d11c69b23c1560132aadb99a      # JUCE 9.0.7
   CATCH2_COMMIT: 08092139210881f01a34e60c5f2fd6afa0ea4024    # Catch2 3.16.1
+  CCACHE_VERSION: 4.14.4
+  CCACHE_SHA256: e3084bd3660319dd27d561edb95e33a926b11ca1617985ea50ed8a2ec24fe80e
+  PLUGINVAL_VERSION: v1.0.4
+  PLUGINVAL_SHA256: c08e61ce3b96db41636f8ec7e76f4c7e2c13ebdac7fa1b5a1f52b4f32ec715ab
 
 jobs:
   build:
@@ -44,8 +50,25 @@ jobs:
           ref: ${{ env.CATCH2_COMMIT }}
           path: external/Catch2
 
-      - name: Preparar o compilador da Microsoft
+      - name: Recuperar compilacoes anteriores
+        uses: actions/cache/restore@v6
+        with:
+          path: .ccache
+          key: ccache-windows-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-windows-
+
+      - name: Preparar as ferramentas
         run: |
+          function Baixar ($url, $sha, $destino) {
+            Invoke-WebRequest $url -OutFile "$destino.zip"
+            $obtido = (Get-FileHash "$destino.zip").Hash
+            if ($obtido -ne $sha) { throw "conteudo inesperado em ${url}: $obtido" }
+            Expand-Archive "$destino.zip" $destino
+          }
+          Baixar "https://github.com/ccache/ccache/releases/download/v$env:CCACHE_VERSION/ccache-$env:CCACHE_VERSION-windows-x86_64.zip" $env:CCACHE_SHA256 "$env:RUNNER_TEMP/ccache"
+          Baixar "https://github.com/Tracktion/pluginval/releases/download/$env:PLUGINVAL_VERSION/pluginval_Windows.zip" $env:PLUGINVAL_SHA256 "$env:RUNNER_TEMP/pluginval"
+          "$env:RUNNER_TEMP/ccache/ccache-$env:CCACHE_VERSION-windows-x86_64" | Out-File $env:GITHUB_PATH -Append -Encoding utf8
+
           $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
           $vs = & $vswhere -latest -products * -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath
           if (-not $vs) { throw "Visual Studio nao encontrado" }
@@ -54,38 +77,121 @@ jobs:
               "$($Matches[1])=$($Matches[2])" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
             }
           }
-          & $vswhere -latest -property catalog_productDisplayVersion
+          "ES3_COMPILADOR=Visual Studio $(& $vswhere -latest -property catalog_productDisplayVersion)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "ES3_SISTEMA=$((Get-CimInstance Win32_OperatingSystem).Caption), versao $([Environment]::OSVersion.Version)" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "CCACHE_DIR=$env:GITHUB_WORKSPACE\.ccache" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "CCACHE_MAXSIZE=500M" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
+          "CCACHE_COMPILERCHECK=content" | Out-File $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Configurar
         run: >
           cmake -S . -B build -G Ninja
           -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_C_COMPILER_LAUNCHER=ccache
+          -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
           -DES3_JUCE_PATH="$env:GITHUB_WORKSPACE/external/JUCE"
           -DES3_CATCH2_PATH="$env:GITHUB_WORKSPACE/external/Catch2"
 
-      - name: Compilar VST3, standalone e testes
-        run: cmake --build build
-
-      - name: Executar os testes automatizados
+      - name: Compilar o VST3, o programa independente e os testes
         run: |
-          New-Item -ItemType Directory -Force reports | Out-Null
-          ctest --test-dir build --output-on-failure --output-junit "$env:GITHUB_WORKSPACE/reports/ctest.xml"
+          ccache --zero-stats | Out-Null
+          cmake --build build
+          $codigo = $LASTEXITCODE
+          ccache --show-stats
+          exit $codigo
 
-      - name: Conferir os arquivos gerados
+      - name: Guardar as compilacoes para a proxima vez
+        if: always()
+        uses: actions/cache/save@v6
+        with:
+          path: .ccache
+          key: ccache-windows-${{ github.run_id }}-${{ github.run_attempt }}
+
+      - name: Testes automatizados
         run: |
-          Get-ChildItem -Recurse build -Include ES3.exe, ES3.vst3 | ForEach-Object { $_.FullName }
-          foreach ($f in "build/ES3_artefacts/Release/VST3/ES3.vst3/Contents/x86_64-win/ES3.vst3",
-                         "build/ES3_artefacts/Release/Standalone/ES3.exe") {
-            if (-not (Test-Path $f)) { throw "Arquivo ausente: $f" }
-            $i = Get-Item $f; "{0}  {1:N0} bytes" -f $f, $i.Length
-          }
+          New-Item -ItemType Directory -Force reports/fotos | Out-Null
+          ctest --test-dir build --output-on-failure -j 4
 
-      - name: Publicar o resultado
+      - name: Medicoes e fotos da interface
+        run: |
+          & (Get-ChildItem -Recurse build/tests -Filter es3_measure.exe).FullName | Tee-Object reports/medicoes.log
+          & (Get-ChildItem -Recurse build/tests -Filter es3_snapshot.exe).FullName "$env:GITHUB_WORKSPACE/reports/fotos" | Out-Host
+
+      - name: Montar o instalador e o pacote portatil
+        run: ./tools/empacotar.ps1
+
+      - name: Validar o VST3 com o pluginval (rigor 10)
+        run: |
+          $p = Start-Process "$env:RUNNER_TEMP/pluginval/pluginval.exe" -PassThru -Wait -RedirectStandardOutput reports/pluginval.log -ArgumentList `
+            "--strictness-level", "10", "--validate-in-process", "--timeout-ms", "300000", "--validate", "`"$env:GITHUB_WORKSPACE\dist\portatil\ES3.vst3`""
+          Get-Content reports/pluginval.log -Tail 12
+          if ($p.ExitCode -ne 0) { Get-Content reports/pluginval.log; throw "pluginval terminou com o codigo $($p.ExitCode)" }
+
+      - name: Instalar, usar, atualizar e remover
+        run: |
+          $instalador = (Get-ChildItem dist/ES3-*-Instalador.exe).FullName
+          $hospedeiro = (Get-ChildItem -Recurse build/tests -Filter es3_host_test.exe).FullName
+          ./tools/testar-windows.ps1 -Instalador $instalador -Hospedeiro $hospedeiro -Saida reports
+
+      - name: Gerar o relatorio
+        if: always()
+        run: |
+          if (-not (Test-Path build/relatorios)) { exit 0 }
+          if (-not $env:ES3_VERSAO) { $env:ES3_VERSAO = "sem pacote" }
+          Remove-Item -Recurse -Force dist/portatil -ErrorAction SilentlyContinue
+          New-Item -ItemType Directory -Force dist | Out-Null
+          python tools/relatorio.py --testes build/relatorios reports --pacote dist --versao $env:ES3_VERSAO --saida dist --sistema $env:ES3_SISTEMA --compilador $env:ES3_COMPILADOR
+          $codigo = $LASTEXITCODE
+          Get-Content dist/RELATORIO-DE-TESTES.md | Out-File $env:GITHUB_STEP_SUMMARY -Append -Encoding utf8
+          Move-Item -Force dist/RELATORIO-DE-TESTES.md reports
+          Copy-Item docs/LEIA-ME.txt dist
+          if (Test-Path reports/fotos) { Copy-Item -Recurse -Force reports/fotos dist/Fotos }
+          exit $codigo
+
+      - name: Publicar o pacote para download
         uses: actions/upload-artifact@v7
         with:
           name: ES3-Windows
-          path: |
-            build/ES3_artefacts/Release/VST3
-            build/ES3_artefacts/Release/Standalone/ES3.exe
-            reports
+          path: dist
           if-no-files-found: error
+
+      - name: Guardar os registros completos
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: registros-dos-testes
+          path: |
+            reports
+            build/relatorios
+
+  publicar:
+    name: Publicar na pagina de versoes
+    needs: build
+    if: contains(github.event.head_commit.message, '[publicar]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Criar a versao
+        run: |
+          gh run download ${{ github.run_id }} --name ES3-Windows --dir dist
+          versao=$(ls dist | sed -n 's/^ES3-\(.*\)-Instalador\.exe$/\1/p')
+          test -n "$versao"
+          {
+            echo "Sintetizador ES3 para Windows de 64 bits (VST3 e programa independente)."
+            echo
+            echo "**Para instalar:** baixe \`ES3-$versao-Instalador.exe\`, execute e depois procure novos plugins no FL Studio."
+            echo "O Windows pode mostrar um aviso porque o instalador nao tem assinatura digital paga: clique em *Mais informacoes* e em *Executar assim mesmo*."
+            echo
+            echo "O arquivo \`RELATORIO-DE-TESTES.html\` mostra os testes feitos automaticamente neste mesmo pacote."
+          } > notas.md
+          if gh release view "v$versao" > /dev/null 2>&1; then
+            echo "A versao $versao ja foi publicada. Aumente o numero em CMakeLists.txt para publicar outra." >&2
+            exit 1
+          fi
+          gh release create "v$versao" --title "ES3 $versao" --notes-file notas.md --target ${{ github.sha }} \
+            dist/ES3-*-Instalador.exe dist/ES3-*-Portatil.zip dist/RELATORIO-DE-TESTES.html
