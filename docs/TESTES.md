@@ -11,7 +11,7 @@ pelos próprios testes; ele acompanha cada versão em *Releases*. Sem todos os t
 | Presets | `PresetTests`, `FactoryTests` | gravar e ler, arquivos danificados, conversão de `.pst` nas três variantes, RND, volume dos presets de fábrica |
 | Plugin | `PluginTests` | estado, automação, taxas e blocos, side chain, nenhuma alocação de memória no thread de áudio, importação de pastas |
 | Interface | `InterfaceTests` | cada parâmetro movido com um mouse simulado e conferido na tela, arrastar arquivos, abrir e fechar durante o som |
-| Hospedeiro | `HostTest` | carrega o `ES3.vst3` pronto como um programa de música faria: notas, automação, salvar e reabrir, sessão longa |
+| Hospedeiro | `HostTest` | carrega o `ES3.vst3` pronto como um programa de música faria: notas, automação, salvar e reabrir, sessão longa. Fotografa a tela do Windows e reprova se a janela do plugin não aparecer desenhada |
 | pluginval | ferramenta da Tracktion | rigor 10, o máximo |
 | Instalador | `tools/testar-windows.ps1` | instalar por cima de uma versão antiga, usar, recusar com o programa aberto, atualizar, remover sem deixar restos |
 | Medições | `es3_measure` | números de afinação, aliasing, filtros e processador |
@@ -32,3 +32,18 @@ ctest --test-dir build -C Release --output-on-failure
 ```
 
 Um teste isolado: `es3_core_tests "[filtros]"`. As etiquetas aparecem com `--list-tags`.
+
+### Erros de memória
+
+No Linux, os mesmos testes podem rodar com os detectores do compilador, que acusam leitura fora dos limites, memória usada depois de
+liberada e comportamento indefinido:
+
+```
+cmake -B build-asan -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-sanitize-recover=undefined -D_GLIBCXX_ASSERTIONS -O1"
+cmake --build build-asan --target es3_core_tests es3_plugin_tests
+./build-asan/tests/es3_core_tests
+```
+
+Para dividir os testes em partes (`--shard-count`), passe a mesma `--rng-seed` a todas. Sem isso cada parte sorteia outra ordem e alguns
+testes ficam de fora.

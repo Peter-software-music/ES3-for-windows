@@ -193,14 +193,23 @@ jobs:
           mkdir -p registros/fotos && cp -r dist/Fotos/. registros/fotos/ 2> /dev/null || true
           (cd registros && zip -qr "../ES3-$versao-Registros-dos-testes.zip" .)
           {
-            echo "Sintetizador ES3 para Windows de 64 bits (VST3 e programa independente)."
+            echo "Sintetizador inspirado no ES2 clássico do Logic Pro, para Windows 10 e 11 de 64 bits: plugin VST3 e programa independente."
             echo
-            echo "**Para instalar:** baixe \`ES3-$versao-Instalador.exe\`, execute e depois procure novos plugins no FL Studio."
-            echo "O Windows pode mostrar um aviso porque o instalador nao tem assinatura digital paga: clique em *Mais informacoes* e em *Executar assim mesmo*."
+            echo "## Como instalar"
             echo
-            echo "- \`ES3-$versao-Portatil.zip\`: os mesmos arquivos, para copiar a mao, sem instalador."
-            echo "- \`RELATORIO-DE-TESTES.html\`: os testes feitos automaticamente neste mesmo pacote."
+            echo "1. Baixe **\`ES3-$versao-Instalador.exe\`**, logo abaixo, em *Assets*."
+            echo "2. Execute. Se aparecer *O Windows protegeu o computador*, clique em *Mais informações* e em *Executar assim mesmo*. O aviso existe porque o ES3 não tem assinatura digital paga."
+            echo "3. No FL Studio: *Options* > *Manage plugins* > *Find installed plugins*."
+            echo
+            echo "[Passo a passo completo e solução de problemas]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/docs/INSTALACAO.md) · [Abrir presets do ES2 (.pst)]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/docs/PRESETS.md) · [Limitações conhecidas]($GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/docs/LIMITACOES.md)"
+            echo
+            echo "## Outros arquivos"
+            echo
+            echo "- \`ES3-$versao-Portatil.zip\`: o plugin e o programa sem instalador, para copiar à mão."
+            echo "- \`RELATORIO-DE-TESTES.html\`: os testes feitos automaticamente neste mesmo pacote. Baixe e abra no navegador."
             echo "- \`ES3-$versao-Registros-dos-testes.zip\`: os registros completos e as fotos da tela."
+            echo
+            echo "Projeto independente, sem vínculo com a Apple. Ainda não foi testado dentro do FL Studio: os testes usam o pluginval e um hospedeiro próprio, no Windows."
           } > notas.md
           gh release create "v$versao" --draft --title "ES3 $versao" --notes-file notas.md --target ${{ github.sha }} \
             dist/ES3-*-Instalador.exe dist/ES3-*-Portatil.zip dist/RELATORIO-DE-TESTES.html "ES3-$versao-Registros-dos-testes.zip"
