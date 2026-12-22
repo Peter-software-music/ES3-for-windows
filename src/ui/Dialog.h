@@ -22,8 +22,8 @@ public:
     void close();
 
     bool isOpen() const { return isVisible(); }
-    const String& title() const { return heading; }
-    const String& text() const { return body; }
+    const String& shownTitle() const { return heading; }
+    const String& shownText() const { return body; }
     juce::TextEditor* field() const { return editor.get(); }
     void press (int button);
 

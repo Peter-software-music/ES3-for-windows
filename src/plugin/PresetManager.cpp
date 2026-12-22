@@ -261,6 +261,17 @@ void PresetManager::reset()
     apply (p, utf8 (p.name), utf8 (p.category), true, utf8 (p.name));
 }
 
+juce::String PresetManager::copySound() const { return utf8 (es3::writePreset (currentPreset (currentName(), processor.presetInfo().category))); }
+
+juce::Result PresetManager::pasteSound (const juce::String& text)
+{
+    std::string error;
+    const auto found = es3::readPresets (text.toStdString(), error);
+    if (found.empty()) return juce::Result::fail (utf8 (error));
+    apply (found.front(), utf8 (found.front().name), utf8 (found.front().category), false, {});
+    return juce::Result::ok();
+}
+
 // ==================================================================== presets do ES2 (.pst)
 juce::Result PresetManager::loadPst (const juce::File& f, juce::StringArray& notes)
 {
@@ -303,6 +314,7 @@ void PresetManager::addPst (const juce::MemoryBlock& data, const juce::String& w
     const auto written = writeWithoutReplacing (userfolder::presets().getChildFile (folder).getChildFile (safeName (stem) + ".es3"), text.data(), text.size());
     if (written.outcome == SafeWrite::Outcome::Failed) { sum.failures.add (cannotWrite (written.file).getErrorMessage().replaceCharacter ('\n', ' ')); return; }
     ++(written.outcome == SafeWrite::Outcome::Written ? sum.converted : sum.existing);
+    sum.last = written.file;
     if (! result.notes.empty()) ++sum.approximate;
     sum.folders.addIfNotAlreadyThere (folder.upToFirstOccurrenceOf ("/", false, false));
     sum.log << what << "\n    -> " << written.file.getRelativePathFrom (userfolder::presets()) << "\n";
@@ -320,6 +332,7 @@ void PresetManager::addPresets (const juce::MemoryBlock& data, const juce::Strin
         const auto written = writeWithoutReplacing (userfolder::presets().getChildFile (where).getChildFile (safeName (name) + ".es3"), bytes, size);
         if (written.outcome == SafeWrite::Outcome::Failed) { sum.failures.add (cannotWrite (written.file).getErrorMessage().replaceCharacter ('\n', ' ')); return; }
         ++(written.outcome == SafeWrite::Outcome::Written ? sum.copied : sum.existing);
+        sum.last = written.file;
         sum.folders.addIfNotAlreadyThere (where.upToFirstOccurrenceOf ("/", false, false));
         sum.log << what << "\n    -> " << written.file.getRelativePathFrom (userfolder::presets()) << "\n";
     };

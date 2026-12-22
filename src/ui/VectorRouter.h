@@ -12,6 +12,7 @@ public:
     explicit VectorPage (Services&);
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
+    int tipAt (Point) const override;
 
 protected:
     void draw (Graphics&) override;
@@ -19,7 +20,7 @@ protected:
     Rect menuArea (int p) const override;
     float travel (int p) const override;
     float adjust (int p, float v) const override;
-    bool horizontal() const override { return dragging == es3::P::VecLoopRate && ! rateByNumber; }
+    Point direction() const override { return dragging == es3::P::VecLoopRate && ! rateByNumber ? Point (1.0f, 0.0f) : Point (0.0f, -1.0f); }
     bool showsOwnValue() const override { return true; }
 
 private:
@@ -27,11 +28,12 @@ private:
     int count() const    { return index (es3::P::VecCount); }
     int sustain() const  { return juce::jmin (index (es3::P::VecSustain), count()) - 1; }
     int loop() const     { return juce::jmin (index (es3::P::VecLoop) - 1, sustain()); }
-    float xOf (int point) const { return 12.7f + 574.75f * (float) point / (float) (count() - 1); }
+    float xOf (int point) const;
     int nearest (float x) const;
     int segmentAt (float x) const;                       // ponto a direita do trecho sob x
     double loopCycle() const;                            // soma dos trechos do loop (ms), 0 se nao se aplica
     void drawPoint (Graphics&, Point, bool selected) const;
+    void drawLoopRate (Graphics&, bool enabled) const;
     void pointMenu (Point);
     void addPoint (float x);
     void deletePoint (int);
@@ -52,7 +54,7 @@ protected:
     void draw (Graphics&) override;
     int paramAt (Point) const override;
     Rect menuArea (int p) const override;
-    float travel (int p) const override { return spec (p).kind == es3::ParamKind::Float ? 67.0f : ParamControl::travel (p); }
+    float travel (int p) const override;
     bool showsOwnValue() const override { return true; }
 
 private:
@@ -82,6 +84,7 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent&) override {}
     void mouseDoubleClick (const juce::MouseEvent&) override {}
+    int tipAt (Point) const override;
 protected:
     void draw (Graphics&) override;
     int paramAt (Point p) const override { return p.y > 326 ? (int) es3::P::VecMode : -1; }

@@ -41,6 +41,16 @@ private:
     void lower (Graphics&);
 };
 
+// Fundo parado da barra superior e da pagina de ajustes.
+class Backdrop final : public StillLayer
+{
+public:
+    explicit Backdrop (std::function<void (Graphics&)> f) : drawing (std::move (f)) { setInterceptsMouseClicks (false, false); setOpaque (true); }
+private:
+    void render (Graphics& g) override { drawing (g); }
+    std::function<void (Graphics&)> drawing;
+};
+
 // Riscos horizontais do metal escovado, um por linha de pixels.
 void brushed (Graphics&, Rect area, float strength, int seed);
 

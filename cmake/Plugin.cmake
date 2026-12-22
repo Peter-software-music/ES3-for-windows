@@ -27,6 +27,8 @@ juce_add_binary_data(ES3Assets
     NAMESPACE   ES3Assets
     SOURCES
         ${PROJECT_SOURCE_DIR}/resources/fonts/SairaCondensed-Medium.ttf
+        ${PROJECT_SOURCE_DIR}/resources/fonts/SairaCondensed-Bold.ttf
+        ${PROJECT_SOURCE_DIR}/resources/fonts/SairaSemiCondensed-Medium.ttf
         ${PROJECT_SOURCE_DIR}/resources/fonts/ShareTech-Regular.ttf
         ${PROJECT_SOURCE_DIR}/resources/fonts/Vera.ttf
         ${PROJECT_SOURCE_DIR}/resources/fonts/VeraBd.ttf
@@ -35,15 +37,33 @@ juce_add_binary_data(ES3Assets
 set_target_properties(ES3Assets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
 target_sources(ES3 PRIVATE
+    src/ui/Advanced.cpp
+    src/ui/Advanced.h
     src/ui/Background.cpp
+    src/ui/Background.h
+    src/ui/Commands.cpp
+    src/ui/Commands.h
     src/ui/Controls.cpp
     src/ui/Controls.h
+    src/ui/Dialog.cpp
+    src/ui/Dialog.h
     src/ui/Editor.cpp
     src/ui/Editor.h
+    src/ui/FilterDisc.cpp
+    src/ui/FilterDisc.h
+    src/ui/Glyphs.cpp
+    src/ui/Glyphs.h
+    src/ui/Header.cpp
+    src/ui/Header.h
+    src/ui/Layout.h
+    src/ui/Look.cpp
+    src/ui/Look.h
     src/ui/Panel.cpp
     src/ui/Panel.h
     src/ui/Theme.cpp
     src/ui/Theme.h
+    src/ui/Tips.cpp
+    src/ui/Tips.h
     src/ui/VectorRouter.cpp
     src/ui/VectorRouter.h
     src/plugin/BankHandover.h
@@ -85,6 +105,7 @@ target_link_libraries(ES3
     PRIVATE
         es3_core
         ES3Assets
+        es3_freetype
         juce::juce_audio_utils
     PUBLIC
         juce::juce_recommended_config_flags)

@@ -2,7 +2,6 @@
 
 ES3Editor::ES3Editor (ES3Processor& p) : AudioProcessorEditor (p), processor (p)
 {
-    setLookAndFeel (&look);
     setOpaque (true);
     panel = std::make_unique<ui::Panel> (p, [this] (float s) { applyScale (s); });
     addAndMakeVisible (*panel);
@@ -18,8 +17,10 @@ ES3Editor::ES3Editor (ES3Processor& p) : AudioProcessorEditor (p), processor (p)
         keys.addListener (this);
     }
 
+    // primeira abertura: o ultimo tamanho escolhido, ou um confortavel para a tela
     auto scale = processor.uiState().scale;
-    if (scale <= 0.0f)                                       // primeira abertura: tamanho confortavel para a tela
+    if (scale <= 0.0f) scale = panel->prefs.scale;
+    if (scale <= 0.0f)
     {
         scale = 1.0f;
         if (const auto* d = juce::Desktop::getInstance().getDisplays().getPrimaryDisplay())
@@ -30,41 +31,68 @@ ES3Editor::ES3Editor (ES3Processor& p) : AudioProcessorEditor (p), processor (p)
     getConstrainer()->setFixedAspectRatio ((double) ui::kWidth / baseHeight());
     getConstrainer()->setSizeLimits (ui::kWidth / 2, baseHeight() / 2, ui::kWidth * 4, baseHeight() * 4);
     applyScale (scale);
+    if (auto* corner = resizableCorner.get()) corner->setLookAndFeel (&panel->getLookAndFeel());
 }
 
 ES3Editor::~ES3Editor()
 {
+    if (auto* corner = resizableCorner.get()) corner->setLookAndFeel (nullptr);
     keys.removeListener (this);
     keyboard.reset();
     panel.reset();
-    setLookAndFeel (nullptr);
 }
 
-// O botao "Options" da janela do standalone pertence ao JUCE e nao passa pela traducao.
-void ES3Editor::parentHierarchyChanged()
+// O botao "Options" da janela do programa independente pertence ao JUCE e nao passa pela traducao.
+void ES3Editor::translateOptions()
 {
     if (keyboard == nullptr) return;
     if (auto* window = getTopLevelComponent(); window != this)
         for (auto* c : window->getChildren())
-            if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && b->getButtonText() == "Options")
-                b->setButtonText (ui::utf8 ("Opções"));
+            if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && (b->getButtonText() == "Options" || b->getButtonText() == utf8 ("Opções")))
+                b->setButtonText (say ("Opções", "Options"));
 }
 
-void ES3Editor::applyScale (float s) { setSize (juce::roundToInt ((float) ui::kWidth * s), juce::roundToInt ((float) baseHeight() * s)); }
+void ES3Editor::paint (juce::Graphics& g)
+{
+    g.fillAll (juce::Colour (0xff26343c));                   // so aparece na fracao de pixel que a escala pode deixar na borda
+    translateOptions();
+}
+
+void ES3Editor::applyScale (float s)
+{
+    setSize (juce::roundToInt ((float) ui::kWidth * s), juce::roundToInt ((float) baseHeight() * s));
+    panel->settings->change ([s] (Settings::Values& v) { v.scale = s; });
+}
 
 void ES3Editor::resized()
 {
     if (panel == nullptr || getWidth() <= 0) return;
+    auto state = processor.uiState();
+    state.scale = (float) getWidth() / (float) ui::kWidth;
+    processor.setUiState (state);
+    place();
+}
+
+// O painel comeca sempre em um pixel inteiro da tela. No programa independente, com a tela do Windows em 125% ou 150%, a
+// barra de titulo pode terminar no meio de um pixel, e tudo ficaria borrado.
+void ES3Editor::place()
+{
+    if (panel == nullptr || getWidth() <= 0) return;
     const float scale = (float) getWidth() / (float) ui::kWidth;
-    panel->setTransform (juce::AffineTransform::scale (scale));
+    juce::Point<float> nudge;
+    if (auto* peer = getPeer())
+    {
+        const float k = (float) peer->getPlatformScaleFactor() * getDesktopScaleFactor();
+        const auto at = peer->getComponent().getLocalPoint (this, juce::Point<float>()) * k;
+        nudge = (at.roundToInt().toFloat() - at) / k;
+    }
+    const auto transform = juce::AffineTransform::scale (scale).translated (nudge);
+    panel->setTransform (transform);
     if (keyboard != nullptr)
     {
         keyboard->setBounds (0, ui::kHeight, ui::kWidth, kKeyboardHeight);
-        keyboard->setTransform (juce::AffineTransform::scale (scale));
+        keyboard->setTransform (transform);
     }
-    auto state = processor.uiState();
-    state.scale = scale;
-    processor.setUiState (state);
 }
 
 void ES3Editor::handleNoteOn (juce::MidiKeyboardState*, int, int note, float velocity)

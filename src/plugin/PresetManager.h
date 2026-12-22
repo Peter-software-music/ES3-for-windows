@@ -46,6 +46,10 @@ public:
     void step (int direction);                // proximo / anterior, dando a volta no fim
     void reset();                             // som inicial
 
+    juce::String copySound() const;           // o som inteiro como texto, para a area de transferencia
+    juce::Result pasteSound (const juce::String&);
+    static bool holdsSound (const juce::String& text) { return text.trimStart().startsWith ("ES3 preset"); }
+
     // ---- presets do ES2 (.pst)
     // Converte e carrega. Os avisos dizem o que e aproximado; um relatorio com todos os valores do arquivo fica na
     // pasta "Relatorios PST", para que nada se perca.
@@ -57,7 +61,7 @@ public:
     {
         int converted = 0, copied = 0, existing = 0, approximate = 0;      // .pst convertidos, .es3 copiados, ja presentes, com avisos
         juce::StringArray folders, failures;
-        juce::File report;
+        juce::File report, last;                                           // last: o ultimo preset gravado ou ja presente
         juce::String log;
         int total() const { return converted + copied + existing; }
     };

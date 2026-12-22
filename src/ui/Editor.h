@@ -1,4 +1,4 @@
-// Janela do plugin: aplica a escala ao painel de 700 x 514 e, no standalone, mostra um teclado.
+// Janela do plugin: aplica a escala ao painel de 700 x 514 e, no programa independente, mostra um teclado.
 #pragma once
 
 #include <juce_audio_utils/juce_audio_utils.h>
@@ -12,9 +12,10 @@ public:
     explicit ES3Editor (ES3Processor&);
     ~ES3Editor() override;
 
-    void paint (juce::Graphics&) override {}
+    void paint (juce::Graphics&) override;
     void resized() override;
-    void parentHierarchyChanged() override;
+    void moved() override                   { place(); }
+    void parentHierarchyChanged() override  { place(); translateOptions(); }
 
     ui::Panel& getPanel() { return *panel; }
 
@@ -22,16 +23,16 @@ private:
     void handleNoteOn (juce::MidiKeyboardState*, int, int note, float velocity) override;
     void handleNoteOff (juce::MidiKeyboardState*, int, int note, float) override;
     void applyScale (float);
+    void place();
+    void translateOptions();
     int baseHeight() const { return ui::kHeight + (keyboard != nullptr ? kKeyboardHeight : 0); }
 
     static constexpr int kKeyboardHeight = 52;
 
     ES3Processor& processor;
-    ui::ClassicLook look;
     std::unique_ptr<ui::Panel> panel;
     juce::MidiKeyboardState keys;
-    std::unique_ptr<juce::MidiKeyboardComponent> keyboard;      // so no standalone
-    juce::TooltipWindow tips { this, 600 };
+    std::unique_ptr<juce::MidiKeyboardComponent> keyboard;      // so no programa independente
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (ES3Editor)
 };

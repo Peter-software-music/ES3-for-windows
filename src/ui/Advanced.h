@@ -1,0 +1,55 @@
+// Pagina "Avancado": qualidade do som, aparencia, mouse e pastas. So ha opcoes que mudam alguma coisa de verdade.
+#pragma once
+
+#include "Background.h"
+#include "Controls.h"
+
+namespace ui
+{
+
+class AdvancedPage final : public ParamControl
+{
+public:
+    explicit AdvancedPage (Services&);
+
+    void refresh() override;
+    void redraw() { backdrop.redraw(); repaint(); }                 // mudou a skin ou o idioma
+    int tipAt (Point) const override;
+
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseDoubleClick (const juce::MouseEvent&) override;
+    void paintOverChildren (Graphics& g) override                   { drawOptions (g); }
+
+    // Cada opcao da pagina, na ordem em que aparece. Os testes automaticos percorrem todas.
+    struct Option
+    {
+        int tipKey;
+        Rect area;                                                  // o botao, ou a luz com o nome ao lado
+        bool isLight;                                               // luz de ligar e desligar
+        std::function<String()> caption;
+        std::function<bool()> lit;                                  // vazio: botao comum
+        std::function<void()> action;
+    };
+    const std::vector<Option>& all() const { return options; }
+
+protected:
+    void draw (Graphics&) override {}
+    int paramAt (Point) const override;
+    Point direction() const override                                { return dragging == es3::P::Transpose ? Point (0.0f, -1.0f) : Point (1.0f, 0.0f); }
+    float travel (int p) const override;
+    Rect menuArea (int p) const override;
+
+private:
+    void drawBackdrop (Graphics&);
+    void drawOptions (Graphics&);
+    template <typename E> void choice (int tipKey, Rect area, std::function<String()> caption, E Settings::Values::* field, E value);
+    void light (int tipKey, Point, std::function<String()> caption, bool Settings::Values::* field);
+    void button (int tipKey, Rect area, std::function<String()> caption, std::function<void()> action);
+
+    std::vector<Option> options;
+    Backdrop backdrop { [this] (Graphics& g) { drawBackdrop (g); } };
+    struct Seen { int voices = 0, size = 0, presets = 0, waves = 0, rate = 0; bool es2 = false; es3::Quality quality = es3::Quality::Default; bool operator== (const Seen&) const = default; } seen;
+    int waveRevision = -1;
+};
+
+} // namespace ui

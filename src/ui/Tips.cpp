@@ -217,10 +217,10 @@ Tip tipFor (int key)
 }
 
 // ==================================================================== janela
-void TipView::show (int newKey, Point mouse, const String& value)
+void TipView::show (int newKey, const Tip& tip, Point mouse, const String& value)
 {
     shown = newKey;
-    content = tipFor (newKey);
+    content = tip;
     current = value;
     if (content.title.isEmpty()) { setVisible (false); return; }
 

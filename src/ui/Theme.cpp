@@ -749,11 +749,9 @@ void icon (Graphics& g, Icon type, Point c, float w, float h, Colour colour, flo
     g.strokePath (p, juce::PathStrokeType (stroke, juce::PathStrokeType::mitered, juce::PathStrokeType::square));
 }
 
-void chain (Graphics& g, Point centre, float degrees, Colour colour)
+void chain (Graphics& g, Point c, float degrees, Colour colour)
 {
-    const Pixels px (g);
-    const auto c = px.mid (centre);
-    const float one = px.line (1.0f);
+    const float one = Pixels (g).line (1.0f);
     Graphics::ScopedSaveState state (g);
     g.addTransform (AffineTransform::rotation (juce::degreesToRadians (degrees)).translated (c.x, c.y));
     for (float side : { -1.0f, 1.0f })

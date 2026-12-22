@@ -10,6 +10,7 @@ namespace ui
 {
 
 class Commands;
+class Dialog;
 
 // O que os controles pedem ao painel que os contem.
 class Services
@@ -23,7 +24,10 @@ public:
     virtual void typeText (Rect area, const String& initial, std::function<bool (const String&)> accept) = 0;
     virtual void showMenu (juce::PopupMenu&, const juce::PopupMenu::Options&, std::function<void (int)> chosen) = 0;
     virtual juce::PopupMenu hostMenu (int param) = 0;                   // opcoes de automacao oferecidas pelo host
+    virtual void message (const String& title, const String& text) = 0;
+    virtual void requestScale (float) = 0;                              // tamanho da janela
     virtual Commands& commands() = 0;
+    virtual Dialog& dialog() = 0;
 
     ES3Processor& processor;
     juce::SharedResourcePointer<Settings> settings;

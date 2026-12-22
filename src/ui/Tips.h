@@ -34,7 +34,7 @@ class TipView final : public juce::Component
 {
 public:
     TipView() { setInterceptsMouseClicks (false, false); setVisible (false); }
-    void show (int key, Point mouse, const String& value);
+    void show (int key, const Tip&, Point mouse, const String& value);
     int key() const { return isVisible() ? shown : (int) tip::None; }
     void paint (Graphics&) override;
 private:

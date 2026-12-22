@@ -3,6 +3,7 @@
 #include <juce_audio_utils/juce_audio_utils.h>
 
 #include "plugin/PluginProcessor.h"
+#include "plugin/UserFolder.h"
 #include "ui/Editor.h"
 
 namespace
@@ -49,6 +50,14 @@ int main (int argc, char** argv)
     const auto folder = juce::File::getCurrentWorkingDirectory().getChildFile (argc > 1 ? argv[1] : ".");
     folder.createDirectory();
 
+    // preferencias e pasta do usuario proprias: nada do computador aparece nas imagens, nem e alterado
+    const auto own = juce::File::createTempFile ("es3-fotos");
+    Settings::setFile (own.getChildFile ("Preferencias.xml"));
+    userfolder::setRoot (own);
+    juce::SharedResourcePointer<Settings> settings;
+    using V = Settings::Values;
+    settings->change ([] (V& v) { v.language = Settings::LanguageChoice::Portuguese; });
+
     ES3Processor processor;
     auto state = processor.uiState();
     state.scale = 1.0f;
@@ -56,21 +65,67 @@ int main (int argc, char** argv)
     processor.prepareToPlay (48000.0, 512);
 
     bool ok = true;
-    auto shoot = [&] (const char* name, bool router, bool advanced, float scale)
+    using Change = std::function<void (ui::Panel&)>;
+    auto shoot = [&] (const char* name, bool router, float scale, const Change& change = {})
     {
         std::unique_ptr<juce::AudioProcessorEditor> base (processor.createEditor());
         auto& editor = dynamic_cast<ES3Editor&> (*base);
         editor.getPanel().setRouterPage (router);
-        editor.getPanel().setAdvancedVisible (advanced);
         editor.getPanel().refreshNow();
+        if (change) { change (editor.getPanel()); }
         ok = savePng (editor, folder.getChildFile (juce::String (name) + ".png"), scale) && ok;
     };
+    auto advanced = [] (ui::Panel& p) { p.setAdvancedVisible (true); };
+    auto set = [&] (int p, float v) { processor.param (p).setFromUi (v); };
+    namespace P = es3::P;
 
-    shoot ("inicial", true, false, 2.0f);
+    shoot ("inicial", true, 2.0f);
     processor.setPatch (referencePatch());
-    shoot ("referencia-100", false, false, 1.0f);
-    shoot ("referencia-200", false, false, 2.0f);
-    shoot ("router-200", true, false, 2.0f);
-    shoot ("avancado-200", false, true, 2.0f);
+    shoot ("referencia-100", false, 1.0f);
+    shoot ("referencia-200", false, 2.0f);
+    shoot ("router-100", true, 1.0f);
+    shoot ("router-200", true, 2.0f);
+    shoot ("avancado-100", false, 1.0f, advanced);
+    shoot ("avancado-200", false, 2.0f, advanced);
+
+    // ---- filtros em paralelo e osciladores desligados, no fim e no meio do movimento
+    set (P::FltSeries, 0); set (P::Osc2On, 0); set (P::Osc3On, 0);
+    shoot ("paralelo-200", true, 2.0f);
+    set (P::FltSeries, 1); set (P::Osc2On, 1); set (P::Osc3On, 1);
+    shoot ("girando-200", true, 2.0f, [&] (ui::Panel& p)
+    {
+        const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        set (P::FltSeries, 0); set (P::Osc2On, 0);
+        for (int i = 1; i <= 14; ++i) p.tick (now + 0.05 * i);
+    });
+    set (P::FltSeries, 1); set (P::Osc2On, 1);
+
+    // ---- janelas
+    shoot ("sobre-200", false, 2.0f, [] (ui::Panel& p) { p.commands().about(); });
+    shoot ("side-chain-200", false, 2.0f, [] (ui::Panel& p) { p.commands().sideChain(); });
+    shoot ("soundbank-200", false, 2.0f, [] (ui::Panel& p) { p.commands().createSoundbank(); });
+    shoot ("ajuda-200", true, 2.0f, [] (ui::Panel& p)
+    {
+        p.mousePosition = [] { return ui::Point (361.0f, 112.0f); };
+        const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
+        p.tick (now); p.tick (now + 0.1); p.tick (now + 3.0);
+    });
+
+    // ---- barra moderna, skin escura e ingles
+    settings->change ([] (V& v) { v.topBar = Settings::TopBar::Modern; });
+    shoot ("moderna-100", false, 1.0f);
+    shoot ("moderna-200", false, 2.0f);
+    settings->change ([] (V& v) { v.skin = Settings::Skin::Dark; });
+    shoot ("escura-moderna-200", false, 2.0f);
+    settings->change ([] (V& v) { v.topBar = Settings::TopBar::Classic; });
+    shoot ("escura-100", true, 1.0f);
+    shoot ("escura-200", true, 2.0f);
+    shoot ("escura-vector-200", false, 2.0f);
+    shoot ("escura-sobre-200", false, 2.0f, [] (ui::Panel& p) { p.commands().about(); });
+    settings->change ([] (V& v) { v.language = Settings::LanguageChoice::English; });
+    shoot ("escura-advanced-200", false, 2.0f, advanced);
+    settings->change ([] (V& v) { v.skin = Settings::Skin::Classic; });
+    shoot ("advanced-200", false, 2.0f, advanced);
+    own.deleteRecursively();
     return ok ? 0 : 1;
 }
