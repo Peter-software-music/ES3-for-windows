@@ -88,6 +88,7 @@ TEST_CASE ("O ataque da ENV 3 varia com a velocity entre os dois ajustes", "[env
 {
     auto p = plainPatch();
     p[P::Osc1Wave] = 3;
+    p[P::Aliasing] = 0;                       // picos iguais em todos os ciclos
     p[P::Env3AtkMin] = 10; p[P::Env3AtkMax] = 210;
     auto riseTime = [&] (float velocity)
     {

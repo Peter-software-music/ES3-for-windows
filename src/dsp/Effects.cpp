@@ -11,7 +11,6 @@ void Effects::prepare (double sampleRate)
     mask = size - 1;
     for (auto& c : ch) c.delay.assign ((size_t) size, 0.0f);
     gateStep = (float) (1.0 / (0.004 * fs));
-    dcCoef = (float) std::exp (-2.0 * kPi * 8.0 / fs);
     reset();
 }
 
@@ -28,52 +27,56 @@ void Effects::reset()
     gate = 1.0f;
 }
 
-void Effects::setTargets (const EffectSettings& s, int length)
+void Effects::setTargets (const EffectSettings& s, int length, int times)
 {
-    cur = goal;
+    dist = distGoal;
+    mod = modGoal;
+    const float rate = (float) fs * (float) times;
 
     // ---- Distortion: 0 = desligada
     // O botao vai de 0 a 20 dB, como no ES2. O volume de saida cai com metade do ganho: foi o que deixou os presets
     // reais com distorcao tao fortes quanto os outros (veja docs/EFEITOS.md).
-    goal.gain = dbToGain (kDistortionDb * clamp01 (s.distortion));
-    goal.wetDist = clamp01 (s.distortion * 20.0f);
-    goal.level = 1.0f / std::sqrt (goal.gain);
-    goal.tone = 1.0f - std::exp (-2.0f * kPiF * std::min (toneHz (s.tone), 0.45f * (float) fs) / (float) fs);
+    distGoal.gain = dbToGain (kDistortionDb * clamp01 (s.distortion));
+    distGoal.wet = clamp01 (s.distortion * 20.0f);
+    distGoal.level = 1.0f / std::sqrt (distGoal.gain);
+    distGoal.tone = 1.0f - std::exp (-2.0f * kPiF * std::min (toneHz (s.tone), 0.45f * (float) fs) / rate);
     const float step = (float) length / (0.005f * (float) fs);                // Soft <-> Hard em ~5 ms, sem estalo
-    goal.hard = clamp01 (cur.hard + (s.hard ? step : -step));
-    distActive = goal.wetDist > 0.0f || cur.wetDist > 0.0f;
+    distGoal.hard = clamp01 (dist.hard + (s.hard ? step : -step));
+    distActive = distGoal.wet > 0.0f || dist.wet > 0.0f;
+    dcCoef = 1.0f - 2.0f * kPiF * 8.0f / rate;
+    const float d = 1.0f / (float) (length * times);
+    distStep = { (distGoal.gain - dist.gain) * d, (distGoal.wet - dist.wet) * d, (distGoal.tone - dist.tone) * d,
+                 (distGoal.level - dist.level) * d, (distGoal.hard - dist.hard) * d };
 
     // ---- efeito de modulacao: Intensity 0 = desligado
-    goal.wetMod = 0.5f * clamp01 (s.intensity * 4.0f);
-    goal.depth = s.intensity;
+    modGoal.wet = 0.5f * clamp01 (s.intensity * 4.0f);
+    modGoal.depth = s.intensity;
     lfoStep = fxSpeedHz (s.speed) / fs;
     wantedType = s.type;
-    modActive = goal.wetMod > 0.0f || cur.wetMod > 0.0f;
-
+    modActive = modGoal.wet > 0.0f || mod.wet > 0.0f;
     const float r = 1.0f / (float) length;
-    delta = { (goal.gain - cur.gain) * r, (goal.wetDist - cur.wetDist) * r, (goal.tone - cur.tone) * r,
-              (goal.level - cur.level) * r, (goal.wetMod - cur.wetMod) * r, (goal.depth - cur.depth) * r, (goal.hard - cur.hard) * r };
+    modStep = { (modGoal.wet - mod.wet) * r, (modGoal.depth - mod.depth) * r };
 }
 
-float Effects::distort (Channel& c, float x) const
+float Effects::distortOne (Channel& c, float x) const
 {
     float y = 0.0f;
-    if (cur.hard > 0.0f)
+    if (dist.hard > 0.0f)
     {
         // "Hard": recorte abrupto, como um fuzz
-        const float v = std::min (std::max (cur.gain * x, -1.0f), 1.0f);
-        y = cur.hard * (v - 0.12f * v * v * v);
+        const float v = std::min (std::max (dist.gain * x, -1.0f), 1.0f);
+        y = dist.hard * (v - 0.12f * v * v * v);
     }
-    if (cur.hard < 1.0f)
+    if (dist.hard < 1.0f)
     {
         // "Soft": saturacao assimetrica, como uma valvula
         constexpr float bias = 0.22f;
-        y += (1.0f - cur.hard) * 1.1f * (fastTanh (cur.gain * x + bias) - fastTanh (bias));
+        y += (1.0f - dist.hard) * 1.1f * (fastTanh (dist.gain * x + bias) - fastTanh (bias));
     }
-    c.toneState += (y - c.toneState) * cur.tone;              // Tone: agudos do som distorcido
+    c.toneState += (y - c.toneState) * dist.tone;             // Tone: agudos do som distorcido
     c.dcOut = c.toneState - c.dcIn + dcCoef * c.dcOut;        // remove o nivel continuo da assimetria
     c.dcIn = c.toneState;
-    return x + (c.dcOut * cur.level - x) * cur.wetDist;
+    return x + (c.dcOut * dist.level - x) * dist.wet;
 }
 
 float Effects::readDelay (const Channel& c, float samples) const
@@ -87,9 +90,9 @@ float Effects::readDelay (const Channel& c, float samples) const
     return ((c3 * f + c2) * f + c1) * f + b;
 }
 
-float Effects::modulate (Channel& c, float x, float lfo)
+float Effects::modulateOne (Channel& c, float x, float lfo)
 {
-    const float ms = (float) fs * 0.001f, wet = cur.wetMod * gate, depth = cur.depth;
+    const float ms = (float) fs * 0.001f, wet = mod.wet * gate, depth = mod.depth;
     switch (type)
     {
         case ModFx::Chorus:
@@ -120,18 +123,23 @@ float Effects::modulate (Channel& c, float x, float lfo)
     }
 }
 
-void Effects::process (float* left, float* right, int n)
+void Effects::distort (float* left, float* right, int n)
+{
+    if (! distActive) return;
+    for (int i = 0; i < n; ++i)
+    {
+        dist.gain += distStep.gain; dist.wet += distStep.wet; dist.tone += distStep.tone;
+        dist.level += distStep.level; dist.hard += distStep.hard;
+        left[i] = distortOne (ch[0], left[i]);
+        right[i] = distortOne (ch[1], right[i]);
+    }
+}
+
+void Effects::modulate (float* left, float* right, int n)
 {
     for (int i = 0; i < n; ++i)
     {
-        cur.gain += delta.gain; cur.wetDist += delta.wetDist; cur.tone += delta.tone;
-        cur.level += delta.level; cur.wetMod += delta.wetMod; cur.depth += delta.depth; cur.hard += delta.hard;
-
-        if (distActive)
-        {
-            left[i] = distort (ch[0], left[i]);
-            right[i] = distort (ch[1], right[i]);
-        }
+        mod.wet += modStep.wet; mod.depth += modStep.depth;
 
         if (type != wantedType)
         {
@@ -161,8 +169,8 @@ void Effects::process (float* left, float* right, int n)
             const double p = lfoPhase, q = p + (type == ModFx::Chorus ? 0.5 : 0.25), qq = q >= 1.0 ? q - 1.0 : q;
             auto triangle = [] (double x) { return (float) (x < 0.25 ? 4 * x : (x < 0.75 ? 2 - 4 * x : 4 * x - 4)); };
             auto rounded = [] (float t) { return t * (1.5f - 0.5f * t * t); };        // triangulo arredondado
-            left[i] = modulate (ch[0], left[i], rounded (triangle (p)));
-            right[i] = modulate (ch[1], right[i], rounded (triangle (qq)));
+            left[i] = modulateOne (ch[0], left[i], rounded (triangle (p)));
+            right[i] = modulateOne (ch[1], right[i], rounded (triangle (qq)));
         }
         writeIndex = (writeIndex + 1) & mask;
     }

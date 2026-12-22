@@ -14,7 +14,7 @@ void Engine::prepare (double sampleRate)
 {
     fs = sampleRate > 1000.0 ? sampleRate : 44100.0;
     shared.sampleRate = fs;
-    shared.bank = &DigiwaveBank::get();          // constroi as tabelas aqui, fora do thread de audio
+    for (auto& b : shared.banks) if (b == nullptr) b = &DigiwaveBank::native();      // constroi as tabelas aqui, fora do thread de audio
     shared.kernel.setAliasing (target[P::Aliasing]);
     effects.prepare (fs);
     fastSine (0.0);
@@ -31,6 +31,9 @@ void Engine::reset()
     lfo2.restart();
     env1.reset();
     effects.reset();
+    quality = wantedQuality;
+    muteTicks = 0;
+    changeQuality();
     numKeys = 0;
     pedal = false;
     tickPosition = 0;
@@ -64,11 +67,26 @@ void Engine::setPatch (const Patch& p)
     maxVoices = std::min (std::max (target.i (P::Voices), 1), kMaxVoices);
 }
 
+void Engine::changeQuality()
+{
+    shared.tick = quality == Quality::Draft ? kMaxTick : (quality == Quality::HQ ? kTick / 2 : kTick);
+    shared.twice = quality == Quality::HQ;
+    for (auto& v : voices) v.resetRate();
+    for (auto& d : down) d.clear();
+}
+
 void Engine::setTempo (double newBpm) { if (newBpm > 1.0 && newBpm < 2000.0) bpm = newBpm; }
 
 void Engine::globalTick()
 {
-    const float dt = (float) (kTick / fs);
+    // ---- troca de qualidade: o volume desce ate zero em um passo, a taxa muda, e o volume volta dois passos depois
+    if (muteTicks > 0) --muteTicks;
+    if (quality != wantedQuality)
+    {
+        if (volumeGoal == 0.0f) { quality = wantedQuality; changeQuality(); }
+        muteTicks = 2;
+    }
+    const float dt = (float) (shared.tick / fs);
 
     // ---- suavizacao dos controladores (degraus de 7 bits) e da alavanca de pitch
     const float slow = 1.0f - std::exp (-dt / 0.008f), fast = 1.0f - std::exp (-dt / 0.003f);
@@ -102,7 +120,7 @@ void Engine::updateShared()
     if (snapParameters) p = target.v;
     else
     {
-        const float k = 1.0f - std::exp (-(float) kTick / (0.005f * (float) fs));
+        const float k = 1.0f - std::exp (-(float) shared.tick / (0.005f * (float) fs));
         std::array<float, (size_t) kNumParams> old = p;
         p = target.v;
         for (int i : smoothed)
@@ -134,7 +152,8 @@ void Engine::updateShared()
         shared.waves[i] = target.on (P::osc (i, P::OOn)) ? OscillatorBank::waveFor (i, p[(size_t) P::osc (i, P::OWave)]) : OscillatorBank::Wave::Off;
     const float a = p[(size_t) P::Aliasing];
     shared.kernel.setAliasing (a);
-    shared.digiLimit = a <= 0.5f ? 0.5f + 0.2f * a : 0.6f + 0.8f * (a - 0.5f);
+    // harmonico mais agudo das Digiwaves, em fracao da taxa: acima de 0,5 ele dobra para dentro da faixa audivel
+    shared.digiLimit = a <= 0.3f ? lerp (0.50f, 0.60f, a / 0.3f) : (a <= 0.5f ? lerp (0.60f, 0.84f, (a - 0.3f) / 0.2f) : lerp (0.84f, 0.95f, (a - 0.5f) / 0.5f));
 
     // ---- envelope vetorial
     auto& v = shared.vector;
@@ -173,12 +192,12 @@ void Engine::updateShared()
     fx.type = (ModFx) target.i (P::ModFxType);
     fx.intensity = p[(size_t) P::ModFxIntensity];
     fx.speed = p[(size_t) P::ModFxSpeed];
-    effects.setTargets (fx, kTick);
+    effects.setTargets (fx, shared.tick, shared.twice ? 2 : 1);
 
     const float db = p[(size_t) P::Volume];
     volume = volumeGoal;
-    volumeGoal = db <= spec (P::Volume).min + 0.01f ? 0.0f : dbToGain (db);
-    volumeStep = (volumeGoal - volume) * (1.0f / (float) kTick);
+    volumeGoal = muteTicks > 0 || db <= spec (P::Volume).min + 0.01f ? 0.0f : dbToGain (db);
+    volumeStep = (volumeGoal - volume) * (1.0f / (float) shared.tick);
 }
 
 void Engine::updateRoutes()
@@ -269,7 +288,7 @@ void Engine::startNote (int note, float velocity)
         }
         else
         {
-            for (auto& v : voices) if (v.active()) v.kill (fs);
+            for (auto& v : voices) if (v.active()) v.kill (shared);
             startGroup (note, velocity, stack, glide, lastPitch);
         }
     }
@@ -312,7 +331,7 @@ void Engine::startGroup (int note, float velocity, int stack, bool glide, double
         auto& v = takeVoice();
         v.age = ++clock;
         v.start (shared, n);
-        if (tickPosition != 0) v.control (shared, kTick - tickPosition);
+        if (tickPosition != 0) v.control (shared, shared.tick - tickPosition);
     }
 }
 
@@ -333,7 +352,7 @@ void Engine::makeRoom (int needed)
             else if (v.released() ? v.level() < victim->level() : v.age < victim->age) victim = &v;
         }
         if (playing + needed <= maxVoices || victim == nullptr) return;
-        victim->kill (fs);
+        victim->kill (shared);
     }
 }
 
@@ -431,34 +450,52 @@ void Engine::allSoundOff()
 {
     numKeys = 0;
     pedal = false;
-    for (auto& v : voices) if (v.active()) v.kill (fs);
+    for (auto& v : voices) if (v.active()) v.kill (shared);
     env1.reset();
 }
 
 // ==================================================================== audio
 void Engine::render (float* left, float* right, int n, const float* sideLeft, const float* sideRight)
 {
+    const NoDenormals noDenormals;
     for (int i = 0; i < n; ++i) left[i] = right[i] = 0.0f;
 
-    // Trechos alinhados a uma grade absoluta de kTick amostras: o resultado nao depende do bloco do host.
+    // Trechos alinhados a uma grade absoluta de passos de controle: o resultado nao depende do bloco do host.
     for (int done = 0; done < n;)
     {
         if (tickPosition == 0)
         {
             globalTick();
-            for (auto& v : voices) if (v.active()) v.control (shared, kTick);
+            for (auto& v : voices) if (v.active()) v.control (shared, shared.tick);
         }
 
-        const int length = std::min (n - done, kTick - tickPosition);
+        Voice* playing[kPhysicalVoices];
+        int count = 0;
+        for (auto& v : voices) if (v.active()) playing[count++] = &v;
+
+        const int length = std::min (n - done, shared.tick - tickPosition);
         float* l = left + done;
         float* r = right + done;
-        for (auto& v : voices) if (v.active()) v.render (shared, l, r, length);
+        if (shared.twice)
+        {
+            std::fill_n (busLeft.begin(), 2 * length, 0.0f);
+            std::fill_n (busRight.begin(), 2 * length, 0.0f);
+            Voice::render (shared, playing, count, busLeft.data(), busRight.data(), length);
+            effects.distort (busLeft.data(), busRight.data(), 2 * length);
+            down[0].process (busLeft.data(), l, length);
+            down[1].process (busRight.data(), r, length);
+        }
+        else
+        {
+            Voice::render (shared, playing, count, l, r, length);
+            effects.distort (l, r, length);
+        }
 
         if (sideLeft != nullptr)
             for (int i = done; i < done + length; ++i)
                 sidePeak = std::max (sidePeak, std::max (std::fabs (sideLeft[i]), std::fabs (sideRight != nullptr ? sideRight[i] : 0.0f)));
 
-        effects.process (l, r, length);
+        effects.modulate (l, r, length);
         for (int i = 0; i < length; ++i)
         {
             volume += volumeStep;
@@ -466,7 +503,7 @@ void Engine::render (float* left, float* right, int n, const float* sideLeft, co
             r[i] *= volume;
         }
 
-        tickPosition = (tickPosition + length) % kTick;
+        tickPosition = (tickPosition + length) % shared.tick;
         done += length;
     }
 

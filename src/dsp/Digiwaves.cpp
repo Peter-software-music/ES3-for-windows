@@ -8,10 +8,7 @@ namespace
 {
 constexpr int N = DigiwaveBank::kTableSize, H = DigiwaveBank::kMaxHarmonics;
 
-struct Spectrum
-{
-    std::array<double, H + 1> c {}, s {};   // cosseno e seno de cada harmonico
-};
+using Spectrum = DigiwaveSource;
 
 const std::array<double, N>& sineTable()
 {
@@ -66,12 +63,10 @@ Spectrum fromWave (const std::function<double (double)>& f)
 
 double gauss (double x, double centre, double width) { const double d = (x - centre) / width; return std::exp (-0.5 * d * d); }
 
-struct Entry { std::string name; Spectrum spectrum; };
-
-std::vector<Entry> buildSpectra()
+std::vector<DigiwaveSource> buildSpectra()
 {
-    std::vector<Entry> w;
-    auto add = [&] (const std::string& family, int number, Spectrum s) { w.push_back ({ family + (number > 0 ? std::to_string (number) : ""), std::move (s) }); };
+    std::vector<DigiwaveSource> w;
+    auto add = [&] (const std::string& family, int number, Spectrum s) { s.name = family + (number > 0 ? std::to_string (number) : ""); w.push_back (std::move (s)); };
 
     // 1: senoide pura
     add ("sine", 0, fromHarmonics ([] (int k) { return k == 1 ? 1.0 : 0.0; }));
@@ -186,7 +181,7 @@ std::vector<Entry> buildSpectra()
     return w;
 }
 
-const std::vector<Entry>& spectra()
+const std::vector<DigiwaveSource>& spectra()
 {
     static const auto w = buildSpectra();
     return w;
@@ -232,18 +227,21 @@ int DigiwaveBank::mipFor (double cyclesPerSample, float limit)
     return i;
 }
 
-const DigiwaveBank& DigiwaveBank::get() { static const DigiwaveBank bank; return bank; }
+const DigiwaveBank& DigiwaveBank::native() { static const DigiwaveBank bank (spectra()); return bank; }
 
-DigiwaveBank::DigiwaveBank() : mips (mipLayout())
+DigiwaveBank::DigiwaveBank (const std::vector<DigiwaveSource>& list) : mips (mipLayout())
 {
+    const size_t total = std::min (list.size(), (size_t) kNumDigiwaves);
     stride = mips.back().offset + (size_t) mips.back().size + 3;
-    data.assign (stride * (size_t) kNumDigiwaves, 0.0f);
+    data.assign (stride * total, 0.0f);
+    peaks.assign (total, 0.0f);
     const auto& sn = sineTable();
     std::array<double, (size_t) kTableSize> x {};
 
-    for (int w = 0; w < kNumDigiwaves; ++w)
+    for (size_t w = 0; w < total; ++w)
     {
-        const auto& sp = spectra()[(size_t) w].spectrum;
+        const auto& sp = list[w];
+        names.push_back (sp.name);
         double scale = 0.0;
         for (int mi = 0; mi < kNumMips; ++mi)
         {
@@ -269,10 +267,10 @@ DigiwaveBank::DigiwaveBank() : mips (mipLayout())
                     if (x[(size_t) i] > x[(size_t) at]) at = i;
                     peak = std::max (peak, std::fabs (x[(size_t) i]));
                 }
-                scale = std::min (0.88 / std::sqrt (sum / m.size), 2.1 / peak);
-                peaks[(size_t) w] = (float) at / (float) m.size;
+                scale = peak > 0.0 ? std::min (0.88 / std::sqrt (sum / m.size), 2.1 / peak) : 0.0;
+                peaks[w] = (float) at / (float) m.size;
             }
-            float* t = data.data() + (size_t) w * stride + m.offset;
+            float* t = data.data() + w * stride + m.offset;
             for (int i = 0; i < m.size + 3; ++i) t[i] = (float) (x[(size_t) ((i - 1 + m.size) % m.size)] * scale);
         }
     }

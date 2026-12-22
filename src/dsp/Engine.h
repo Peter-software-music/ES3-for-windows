@@ -23,6 +23,8 @@ public:
     // ---- chamadas pelo thread de audio, entre trechos de render()
     void setPatch (const Patch&);
     void setTempo (double bpm);
+    void setQuality (Quality q)                     { wantedQuality = q; }      // a troca leva um instante de silencio
+    void setBank (int osc, const DigiwaveBank* b)   { shared.banks[(size_t) osc] = b != nullptr ? b : &DigiwaveBank::native(); }
 
     void noteOn (int note, float velocity01);
     void noteOff (int note);
@@ -46,6 +48,7 @@ public:
 
 private:
     void globalTick();
+    void changeQuality();
     void updateShared();
     void updateRoutes();
 
@@ -84,6 +87,10 @@ private:
     float bendTarget = 0.0f, bendNow = 0.0f, touchTarget = 0.0f, touchNow = 0.0f;
     float sideLevel = 0.0f, sidePeak = 0.0f;
     float volume = 0.0f, volumeStep = 0.0f, volumeGoal = 0.0f;
+    Quality quality = Quality::Default, wantedQuality = Quality::Default;
+    int muteTicks = 0;                  // passos em silencio durante a troca de qualidade
+    std::array<float, 2 * (size_t) kMaxTick> busLeft {}, busRight {};           // soma das vozes no dobro da taxa (HQ)
+    std::array<HalfbandDown, 2> down;
     Effects effects;
     Lfo lfo2;
     Envelope1 env1;

@@ -1,54 +1,104 @@
 #include "BandLimited.h"
 
+#include <vector>
+
 namespace es3
 {
 namespace
 {
-// Degrau e rampa residuais de um sinc janelado de oito pontos (a correcao "limpa").
-struct CleanTables
-{
-    static constexpr int kSize = BlepKernel::kReach * BlepKernel::kDivisions + 2;
-    float step[kSize] {}, ramp[kSize] {};
+double sinc (double x) { return std::fabs (x) < 1.0e-9 ? 1.0 : std::sin (kPi * x) / (kPi * x); }
 
-    CleanTables()
+// Funcao de Bessel modificada de ordem zero, para a janela de Kaiser.
+double bessel0 (double x)
+{
+    double sum = 1.0, term = 1.0;
+    for (int k = 1; k < 60; ++k) { term *= (x / (2.0 * k)) * (x / (2.0 * k)); sum += term; }
+    return sum;
+}
+
+// ramp(u) = area sob step de u ate o fim do alcance (regra do trapezio)
+template <size_t N> void integrate (const std::vector<double>& step, std::array<float, N>& ramp)
+{
+    double sum = 0.0;
+    for (int i = (int) step.size() - 2; i >= 0; --i)
     {
-        // nucleo h(u), simetrico; corte um pouco abaixo de Nyquist para caber a transicao da janela
-        const int n = BlepKernel::kReach * BlepKernel::kDivisions;
-        const double cutoff = 0.86, du = 1.0 / BlepKernel::kDivisions;
-        auto kernel = [&] (double u)
-        {
-            const double x = kPi * cutoff * u;
-            const double sinc = u < 1e-9 ? 1.0 : std::sin (x) / x;
-            const double w = u / BlepKernel::kReach;   // janela de Blackman (metade direita)
-            return w >= 1.0 ? 0.0 : sinc * (0.42 + 0.5 * std::cos (kPi * w) + 0.08 * std::cos (2.0 * kPi * w));
-        };
-        // integra de fora para dentro com a regra do trapezio
-        double area = 0.0;
-        for (int i = n - 1; i >= 0; --i) { area += 0.5 * (kernel (i * du) + kernel ((i + 1) * du)) * du; step[i] = (float) area; }
-        for (int i = 0; i <= n; ++i) step[i] = (float) (step[i] * 0.5 / area);
-        double sum = 0.0;
-        for (int i = n - 1; i >= 0; --i) { sum += 0.5 * (step[i] + step[i + 1]) * du; ramp[i] = (float) sum; }
+        sum += 0.5 * (step[(size_t) i] + step[(size_t) i + 1]) / BlepTables::kDivisions;
+        ramp[(size_t) i] = (float) sum;
     }
-};
+}
 } // namespace
+
+const BlepTables& BlepTables::get() { static const BlepTables tables; return tables; }
+
+BlepTables::BlepTables()
+{
+    // ---- limpa: integral de um sinc com janela de Kaiser. Ate 0,40 da taxa a resposta e plana; as dobras so
+    // passam de -100 dB acima de 0,40, ou seja, depois de 17,6 kHz a 44,1 kHz.
+    {
+        const int n = kCleanReach * kDivisions;
+        constexpr double beta = 10.0;
+        const double norm = 1.0 / bessel0 (beta);
+        auto kernel = [&] (int i)
+        {
+            const double u = (double) i / kDivisions, w = u / kCleanReach;
+            return w >= 1.0 ? 0.0 : sinc (u) * bessel0 (beta * std::sqrt (1.0 - w * w)) * norm;
+        };
+        std::vector<double> step ((size_t) n + 1, 0.0);
+        for (int i = n - 1; i >= 0; --i) step[(size_t) i] = step[(size_t) i + 1] + 0.5 * (kernel (i) + kernel (i + 1)) / kDivisions;
+        const double scale = 0.5 / step[0];
+        for (auto& s : step) s *= scale;
+        for (int i = 0; i <= n; ++i) cleanStep[(size_t) i] = (float) step[(size_t) i];
+        integrate (step, cleanRamp);
+    }
+
+    // ---- medida: soma corrente de impulsos de banda limitada (sinc de oito pontos com janela de Hann), com a soma dos
+    // pesos sempre igual a 1. Reproduz as bordas das ondas geradas pelo ES2 com erro eficaz de 0,0002.
+    {
+        const int n = kMeasuredReach * kDivisions;
+        auto window = [] (double x) { return std::fabs (x) >= kMeasuredReach ? 0.0 : sinc (x) * (0.5 + 0.5 * std::cos (kPi * x / kMeasuredReach)); };
+        auto weight = [&] (double x)
+        {
+            const double fraction = x - std::floor (x);
+            double sum = 0.0;
+            for (int k = -kMeasuredReach; k <= kMeasuredReach; ++k) sum += window (fraction + k);
+            return window (x) / sum;
+        };
+        std::vector<double> step ((size_t) n + 1, 0.0);
+        for (int i = 0; i <= n; ++i)
+        {
+            const double before = -(double) i / kDivisions;          // instante anterior a borda
+            for (int k = 0; k < 2 * kMeasuredReach; ++k) step[(size_t) i] += weight (before - k - 0.5);
+        }
+        for (int i = 0; i <= n; ++i) measuredStep[(size_t) i] = (float) step[(size_t) i];
+        integrate (step, measuredRamp);
+    }
+}
 
 void BlepKernel::setAliasing (float a)
 {
+    constexpr float measuredAt = 0.30f, standardAt = 0.50f, noneAt = 0.65f, standardGain = 0.4f;
     a = clamp01 (a);
-    if (std::fabs (a - current) < 1.0e-6f) return;
-    current = a;
-
-    static const CleanTables clean;
-    const float g8 = clamp01 (1.0f - 2.0f * a);
-    gain2 = a <= 0.5f ? 2.0f * a : 2.0f * (1.0f - a);
-    simple = g8 <= 0.0f;
-
-    for (int i = 0; i < kSize; ++i)
+    if (a <= measuredAt)
     {
-        const float v = std::max (0.0f, 1.0f - (float) i / (float) kDivisions);
-        stepTable[i] = g8 * clean.step[i] + gain2 * 0.5f * v * v;
-        rampTable[i] = g8 * clean.ramp[i] + gain2 * v * v * v * (1.0f / 6.0f);
+        gMeasured = a / measuredAt;
+        gClean = 1.0f - gMeasured;
+        gSimple = 0.0f;
     }
+    else if (a < standardAt)
+    {
+        const float t = (a - measuredAt) / (standardAt - measuredAt);
+        gClean = 0.0f;
+        gMeasured = 1.0f - t;
+        gSimple = standardGain * t;
+    }
+    else
+    {
+        gClean = gMeasured = 0.0f;
+        gSimple = standardGain * (noneAt - a) / (noneAt - standardAt);
+    }
+    gBase = std::max (0.0f, 1.0f - (gClean + gMeasured));
+    gMissing = gBase - gSimple;
+    if (std::fabs (gMissing) < 1.0e-6f) gMissing = 0.0f;
 }
 
 } // namespace es3

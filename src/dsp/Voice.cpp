@@ -56,13 +56,13 @@ void Voice::start (const Shared& s, const NoteStart& n)
     evaluate (s);
     makeTargets (s);
     for (int i = 0; i < kNumOscs; ++i) oscs.setWave (i, s.waves[i]);
-    oscs.start ((OscStart) s.integer (P::OscStart), oscTarget, rng);
-    oscs.snapTo (oscTarget);
+    oscs.start ((OscStart) s.integer (P::OscStart), oscTarget, rng, s.kernel, s.banks, s.twice);
+    up.clear();
 
     // Flt Reset: todos os filtros partem do mesmo impulso, e a auto-oscilacao comeca igual em cada nota.
     // Sem ele, a oscilacao cresce a partir de um residuo aleatorio minusculo.
     filters.reset (s.on (P::FltReset) ? 0.25f : 1.0e-4f * rng.bi());
-    filters.snapTo (filterTarget, (float) s.sampleRate);
+    filters.snapTo (filterTarget, (float) (s.twice ? 2.0 * s.sampleRate : s.sampleRate));
     amp = ampGoal = { 0.0f, 0.0f, ampTarget.sine };
     ampStep = {};
 }
@@ -76,7 +76,7 @@ void Voice::retrigger (const Shared& s, int note, float newVelocity, bool glide)
     lfo1.restart();
     env1.trigger (false); env2.trigger (false); env3.trigger (false);      // partem do nivel atual, sem estalo
     vector.start (s.vector);
-    oscs.restart ((OscStart) s.integer (P::OscStart), oscTarget, rng, s.kernel);
+    oscs.restart ((OscStart) s.integer (P::OscStart), oscTarget, rng, s.kernel, s.banks);
 }
 
 void Voice::slideTo (const Shared& s, int note, bool glide) { setPitchTarget (s, note, glide, false); }
@@ -90,11 +90,11 @@ void Voice::release()
     vector.release();
 }
 
-void Voice::kill (double sampleRate)
+void Voice::kill (const Shared& s)
 {
     if (state != State::Playing) return;
     state = State::Dying;
-    fadeStep = (float) (1.0 / (0.003 * sampleRate));
+    fadeStep = (float) (1.0 / (0.003 * s.sampleRate * (s.twice ? 2.0 : 1.0)));
 }
 
 // ---------------------------------------------------------------------------------- modulacao
@@ -186,7 +186,8 @@ void Voice::makeTargets (const Shared& s)
         const float wave = s[P::osc (i, P::OWave)];
         const float shift = mod (Target::OscWaves) + mod ((Target) ((int) Target::Osc1Wave + i));
         const float shiftB = mod (Target::OscWaveB) + mod ((Target) ((int) Target::Osc1WaveB + i));
-        oscTarget.digi[i] = std::min (std::max (s[P::osc (i, P::ODigi)] - 1.0f + shift * (float) (kNumDigiwaves - 1), 0.0f), (float) (kNumDigiwaves - 1));
+        const auto last = (float) (s.banks[(size_t) i]->count() - 1);        // a modulacao percorre o banco inteiro
+        oscTarget.digi[i] = std::min (std::max (s[P::osc (i, P::ODigi)] - 1.0f + shift * last, 0.0f), last);
         oscTarget.morph[i] = shiftB;
         if (i == 0)
         {
@@ -267,32 +268,65 @@ void Voice::control (const Shared& s, int n)
     makeTargets (s);
     for (int i = 0; i < kNumOscs; ++i) oscs.setWave (i, s.waves[i]);
     oscs.setTargets (oscTarget, n, s.digiLimit, s.sampleRate);
-    filters.setTargets (filterTarget, n, (float) s.sampleRate);
+    const int inner = s.twice ? 2 * n : n;
+    filters.setTargets (filterTarget, inner, (float) (s.twice ? 2.0 * s.sampleRate : s.sampleRate));
 
     amp = ampGoal;
     ampGoal = ampTarget;
-    const float r = 1.0f / (float) n;
+    const float r = 1.0f / (float) inner;
     ampStep = { (ampGoal.left - amp.left) * r, (ampGoal.right - amp.right) * r, (ampGoal.sine - amp.sine) * r };
 
     // a nota so termina depois que a rampa final chegou a zero
     if (env3.idle() && amp.left == 0.0f && amp.right == 0.0f) state = State::Free;
 }
 
-void Voice::render (const Shared& s, float* left, float* right, int n)
+void Voice::oscillate (const Shared& s, Scratch& t, int n)
 {
-    float x[kTick], sine[kTick];
-    oscs.process (s.kernel, *s.bank, n, x, sine);
-    filters.process (n, x, sine);
+    t.useSine = filters.usesSine() || amp.sine > 0.0f || ampGoal.sine > 0.0f;
+    float* const sine = t.useSine ? t.sine : nullptr;
+    if (! s.twice) { oscs.process (s.kernel, s.banks, n, { t.x, sine, nullptr }); return; }
 
+    float mix[kMaxTick], first[2 * kMaxTick];
+    oscs.process (s.kernel, s.banks, n, { mix, sine, first });
+    up.process (mix, t.x, n);
+    for (int i = 0; i < 2 * n; ++i) t.x[i] += first[i];
+}
+
+void Voice::amplify (const Scratch& t, float* left, float* right, int n)
+{
+    const bool sine = t.useSine, dying = state == State::Dying;
     for (int i = 0; i < n; ++i)
     {
-        amp.left += ampStep.left; amp.right += ampStep.right; amp.sine += ampStep.sine;
-        float v = x[i] + sine[i] * amp.sine;
-        if (state == State::Dying) { fade = std::max (0.0f, fade - fadeStep); v *= fade; }
-        left[i] += v * amp.left;
-        right[i] += v * amp.right;
+        float x = t.x[i];
+        if (sine) { amp.sine += ampStep.sine; x += t.sine[i] * amp.sine; }
+        if (dying) { fade = std::max (0.0f, fade - fadeStep); x *= fade; }
+        amp.left += ampStep.left; amp.right += ampStep.right;
+        left[i] += x * amp.left;
+        right[i] += x * amp.right;
     }
-    if (state == State::Dying && fade <= 0.0f) state = State::Free;
+    if (dying && fade <= 0.0f) state = State::Free;
+}
+
+void Voice::render (const Shared& s, Voice* const* voices, int count, float* left, float* right, int n)
+{
+    Scratch scratch[4];
+    for (int i = 0; i < count; i += 4)
+    {
+        const int group = std::min (4, count - i);
+        FilterSection* filters[4];
+        float* x[4];
+        const float* sine[4];
+        for (int v = 0; v < group; ++v)
+        {
+            voices[i + v]->oscillate (s, scratch[v], n);
+            filters[v] = &voices[i + v]->filters;
+            x[v] = scratch[v].x;
+            sine[v] = scratch[v].sine;
+        }
+        const int length = s.twice ? 2 * n : n;
+        FilterSection::process (filters, group, length, x, sine);
+        for (int v = 0; v < group; ++v) voices[i + v]->amplify (scratch[v], left, right, length);
+    }
 }
 
 } // namespace es3

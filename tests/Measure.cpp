@@ -63,11 +63,31 @@ double cornerHz (int slope, bool filter1)
     return 0;
 }
 
-double load (Patch p, int voices, double fs)
+// energia abaixo da nota em relacao a ela: um oscilador sem cuidado cria ali graves que o ES2 nao tem
+double falseLows (int note, float amount, double fs)
+{
+    auto p = plainPatch();
+    p[P::Osc1Wave] = 2;
+    p[P::Aliasing] = amount;
+    const size_t n = 65536;
+    const auto s = powerSpectrum (playNote (p, note, 1.7, fs).left, 4800, n);
+    double below = 0, tone = 0;
+    for (size_t i = 1; i < s.size(); ++i)
+    {
+        const double f = (double) i * fs / (double) n;
+        if (std::fabs (f - hz (note)) < 4.0) tone += s[i];
+        else if (f > 15.0 && f < hz (note) - 4.0) below += s[i];
+    }
+    return 10 * std::log10 (below / tone);
+}
+
+double load (Patch p, int voices, double fs, Quality quality)
 {
     p[P::Voices] = 32;
     p[P::Env3Sus] = 1;
     Session s (p, fs);
+    s.engine.setQuality (quality);
+    s.engine.reset();
     for (int i = 0; i < voices; ++i) s.engine.noteOn (36 + i * 2, 0.8f);
     s.render (0.2);
     double best = 1e9;                        // o menor de tres trechos sofre menos com outros programas
@@ -104,9 +124,15 @@ void measureAll()
         for (const int note : { 60, 84, 108 })
         {
             char name[96];
-            std::snprintf (name, sizeof name, "aliasing da dente de serra, nota %d, %.1f kHz (controle em 0 / 50 / 100%%)", note, fs / 1000);
-            report (name, "%.1f / %.1f / %.1f dB", aliasing (note, 0.0f, fs), aliasing (note, 0.5f, fs), aliasing (note, 1.0f, fs));
+            std::snprintf (name, sizeof name, "aliasing da dente de serra, nota %d, %.1f kHz (controle em 0 / 30 / 50 / 100%%)", note, fs / 1000);
+            report (name, "%.1f / %.1f / %.1f / %.1f dB", aliasing (note, 0.0f, fs), aliasing (note, 0.3f, fs), aliasing (note, 0.5f, fs), aliasing (note, 1.0f, fs));
         }
+    for (const int note : { 48, 60, 84 })
+    {
+        char name[96];
+        std::snprintf (name, sizeof name, "graves falsos abaixo da nota %d, 44,1 kHz (controle em 0 / 50 / 100%%)", note);
+        report (name, "%.1f / %.1f / %.1f dB", falseLows (note, 0.0f, 44100), falseLows (note, 0.5f, 44100), falseLows (note, 1.0f, 44100));
+    }
 
     report ("filtro 1 passa-baixas ajustado em 1 kHz, ponto de -3 dB", "%.0f Hz", cornerHz (2, true));
     report ("filtro 2 em 1 kHz, ponto de -3 dB (12 / 18 / 24 dB)", "%.0f / %.0f / %.0f Hz", cornerHz (0, false), cornerHz (1, false), cornerHz (2, false));
@@ -114,9 +140,13 @@ void measureAll()
     Patch q;                                   // tres osciladores, filtros e envelopes
     q[P::point (0, P::PtMixX)] = 0.667f; q[P::point (0, P::PtMixY)] = 0.5f;
     q[P::Flt2Cut] = 0.6f; q[P::Flt2Res] = 0.3f;
-    report ("uso de um nucleo a 44,1 kHz (8 / 32 vozes)", "%.1f%% / %.1f%%", load (q, 8, 44100), load (q, 32, 44100));
+    auto both = [] (const char* name, const Patch& patch, Quality quality) { report (name, "%.1f%% / %.1f%%", load (patch, 8, 44100, quality), load (patch, 32, 44100, quality)); };
+    both ("uso de um nucleo a 44,1 kHz em Default (8 / 32 vozes)", q, Quality::Default);
+    both ("uso de um nucleo a 44,1 kHz em Draft (8 / 32 vozes)", q, Quality::Draft);
+    both ("uso de um nucleo a 44,1 kHz em HQ (8 / 32 vozes)", q, Quality::HQ);
     q[P::Osc1Wave] = 8; q[P::Flt2Fm] = 0.3f; q[P::DistAmount] = 0.4f; q[P::ModFxIntensity] = 0.5f;
-    report ("idem com FM, FM do filtro, distorcao e chorus", "%.1f%% / %.1f%%", load (q, 8, 44100), load (q, 32, 44100));
+    both ("Default com FM, FM do filtro, distorcao e chorus (8 / 32 vozes)", q, Quality::Default);
+    both ("HQ com FM, FM do filtro, distorcao e chorus (8 / 32 vozes)", q, Quality::HQ);
 }
 }
 

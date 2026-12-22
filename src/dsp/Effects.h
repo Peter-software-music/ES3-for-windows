@@ -23,8 +23,10 @@ class Effects
 public:
     void prepare (double sampleRate);           // aloca as linhas de atraso
     void reset();
-    void setTargets (const EffectSettings&, int length);     // a cada passo de controle
-    void process (float* left, float* right, int n);
+    // A cada passo de controle. A distorcao trabalha na taxa das vozes: "times" vale 2 em HQ e 1 nas outras.
+    void setTargets (const EffectSettings&, int length, int times);
+    void distort (float* left, float* right, int n);         // n amostras na taxa das vozes
+    void modulate (float* left, float* right, int n);        // n amostras na taxa normal
 
 private:
     struct Channel
@@ -34,8 +36,8 @@ private:
         float allpass[6] {};
     };
 
-    float distort (Channel&, float x) const;
-    float modulate (Channel&, float x, float lfo);
+    float distortOne (Channel&, float x) const;
+    float modulateOne (Channel&, float x, float lfo);
     float readDelay (const Channel&, float samples) const;
 
     double fs = 44100.0;
@@ -43,8 +45,10 @@ private:
     int writeIndex = 0, mask = 0;
     double lfoPhase = 0.0, lfoStep = 0.0;
 
-    struct Values { float gain = 1, wetDist = 0, tone = 1, level = 1, wetMod = 0, depth = 0, hard = 0; };
-    Values cur, goal, delta;
+    struct Distortion { float gain = 1, wet = 0, tone = 1, level = 1, hard = 0; };
+    struct Modulation { float wet = 0, depth = 0; };
+    Distortion dist, distGoal, distStep;
+    Modulation mod, modGoal, modStep;
     bool distActive = false, modActive = false;
     ModFx type = ModFx::Chorus, wantedType = ModFx::Chorus;
     float gate = 1.0f, gateStep = 0.0f;         // desvanece o efeito ao trocar de tipo

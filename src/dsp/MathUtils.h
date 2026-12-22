@@ -12,8 +12,13 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr float  kPiF = 3.14159265358979323846f;
 
 // Tamanho do passo de controle: envelopes, LFOs e modulacoes sao recalculados a cada 16 amostras
-// e interpolados linearmente entre um passo e outro.
-constexpr int kTick = 16;
+// e interpolados linearmente entre um passo e outro. Em Draft o passo e de 32 amostras; em HQ, de 8.
+constexpr int kTick = 16, kMaxTick = 32;
+
+// Qualidade do processamento. Os osciladores sao os mesmos nas tres, para o carater do som nao mudar.
+//   Draft: passo longo e filtros simplificados, para ocupar menos o processador;
+//   HQ: filtros, saturacao, FM e distorcao no dobro da taxa de amostragem.
+enum class Quality { Draft, Default, HQ };
 
 inline float clamp01 (float x) { return std::min (std::max (x, 0.0f), 1.0f); }
 inline float lerp (float a, float b, float t) { return a + (b - a) * t; }

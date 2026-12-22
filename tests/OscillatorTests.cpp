@@ -39,18 +39,30 @@ double sincSquaredDb (double f, double fs)
 }
 }
 
-TEST_CASE ("Dente de serra: harmonicos em 1/k com a queda de agudos medida (gravacao)", "[osciladores]")
+TEST_CASE ("Dente de serra: harmonicos em 1/k, com o brilho de cada ajuste de Aliasing", "[osciladores]")
 {
     const double f0 = noteToHz (57);
-    for (int osc : { 0, 1, 2 })
+    auto brightness = [&] (int osc, float aliasing, int k)          // nivel do harmonico k, em dB, em relacao a 1/k
     {
-        const auto h = harmonics (playNote (only (osc, osc == 0 ? kSaw1 : kSaw23), 57, 0.95), f0, 60);
-        for (int k = 1; k <= 60; ++k)
+        auto p = only (osc, osc == 0 ? kSaw1 : kSaw23);
+        p[P::Aliasing] = aliasing;
+        const auto a = playNote (p, 57, 0.95);
+        return toDb (toneAmplitude (a.left, a.fs, k * f0, 4800, 38400) / toneAmplitude (a.left, a.fs, f0, 4800, 38400) * k);
+    };
+    for (int osc : { 0, 1, 2 })
+        for (int k : { 2, 5, 20, 45, 65, 85 })
         {
             INFO ("oscilador " << osc + 1 << " harmonico " << k);
-            REQUIRE (toDb (h[(size_t) k - 1] / h[0]) - toDb (1.0 / k) == Approx (sincSquaredDb (k * f0, 48000) - sincSquaredDb (f0, 48000)).margin (0.15));
+            REQUIRE (brightness (osc, 0.0f, k) == Approx (0.0).margin (0.05));                       // 0%: 1/k exato
+            // 50%: correcao de dois pontos (sinc ao quadrado) com 60% do que ela tira devolvido
+            REQUIRE (brightness (osc, 0.5f, k) == Approx (toDb (0.6 + 0.4 * std::pow (10.0, sincSquaredDb (k * f0, 48000) / 20))).margin (0.45));
         }
-    }
+
+    // 30%: a borda medida nas gravacoes do ES2, com cerca de 1 dB a mais entre 0,25 e 0,4 da taxa de amostragem
+    REQUIRE (brightness (0, 0.3f, 65) == Approx (1.2).margin (0.3));
+    REQUIRE (brightness (0, 0.3f, 20) == Approx (0.2).margin (0.3));
+    // acima de 65% os agudos passam do natural
+    REQUIRE (brightness (0, 1.0f, 65) > brightness (0, 0.65f, 65) + 1.0);
 }
 
 TEST_CASE ("Dente de serra e descendente, como nas gravacoes", "[osciladores]")
@@ -125,24 +137,52 @@ TEST_CASE ("Ruido branco e plano; Osc3Wave escurece ou clareia", "[osciladores][
     REQUIRE (bands (0.8f) > 15.0);            // passa-altas
 }
 
-TEST_CASE ("Aliasing: o padrao equivale a correcao de dois pontos e o controle varia de limpo a sem correcao", "[osciladores][aliasing]")
+TEST_CASE ("Aliasing: 0% e limpo e cada passo do controle acrescenta mais", "[osciladores][aliasing]")
 {
-    auto residue = [] (float amount, int note)
-    {
-        auto p = only (0, kSaw1);
-        p[P::Aliasing] = amount;
-        const auto a = playNote (p, note, 1.6);
-        return inharmonicDb (a.left, a.fs, noteToHz (note), 4800, 65536);
-    };
-    for (int note : { 73, 85, 97 })
-    {
-        const double clean = residue (0.0f, note), standard = residue (0.5f, note), raw = residue (1.0f, note);
-        INFO ("nota " << note << ": limpo " << clean << " dB, padrao " << standard << " dB, sem correcao " << raw << " dB");
-        REQUIRE (clean < standard - 5.0);
-        REQUIRE (standard < raw - 5.0);
-        REQUIRE (standard < -28.0);            // discreto
-        REQUIRE (standard > -75.0);            // mas presente: nao foi eliminado
-    }
+    for (float wave : { kSaw1, kSquare1, kTri1 })
+        for (int note : { 61, 73, 85, 97 })
+        {
+            auto residue = [&] (float amount)
+            {
+                auto p = only (0, wave);
+                p[P::Aliasing] = amount;
+                const auto a = playNote (p, note, 1.6);
+                return inharmonicDb (a.left, a.fs, noteToHz (note), 4800, 65536);
+            };
+            const double clean = residue (0.0f), low = residue (0.3f), standard = residue (0.5f), high = residue (0.75f), most = residue (1.0f);
+            INFO ("forma " << wave << ", nota " << note << ": " << clean << " / " << low << " / " << standard << " / " << high << " / " << most << " dB");
+            REQUIRE (clean < -85.0);
+            REQUIRE (clean < low);
+            REQUIRE (low < standard - 4.0);
+            REQUIRE (standard < high - 3.0);
+            REQUIRE (high < most - 1.5);
+            if (wave == kTri1) continue;        // os harmonicos do triangulo caem depressa: sobra pouco para dobrar
+            REQUIRE (standard > -36.0);         // presente no ajuste padrao
+            REQUIRE (standard < -18.0);
+        }
+}
+
+TEST_CASE ("Aliasing: nao cria graves abaixo da nota", "[osciladores][aliasing]")
+{
+    for (float wave : { kSaw1, kSquare1 })
+        for (int note : { 48, 60, 72, 84, 96 })
+            for (float amount : { 0.0f, 0.5f, 0.8f, 1.0f })
+            {
+                auto p = only (0, wave);
+                p[P::Aliasing] = amount;
+                const auto a = playNote (p, note, 1.6);
+                const size_t n = 65536;
+                const auto s = powerSpectrum (a.left, 4800, n);
+                double below = 0, tone = 0;
+                for (size_t i = 1; i < s.size(); ++i)
+                {
+                    const double f = (double) i * a.fs / (double) n, f0 = noteToHz (note);
+                    if (std::fabs (f - f0) < 4.0) tone += s[i];
+                    else if (f > 15.0 && f < f0 - 4.0) below += s[i];
+                }
+                INFO ("forma " << wave << ", nota " << note << ", aliasing " << amount << ": " << 10 * std::log10 (below / tone) << " dB");
+                REQUIRE (10 * std::log10 (below / tone) < (amount <= 0.5f ? -52.0 : -42.0));      // sem o cuidado: -39 a -21 dB
+            }
 }
 
 TEST_CASE ("Sync: o oscilador 2 reinicia no ciclo do oscilador 1", "[osciladores][sync]")
@@ -302,8 +342,8 @@ TEST_CASE ("Osc Start: free varia a cada nota; soft comeca em zero; hard comeca 
             REQUIRE (hard[(size_t) i].left[400] == Approx (hard[0].left[400]).margin (1e-5));
         }
         const double top = wave == kSine1 ? 0.77 * 0.30 : 0.30;
-        REQUIRE (std::fabs (soft[0].left[22]) < 0.3 * top);       // 18 amostras depois do cruzamento por zero
-        REQUIRE (hard[0].left[22] > 0.8 * top);
+        REQUIRE (std::fabs (soft[0].left[18]) < 0.3 * top);       // 18 amostras depois do cruzamento por zero
+        REQUIRE (hard[0].left[18] > 0.75 * top);
     }
 }
 
@@ -323,6 +363,7 @@ TEST_CASE ("Digiwaves: 100 formas distintas, sem aliasing audivel e com transica
     {
         auto p = only (0, kDigi);
         p[P::Osc1Digi] = (float) w;
+        p[P::Aliasing] = 0;
         const auto a = playNote (p, 69, 1.6);
         INFO ("onda " << w << " " << digiwaveNames()[(size_t) w - 1]);
         REQUIRE (peak (a.left) > 0.05);
@@ -330,7 +371,7 @@ TEST_CASE ("Digiwaves: 100 formas distintas, sem aliasing audivel e com transica
     }
 
     // Osc1Wave percorre a lista; no meio do caminho entre duas ondas ha uma mistura das duas
-    const auto& bank = DigiwaveBank::get();
+    const auto& bank = DigiwaveBank::native();
     REQUIRE (bank.sample (0, 0, 0.25) == Approx (0.88 * std::sqrt (2.0)).margin (0.01));
     auto p = only (0, kDigi);
     p[P::Osc1Digi] = 1;

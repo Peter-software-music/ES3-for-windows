@@ -1,5 +1,6 @@
-// "Digiwaves" do ES3: 100 formas de onda digitais de ciclo unico, geradas matematicamente.
-// As Digiwaves originais do ES2 sao amostras da Apple e NAO foram copiadas; estas sao proprias do ES3.
+// "Digiwaves": formas de onda digitais de ciclo unico, organizadas em bancos de ate 100 ondas.
+// O banco nativo e proprio do ES3 e gerado matematicamente. As Digiwaves originais do ES2 sao amostras da Apple e
+// NAO acompanham o programa; quem as possui pode importa-las, e cada pasta importada vira outro banco.
 #pragma once
 
 #include <array>
@@ -12,16 +13,28 @@
 namespace es3
 {
 
-const std::array<std::string, (size_t) kNumDigiwaves>& digiwaveNames();   // ate 5 letras, como no visor
+const std::array<std::string, (size_t) kNumDigiwaves>& digiwaveNames();   // nomes do banco nativo, ate 5 letras
+
+constexpr int kDigiHarmonics = 128;
+
+struct DigiwaveSource                       // um ciclo descrito pelos harmonicos
+{
+    std::string name;
+    std::array<double, (size_t) kDigiHarmonics + 1> c {}, s {};      // cosseno e seno de cada harmonico
+};
 
 class DigiwaveBank
 {
 public:
-    static constexpr int kMaxHarmonics = 128;
+    static constexpr int kMaxHarmonics = kDigiHarmonics;
     static constexpr int kTableSize = 1024;
     static constexpr int kNumMips = 15;     // duas tabelas por oitava
 
-    static const DigiwaveBank& get();       // construida na primeira chamada (nunca no thread de audio)
+    explicit DigiwaveBank (const std::vector<DigiwaveSource>&);      // usa as primeiras 100; nunca no thread de audio
+    static const DigiwaveBank& native();    // construido na primeira chamada
+
+    int count() const                          { return (int) names.size(); }
+    const std::string& name (int wave) const   { return names[(size_t) wave]; }
 
     // Maior tabela cujo harmonico mais agudo nao passa de "limit" (fracao da taxa de amostragem).
     static int mipFor (double cyclesPerSample, float limit);
@@ -43,13 +56,12 @@ public:
     float peakPhase (int wave) const { return peaks[(size_t) wave]; }   // fase do ponto mais alto
 
 private:
-    DigiwaveBank();
     struct Mip { size_t offset = 0; int size = 0, harmonics = 0; };
     static const std::array<Mip, (size_t) kNumMips>& mipLayout();
     std::array<Mip, (size_t) kNumMips> mips;
     size_t stride = 0;
-    std::vector<float> data;
-    std::array<float, (size_t) kNumDigiwaves> peaks {};
+    std::vector<float> data, peaks;
+    std::vector<std::string> names;
 };
 
 } // namespace es3

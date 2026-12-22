@@ -33,7 +33,9 @@ struct Shared
     OscillatorBank::Wave waves[kNumOscs] {};
     BlepKernel kernel;
     float digiLimit = 0.6f;
-    const DigiwaveBank* bank = nullptr;
+    DigiwaveBanks banks {};
+    int tick = kTick;                                    // passo de controle da qualidade em uso
+    bool twice = false;                                  // HQ: filtros e saida das vozes no dobro da taxa
     VectorSettings vector;
     bool vectorMix = false, vectorXY = false, solo = false;
     int soloPoint = 0;
@@ -63,11 +65,13 @@ public:
     void retrigger (const Shared&, int note, float velocity, bool glide);   // modo Mono
     void slideTo (const Shared&, int note, bool glide);                     // legato
     void release();
-    void kill (double sampleRate);                      // desvanece em ~3 ms, ao ceder o lugar a outra nota
+    void kill (const Shared&);                          // desvanece em ~3 ms, ao ceder o lugar a outra nota
     void stop()                 { state = State::Free; }
 
     void control (const Shared&, int n);                // prepara as proximas n amostras
-    void render (const Shared&, float* left, float* right, int n);
+    // Geram n amostras (2n em HQ) e as somam a saida. Os filtros trabalham com quatro vozes por vez.
+    static void render (const Shared&, Voice* const* voices, int count, float* left, float* right, int n);
+    void resetRate()            { up.clear(); }         // a taxa interna mudou
 
     bool active() const         { return state != State::Free; }
     bool dying() const          { return state == State::Dying; }
@@ -81,6 +85,9 @@ public:
     const VectorEnvelope& vectorEnvelope() const { return vector; }
 
 private:
+    struct Scratch { alignas (16) float x[2 * kMaxTick], sine[2 * kMaxTick]; bool useSine; };
+    void oscillate (const Shared&, Scratch&, int n);
+    void amplify (const Scratch&, float* left, float* right, int n);
     void evaluate (const Shared&);                      // fontes -> soma das modulacoes por alvo
     void makeTargets (const Shared&);
     void setPitchTarget (const Shared&, int note, bool glide, bool newNote);
@@ -92,6 +99,7 @@ private:
     bool isReleased = false;
 
     OscillatorBank oscs;
+    HalfbandUp up;
     FilterSection filters;
     Envelope1 env1;
     Envelope23 env2, env3;
