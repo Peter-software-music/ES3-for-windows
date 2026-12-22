@@ -153,8 +153,8 @@ String parameterText (int p)
                                return say ("Intensidade deste eixo.", "Depth of this axis.");
 
         case P::Transpose:     return say ("Desloca todas as notas recebidas, em semitons.", "Shifts every incoming note, in semitones.");
-        case P::Aliasing:      return say ("Quanto dos agudos \"dobrados\" dos osciladores digitais fica no som. 0%: o mais limpo possível. 50%: ES2 clássico. Acima disso, mais áspero.",
-                                           "How much of the digital oscillators' folded highs stays in the sound. 0%: as clean as possible. 50%: classic ES2. Above that, harsher.");
+        case P::Aliasing:      return say ("Quanto dos agudos \"dobrados\" dos osciladores digitais fica no som. 0%: o mais limpo possível. 30%: como nas ondas medidas do ES2. 50%: o padrão. Acima disso, mais áspero.",
+                                           "How much of the digital oscillators' folded highs stays in the sound. 0%: as clean as possible. 30%: as in the measured ES2 waves. 50%: the default. Above that, harsher.");
         default: break;
     }
     return {};

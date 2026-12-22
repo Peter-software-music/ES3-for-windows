@@ -207,7 +207,7 @@ void AdvancedPage::drawBackdrop (Graphics& g)
     }
     const float under = kTrack.getBottom() + 18.0f;
     text (g, say ("0%  mais limpo", "0%  cleanest"), { kTrack.getX() - 6.0f, under }, 6.0f, ink (0xff1b3039), Face::Vector, Align::Left);
-    text (g, say ("50%  ES2 (padrão)", "50%  ES2 (default)"), { kTrack.getCentreX(), under }, 6.0f, ink (0xff1b3039), Face::Vector);
+    text (g, say ("50%  padrão", "50%  default"), { kTrack.getCentreX(), under }, 6.0f, ink (0xff1b3039), Face::Vector);
     text (g, say ("100%  mais áspero", "100%  harshest"), { kTrack.getRight() + 6.0f, under }, 6.0f, ink (0xff1b3039), Face::Vector, Align::Right);
     label (g, say ("Transposição", "Transpose"), 28, kTranspose.getCentreY());
     label (g, say ("todas as notas, em semitons", "every note, in semitones"), kTranspose.getRight() + 8.0f, kTranspose.getCentreY());
