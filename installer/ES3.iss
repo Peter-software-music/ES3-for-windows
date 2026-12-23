@@ -44,8 +44,6 @@ SetupIconFile=..\resources\icons\es3.ico
 SetupMutex=ES3Instalador
 UninstallDisplayIcon={app}\ES3.ico
 UninstallDisplayName=ES3
-; O Windows guarda a figura de cada arquivo pelo caminho e nao percebe que ela mudou. Isto pede que tudo seja lido de novo; ver tambem RenovarFigura.
-ChangesAssociations=yes
 ; Nunca fecha programas sozinho: o FL Studio poderia ter um projeto sem salvar. Ver PrepareToInstall.
 CloseApplications=no
 RestartApplications=no
@@ -325,7 +323,8 @@ type
 function SHGetFileInfo(Arquivo: String; Atributos: LongWord; var Dados: TDadosDaFigura; Tamanho, Opcoes: LongWord): LongWord;
   external 'SHGetFileInfoW@shell32.dll stdcall';
 procedure SHUpdateImage(Arquivo: String; Indice: Integer; Opcoes: LongWord; Figura: Integer); external 'SHUpdateImageW@shell32.dll stdcall';
-procedure SHChangeNotify(Evento: Integer; Opcoes: LongWord; Arquivo: String; Nada: LongWord); external 'SHChangeNotify@shell32.dll stdcall';
+procedure MudouArquivo(Evento: Integer; Opcoes: LongWord; Arquivo: String; Nada: LongWord); external 'SHChangeNotify@shell32.dll stdcall';
+procedure MudouTudo(Evento: Integer; Opcoes, Nada1, Nada2: LongWord); external 'SHChangeNotify@shell32.dll stdcall';
 
 procedure RenovarFigura();
 var
@@ -333,7 +332,9 @@ var
 begin
   if not FileExists(Programa()) then Exit;
   if SHGetFileInfo(Programa(), 0, Dados, SizeOf(Dados), $4000 {SHGFI_SYSICONINDEX}) <> 0 then SHUpdateImage(Programa(), 0, 0, Dados.Indice);
-  SHChangeNotify($2000 {SHCNE_UPDATEITEM}, $1005 {SHCNF_PATHW e SHCNF_FLUSH}, Programa(), 0);
+  MudouArquivo($2000 {SHCNE_UPDATEITEM}, $1005 {SHCNF_PATHW e SHCNF_FLUSH}, Programa(), 0);
+  // por ultimo: a barra do Windows 11 so busca as figuras de novo com este aviso, e ele precisa chegar depois da troca
+  MudouTudo($08000000 {SHCNE_ASSOCCHANGED}, $1000 {SHCNF_FLUSH}, 0, 0);
 end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
