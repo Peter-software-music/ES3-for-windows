@@ -8,7 +8,7 @@ Add-Type -Namespace Avisos -Name Shell -MemberDefinition @'
 [DllImport ("shell32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SHGetFileInfo (string arquivo, uint atributos, ref Dados d, uint tamanho, uint opcoes);
 public static int Indice (string arquivo) { var d = new Dados(); SHGetFileInfo (arquivo, 0, ref d, (uint) Marshal.SizeOf (d), 0x4000); return d.Indice; }
 '@
-"processo de $([IntPtr]::Size * 8) bits"
+"processo de $([IntPtr]::Size * 8) bits, indice $([Avisos.Shell]::Indice($Arquivo))"
 foreach ($q in $Quais.Split(",")) {
     switch ($q) {
         "imagem" { $i = [Avisos.Shell]::Indice($Arquivo); "indice $i"; [Avisos.Shell]::SHUpdateImage($Arquivo, 0, 0, $i) }

@@ -8,7 +8,7 @@ jobs:
   icone:
     strategy:
       fail-fast: false
-      matrix: { caso: [ nada, tudo64, tudo32, geral, imagem, item, pino, toque, abre ] }
+      matrix: { caso: [ base, sem-ie, fim, fim-ie, saida, espera, fora, so-ie ] }
     runs-on: windows-2025
     timeout-minutes: 12
     steps:
