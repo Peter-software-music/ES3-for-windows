@@ -23,22 +23,20 @@ class Aviso
         var modo = a[1];
         if (modo == "imagem") SHUpdateImage (a[0], 0, 0, 0);
         if (modo == "curto")  { SHUpdateImage (a[0], 0, 0, 0); SHChangeNotify (0x08000000, 0x1000, null, IntPtr.Zero); }
+        if (modo == "programa") { var t = new Thread (() => { SHUpdateImage (a[0], 0, 0, 0); SHChangeNotify (0x08000000, 0x1000, null, IntPtr.Zero); }); t.Start(); Thread.Sleep (4000); }
         if (modo == "tudo")   Tudo (a[0]);
         if (modo == "fica")   { var t = new Thread (() => Tudo (a[0])); t.SetApartmentState (ApartmentState.STA); t.Start(); t.Join(); Thread.Sleep (3000); }
     }
 }
 '@
 & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /out:C:\aviso\aviso.exe C:\aviso\aviso.cs
-# ---- a variante do instalador
-$iss = (Resolve-Path "installer/ES3.iss").Path
-$t = [IO.File]::ReadAllText($iss)
-function Trocar ([string] $de, [string] $para) { if (-not $script:t.Contains($de)) { throw "nao achei: $de" }; $script:t = $script:t.Replace($de, $para) }
-$linhaIe = 'Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden nowait runasoriginaluser skipifdoesntexist'
-$chamada = "if CurStep = ssPostInstall then RenovarFigura();"
+# ---- o instalador como ele e; no caso "programa", sem os avisos dele: quem avisa e outro processo, que continua aberto
 $so, $modo, $vez = $Caso.Split(":")
-Trocar $chamada ""
-Trocar $linhaIe ('Filename: "C:\aviso\aviso.exe"; Parameters: """{app}\ES3.exe"" ' + $modo + '"; Flags: runhidden runasoriginaluser')
-[IO.File]::WriteAllText($iss, $t)
+if ($modo -eq "programa") {
+    $iss = (Resolve-Path "installer/ES3.iss").Path; $t = [IO.File]::ReadAllText($iss)
+    if (-not $t.Contains("if CurStep = ssPostInstall then")) { throw "o roteiro mudou" }
+    [IO.File]::WriteAllText($iss, $t.Replace("if CurStep = ssPostInstall then", "if (CurStep = ssPostInstall) and False then"))
+}
 $base = "https://github.com/Peter-software-music/software-de-m-sica-pta/releases/download/v1.5.0"
 Invoke-WebRequest "$base/ES3-1.5.0-Portatil.zip" -OutFile p.zip; Expand-Archive p.zip x
 Copy-Item x/ES3.exe novo/Standalone; Copy-Item x/ES3.vst3 novo/VST3/ES3.vst3/Contents/x86_64-win
@@ -70,6 +68,7 @@ $relogio = [Diagnostics.Stopwatch]::StartNew()
 "o instalador terminou em $($relogio.Elapsed.TotalSeconds.ToString('0.0')) s; o programa foi gravado em $((Get-Date) - (Get-Item $programa).CreationTime)"
 Get-Content "$Saida\log.txt" | Select-String "FIGURA|aviso.exe|Dest filename: .*ES3.exe|exit code" | ForEach-Object { "LOG $Caso $($_.Line)" }
 $relogio.Restart()
+if ($modo -eq "programa") { "antes de abrir o programa: $(VermelhoNaBarra)"; Start-Process C:/aviso/aviso.exe @(('"' + $programa + '"'), "programa") }
 $antes = -1
 while ($relogio.Elapsed.TotalSeconds -lt 20) {
     $n = VermelhoNaBarra
@@ -78,6 +77,6 @@ while ($relogio.Elapsed.TotalSeconds -lt 20) {
 }
 Fotografar "barra-$sistema-$($Caso -replace ':', '-').png"
 if ($n -gt 50) {
-    foreach ($i in 1..3) { $null = Executar C:/aviso/aviso.exe @(('"' + $programa + '"'), "tudo"); Start-Sleep -Seconds 3; $n = VermelhoNaBarra; "RESULTADO $sistema $Caso | mais tudo $($i): $n"; if ($n -lt 50) { break } }
+    foreach ($i in 1..3) { $null = Executar C:/aviso/aviso.exe @(('"' + $programa + '"'), "curto"); Start-Sleep -Seconds 3; $n = VermelhoNaBarra; "RESULTADO $sistema $Caso | mais tudo $($i): $n"; if ($n -lt 50) { break } }
 }
 ./tools/mostrar-fotos.ps1 -Pasta "$Saida/fotos"

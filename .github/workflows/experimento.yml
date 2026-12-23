@@ -10,17 +10,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { sistema: windows-2025, caso: "so:curto:1" }
-          - { sistema: windows-2025, caso: "varios:curto:2" }
-          - { sistema: windows-2025, caso: "varios:curto:3" }
-          - { sistema: windows-2025, caso: "so:tudo:1" }
-          - { sistema: windows-2025, caso: "varios:tudo:2" }
-          - { sistema: windows-2025, caso: "varios:tudo:3" }
-          - { sistema: windows-2025, caso: "so:fica:1" }
-          - { sistema: windows-2025, caso: "varios:fica:2" }
-          - { sistema: windows-2022, caso: "so:curto:1" }
-          - { sistema: windows-2022, caso: "varios:tudo:2" }
-          - { sistema: windows-2022, caso: "varios:fica:3" }
+          - { sistema: windows-2025, caso: "so:instalador:1" }
+          - { sistema: windows-2025, caso: "varios:instalador:2" }
+          - { sistema: windows-2025, caso: "varios:instalador:3" }
+          - { sistema: windows-2025, caso: "so:instalador:4" }
+          - { sistema: windows-2025, caso: "varios:programa:1" }
+          - { sistema: windows-2025, caso: "so:programa:2" }
+          - { sistema: windows-2022, caso: "so:instalador:1" }
+          - { sistema: windows-2022, caso: "varios:instalador:2" }
+          - { sistema: windows-2022, caso: "varios:programa:1" }
     runs-on: ${{ matrix.sistema }}
     timeout-minutes: 12
     steps:
