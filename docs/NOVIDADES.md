@@ -12,6 +12,7 @@
   de Digiwaves. A opção fica em *Avançado* ([como](DIGIWAVES.md#as-ondas-básicas)).
 - O triângulo de mistura começa no **centro**, com os três osciladores no mesmo volume. Projetos e presets salvos continuam como estavam.
 - **Nove macros:** Detune, Wave, Cutoff, Reso, Mod, Atk, Dec, Sus e Rel mudam vários parâmetros de uma vez.
+- Com tudo isso, o motor usa cerca de 10% mais processador que o da 1.5.0 ([medidas](MOTOR-DE-AUDIO.md#desempenho-medido)).
 
 **Tela**
 
