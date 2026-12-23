@@ -7,9 +7,12 @@
 //   65%   nenhuma correcao;
 //   100%  as dobras ficam mais fortes do que em um oscilador sem correcao.
 //
-// Um oscilador sem correcao tambem cria componentes abaixo da nota, um ronco grave que o ES2 nao tem. Por isso a
-// saida e sempre a onda bem corrigida mais o erro que a falta de correcao causaria, e esse erro passa antes por um
-// passa-altas na altura da nota: ficam os agudos asperos, sem os graves falsos. Nenhum ruido e acrescentado.
+// Um oscilador sem correcao tambem cria componentes abaixo da nota, um ronco grave que muda a cada tecla. Por isso a
+// saida e sempre a onda bem corrigida mais o erro que a falta de correcao causaria, e a parte desse erro que fica abaixo
+// da nota e atenuada: sobram os agudos asperos, com os graves falsos bem discretos. Nenhum ruido e acrescentado.
+//
+// A senoide nao tem bordas. Nela, o mesmo controle mistura a leitura grosseira de uma tabela curta, como nos primeiros
+// sintetizadores digitais: aparecem harmonicos agudos que dobram para dentro da faixa audivel (veja digitalSine).
 #pragma once
 
 #include <array>
@@ -44,6 +47,7 @@ public:
     float measured() const { return gMeasured; }
     float simple() const   { return gSimple; }              // dois pontos; negativa acima de 65%
     float missing() const  { return gMissing; }             // o que falta para a correcao completa
+    float digital() const  { return gDigital; }             // parcela da leitura em degraus da senoide
 
 private:
     friend class BlepRing;
@@ -57,6 +61,7 @@ private:
     const BlepTables* tables;
     float gClean = 0.0f, gMeasured = 0.0f, gSimple = 0.4f, gMissing = 0.6f;
     float gBase = 1.0f;                                     // parte da onda base que usa a correcao de dois pontos
+    float gDigital = 0.45f;
 };
 
 // Fila circular que acumula as amostras e as correcoes. A saida tem atraso fixo de kDelay amostras, igual para
@@ -97,6 +102,9 @@ public:
         if (k.gClean > 0.0f) spread<BlepTables::kCleanReach> (k.tables->cleanRamp, k.gClean * ds, t, s + kDelay, 1.0f);
     }
 
+    // Parte dos graves falsos que fica: 9 dB abaixo do que um oscilador sem correcao cria (e do que a versao 1.0.0 tinha).
+    static constexpr float kLows = 0.35f;
+
     // Retira n amostras. O erro da correcao passa por quatro passa-altas em serie; para o processador calcula-los ao
     // mesmo tempo, cada um trabalha uma amostra adiante do seguinte (o erro ja esta pronto com antecedencia).
     void read (float* out, int n, float highPass)
@@ -110,13 +118,12 @@ public:
         const F4 k (highPass);
         for (int i = 0; i < n; ++i)
         {
-            auto& ahead = extra[at (3)];
-            const F4 x = shiftIn (ahead, p);
-            ahead = 0.0f;
+            const F4 x = shiftIn (extra[at (3)], p);
             s += (x - s) * k;
             p = x - s;
-            out[i] = b[(size_t) pos] + lastOf (p);
-            b[(size_t) pos] = 0.0f;
+            const float high = lastOf (p);
+            out[i] = b[(size_t) pos] + high + kLows * (extra[(size_t) pos] - high);
+            b[(size_t) pos] = extra[(size_t) pos] = 0.0f;
             pos = (pos + 1) & kMask;
         }
         slow = s;

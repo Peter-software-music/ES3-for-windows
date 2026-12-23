@@ -34,6 +34,8 @@ add_library(es3_core STATIC
     src/params/Parameters.h
     src/dsp/BandLimited.cpp
     src/dsp/BandLimited.h
+    src/dsp/BasicWaves.cpp
+    src/dsp/BasicWaves.h
     src/dsp/DigiwaveImport.cpp
     src/dsp/DigiwaveImport.h
     src/dsp/Digiwaves.cpp

@@ -8,13 +8,16 @@
 namespace es3
 {
 
-// Saturacao de um estagio de overdrive. Com drive = 0 resta apenas a curvatura suave observada nas
-// gravacoes de referencia (3o harmonico em torno de -38 dB).
+// Overdrive: um saturador suave seguido de ganho. Com drive = 0 resta apenas a curvatura observada nas gravacoes de
+// referencia (3o harmonico em torno de -38 dB). Ao subir, o som satura e fica mais alto; uma parcela que passa sem
+// saturar cresce junto e conserva o desenho da onda, que nem no maximo vira uma quadrada.
 struct Overdrive
 {
-    static ES3_INLINE F4 saturate (F4 x)        { return F4 (2.0f) * fastTanh (F4 (0.5f) * x); }
-    static float gain (float drive)  { return fastExp2 (drive * 5.3f); }             // ate +32 dB
-    static float level (float gain)  { return 1.0f / (1.0f + 0.7f * (1.0f - 1.0f / gain)); }
+    static constexpr float kOctaves = 2.2f, kClean = 0.3f;                              // ate +13 dB; 30% sem saturar
+    static ES3_INLINE F4 saturate (F4 x)    { return F4 (2.0f) * fastTanh (F4 (0.5f) * x); }
+    static float gain (float drive)         { return fastExp2 (drive * kOctaves); }
+    static float saturated (float drive)    { return 1.0f - kClean * drive; }
+    static float clean (float drive)        { return kClean * drive * gain (drive); }
 };
 
 // Filtro 1: variavel de estado com realimentacao de atraso zero (TPT).
@@ -96,6 +99,9 @@ public:
     void reset (float kick = 0.0f) { state.fill (0.0f); state[0] = state[2] = kick; }
     void snapTo (const FilterTargets&, float sampleRate);
 
+    // Deixa os filtros como se a entrada ja estivesse parada em "level" ha algum tempo: a saida comeca nesse nivel.
+    void settle (float level);
+
     // Valores a atingir ao fim das proximas "length" amostras.
     void setTargets (const FilterTargets&, int length, float sampleRate);
 
@@ -106,9 +112,10 @@ public:
     bool usesSine() const { return fmActive; }
 
 private:
-    enum Value { G1, K1, G2, K2, Blend, Drive, Cut2, Fm, Level, Input, kNumValues };
+    enum Value { G1, K1, G2, K2, Blend, Drive, Cut2, Fm, Saturated, Clean, Input, kNumValues };
     using Values = std::array<float, (size_t) kNumValues>;
     static Values convert (const FilterTargets&, float invRate);
+    static float openTop (float cut, float resonance, float invRate);
     bool sameSwitches (const FilterSection& o) const
     {
         return mode.on == o.mode.on && mode.series == o.mode.series && mode.mode1 == o.mode.mode1 && mode.slope2 == o.mode.slope2;

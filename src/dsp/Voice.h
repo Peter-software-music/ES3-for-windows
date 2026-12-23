@@ -18,6 +18,11 @@ constexpr float analogCutoff = 0.05f;       // desvio maximo do corte (em 10 oit
 constexpr float unisonPan = 0.6f;
 constexpr float fmIndex = 8.0f;             // desvio de frequencia maximo do FM, em multiplos da nota
 constexpr float detuneCents = 1.0f;
+
+// Osc Start: quanto do volume a nota ja tem na primeira amostra (o resto entra em um passo de controle). O degrau da onda
+// e o que se ouve como clique. No Hard, um reforco curto o destaca ate das bordas de uma dente de serra. Um ataque do
+// ENV 3 a partir de 1 ms cobre o clique, como no ES2.
+constexpr float freeOpening = 0.8f, hardOpening = 1.0f, hardPunch = 1.0f, punchSeconds = 0.001f, clickAttack = 0.001f;
 }
 
 // Uma linha do Router pronta para uso. Para alvos de afinacao, lo e hi ja estao em cents.
@@ -46,7 +51,7 @@ struct Shared
     OscillatorBank::Wave waves[kNumOscs] {};
     BlepKernel kernel;
     float digiLimit = 0.6f;
-    DigiwaveBanks banks {};
+    WaveTables tables;
     int tick = kTick;                                    // passo de controle da qualidade em uso
     bool twice = false;                                  // HQ: filtros e saida das vozes no dobro da taxa
     VectorSettings vector;
@@ -104,6 +109,7 @@ private:
     void evaluate (const Shared&);                      // fontes -> soma das modulacoes por alvo
     void makeTargets (const Shared&);
     void setPitchTarget (const Shared&, int note, bool glide, bool newNote);
+    float click (const Shared&, bool newVoice);         // comeco da nota conforme o Osc Start; devolve o volume inicial
     EnvTimes times (const Shared&, int which) const;
     float mod (Target t) const  { return m[(size_t) t]; }
 
@@ -136,6 +142,9 @@ private:
     float velocity = 1.0f, lfoAge = 0.0f;
     float random1 = 0.0f, random2 = 0.0f, random2Target = 0.0f;
     float fade = 1.0f, fadeStep = 0.0f;
+    float opening = 0.0f;                               // volume inicial de uma nota que ainda nao soou
+    bool settling = false;                              // os filtros ainda vao receber a primeira amostra
+    float punch = 0.0f, punchStep = 0.0f;               // reforco do Osc Start Hard e quanto resta dele a cada amostra
 };
 
 } // namespace es3

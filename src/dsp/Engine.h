@@ -24,7 +24,8 @@ public:
     void setPatch (const Patch&);
     void setTempo (double bpm);
     void setQuality (Quality q)                     { wantedQuality = q; }      // a troca leva um instante de silencio
-    void setBank (int osc, const DigiwaveBank* b)   { shared.banks[(size_t) osc] = b != nullptr ? b : &DigiwaveBank::native(); }
+    void setBank (int osc, const DigiwaveBank* b)   { shared.tables.digi[(size_t) osc] = b != nullptr ? b : &DigiwaveBank::native(); }
+    void setBasicWaves (const BasicWaves* b)        { shared.tables.basic = b; }     // nullptr = as ondas do proprio ES3
 
     void noteOn (int note, float velocity01);
     void noteOff (int note);

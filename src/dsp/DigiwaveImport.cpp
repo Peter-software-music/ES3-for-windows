@@ -223,6 +223,7 @@ bool analyseWave (const WaveFile& file, const std::string& name, DigiwaveSource&
         energy += out.c[(size_t) k] * out.c[(size_t) k] + out.s[(size_t) k] * out.s[(size_t) k];
     }
     if (energy < 1.0e-10) { error = tr ("está em silêncio", "it is silent"); return false; }
+    out.harmonics = harmonics;
     return true;
 }
 

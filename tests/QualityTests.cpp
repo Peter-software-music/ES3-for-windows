@@ -67,13 +67,13 @@ TEST_CASE ("HQ reduz as dobras criadas pela distorcao, pelo FM e pelo drive", "[
         return inharmonicDb (a.left, a.fs, noteToHz (note), 4800, 65536);
     };
     auto distortion = plainPatch();
-    distortion[P::Osc1Wave] = 5;
+    distortion[P::Osc1Wave] = 5; distortion[P::Aliasing] = 0;
     distortion[P::DistAmount] = 1.0f; distortion[P::DistHard] = 1; distortion[P::DistTone] = 1.0f;
     auto fm = plainPatch();
     fm[P::Osc1Wave] = 9; fm[P::Osc2Wave] = 4;               // a senoide modulada pelo triangulo do oscilador 2
     fm[P::Aliasing] = 0;
     auto drive = plainPatch();
-    drive[P::Osc1Wave] = 5; drive[P::FltOn] = 1; drive[P::FltDrive] = 1.0f; drive[P::Flt1Cut] = drive[P::Flt2Cut] = 1.0f;
+    drive[P::Osc1Wave] = 5; drive[P::Aliasing] = 0; drive[P::FltOn] = 1; drive[P::FltDrive] = 1.0f; drive[P::Flt1Cut] = drive[P::Flt2Cut] = 1.0f;
 
     struct Case { const char* name; Patch p; int note; double gain; };
     for (const auto& c : { Case { "distorcao", distortion, 100, 8.0 }, Case { "FM", fm, 91, 8.0 }, Case { "drive", drive, 103, 8.0 } })

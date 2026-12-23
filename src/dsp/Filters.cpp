@@ -10,11 +10,21 @@ template <typename T> static ES3_INLINE T warp (T cutNorm, T invRate, T limit)
     return fastTan (T (kPiF) * lower (hz * invRate, limit));
 }
 
+// Na taxa normal, um filtro todo aberto (20 kHz) quase nao toca nos agudos: a conta digital os espreme contra o limite da
+// taxa. Em taxas altas e no HQ ele se comporta como um circuito e ja escureceria a partir de 10 kHz. Para o "aberto" soar
+// igual em todos os casos, ali o corte passa de 20 kHz no fim do curso. A ressonancia, que tem nota propria, nao se desloca.
+float FilterSection::openTop (float cut, float resonance, float invRate)
+{
+    const float over = std::max (cut - 0.86f, 0.0f), calm = 1.0f - clamp01 (resonance);
+    const float amount = clamp01 ((1.0f / invRate - 48000.0f) * (1.0f / 40200.0f));           // 0 ate 48 kHz, 1 a partir de 88,2 kHz
+    return cut + 3.3f * over * over * calm * calm * amount;
+}
+
 FilterSection::Values FilterSection::convert (const FilterTargets& t, float invRate)
 {
     // os cortes passam pela mesma conta usada em cada amostra quando ha FM
     float g[4] {};
-    const float cuts[4] { t.cut1, t.cut2, 0.0f, 0.0f };
+    const float cut2 = openTop (t.cut2, t.res2, invRate), cuts[4] { openTop (t.cut1, t.res1, invRate), cut2, 0.0f, 0.0f };
     warp (F4::load (cuts), F4 (invRate), F4 (0.47f)).store (g);
 
     Values v {};
@@ -24,8 +34,9 @@ FilterSection::Values FilterSection::convert (const FilterTargets& t, float invR
     v[K2] = Filter2::feedback (t.res2);
     v[Blend] = t.blend;
     v[Drive] = Overdrive::gain (t.drive);
-    v[Level] = Overdrive::level (v[Drive]);
-    v[Cut2] = t.cut2;
+    v[Saturated] = Overdrive::saturated (t.drive);
+    v[Clean] = Overdrive::clean (t.drive);
+    v[Cut2] = cut2;
     v[Fm] = t.fm;
     v[Input] = t.fat ? 1.0f + v[K2] : 1.0f + Filter2::kMinFeedback;         // "Fat" devolve os graves perdidos
     return v;
@@ -38,6 +49,21 @@ void FilterSection::snapTo (const FilterTargets& t, float sampleRate)
     cur = goal = convert (t, invRate);
     delta.fill (0.0f);
     fmActive = t.fm > 1.0e-4f;
+}
+
+void FilterSection::settle (float x)
+{
+    if (! mode.on) return;
+    const float kick1 = state[0], kick2 = state[2];                         // o impulso do Flt Reset continua valendo
+    auto overdrive = [this] (float v) { return 2.0f * std::tanh (0.5f * goal[Drive] * v) * goal[Saturated] + goal[Clean] * v; };
+    const float around1 = mode.series ? std::max (goal[Blend], 0.0f) : 0.0f, around2 = mode.series ? std::max (-goal[Blend], 0.0f) : 1.0f;
+    const float first = lerp (x, overdrive (x), around2);
+    const bool passes = mode.mode1 != Filter1Mode::Hi && mode.mode1 != Filter1Mode::BP;     // com a entrada parada, estes dao zero
+    const float a = passes ? first : 0.0f, second = mode.series ? overdrive (lerp (a, x, around1)) : first;
+    // escada em repouso: os quatro polos no mesmo nivel u = sat (entrada - k u)
+    float u = 0.0f;
+    for (int i = 0; i < 24; ++i) u = lerp (u, 2.0f * std::tanh (0.5f * (second * goal[Input] - goal[K2] * u)), 0.25f);
+    state = { kick1, first, u + kick2, u, u, u };
 }
 
 void FilterSection::setTargets (const FilterTargets& t, int length, float sampleRate)
@@ -94,7 +120,7 @@ void FilterSection::processGroup (FilterSection* const* voices, int count, int n
     const F4 useFm = gather ([] (const FilterSection& f) { return f.fmActive ? 1.0f : 0.0f; });
     const F4 invRate = gather ([] (const FilterSection& f) { return f.invRate; });
 
-    auto overdrive = [&now] (F4 v) { return Overdrive::saturate (now[Drive] * v) * now[Level]; };
+    auto overdrive = [&now] (F4 v) { return Overdrive::saturate (now[Drive] * v) * now[Saturated] + now[Clean] * v; };
     auto read = [] (const float* const* from, int i, F4 (&to)[4])
     {
         for (size_t v = 0; v < 4; ++v) to[v] = F4::load (from[v] + i);

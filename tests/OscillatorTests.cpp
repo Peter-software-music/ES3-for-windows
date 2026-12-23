@@ -91,7 +91,7 @@ TEST_CASE ("Quadrada tem so harmonicos impares; o pulso do oscilador 1 tem largu
     REQUIRE (toDb (pulse[1] / pulse[0]) == Approx (toDb (0.5)).margin (0.1));      // |sen(2pi/3)|/2 : |sen(pi/3)|
 }
 
-TEST_CASE ("Triangulo cai com 1/k2 e a senoide e pura", "[osciladores]")
+TEST_CASE ("Triangulo cai com 1/k2 e a senoide e pura sem Aliasing", "[osciladores]")
 {
     const double f0 = noteToHz (57);
     for (int osc : { 0, 2 })
@@ -100,7 +100,9 @@ TEST_CASE ("Triangulo cai com 1/k2 e a senoide e pura", "[osciladores]")
         for (int k : { 3, 5, 7, 9 }) REQUIRE (toDb (tri[(size_t) k - 1] / tri[0]) == Approx (toDb (1.0 / (k * k))).margin (0.2));
         for (int k : { 2, 4, 6, 8 }) REQUIRE (toDb (tri[(size_t) k - 1] / tri[0]) < -80);
     }
-    const auto sine = harmonics (playNote (only (0, kSine1), 57, 0.95), f0, 8);
+    auto p = only (0, kSine1);
+    p[P::Aliasing] = 0;
+    const auto sine = harmonics (playNote (p, 57, 0.95), f0, 8);
     for (int k = 2; k <= 8; ++k) REQUIRE (toDb (sine[(size_t) k - 1] / sine[0]) < -100);
 }
 
@@ -162,8 +164,41 @@ TEST_CASE ("Aliasing: 0% e limpo e cada passo do controle acrescenta mais", "[os
         }
 }
 
-TEST_CASE ("Aliasing: nao cria graves abaixo da nota", "[osciladores][aliasing]")
+TEST_CASE ("Aliasing: a senoide tambem ganha harmonicos, nas tres qualidades e nas duas formas de escolhe-la", "[osciladores][aliasing]")
 {
+    for (int source : { 0, 1 })             // senoide do oscilador 1; Digiwave "sine" no oscilador 2
+        for (auto quality : { Quality::Draft, Quality::Default, Quality::HQ })
+            for (int note : { 49, 61, 73, 85, 97 })
+            {
+                auto residue = [&] (float amount)
+                {
+                    auto p = only (source, source == 0 ? kSine1 : kDigi);
+                    if (source == 0) p[P::osc (1, P::OOn)] = p[P::osc (2, P::OOn)] = 0;
+                    p[P::Aliasing] = amount;
+                    Session s (p);
+                    s.engine.setQuality (quality);
+                    s.engine.reset();
+                    s.engine.noteOn (note, 1.0f);
+                    const auto a = s.render (1.6);
+                    return inharmonicDb (a.left, a.fs, noteToHz (note), 4800, 65536);
+                };
+                const double clean = residue (0.0f), low = residue (0.3f), standard = residue (0.5f), high = residue (0.75f), most = residue (1.0f);
+                INFO ("fonte " << source << ", nota " << note << ": " << clean << " / " << low << " / " << standard << " / " << high << " / " << most << " dB");
+                REQUIRE (clean < -85.0);
+                REQUIRE (clean < low - 10.0);
+                REQUIRE (low < standard - 10.0);
+                REQUIRE (standard < high - 5.0);
+                REQUIRE (high < most - 3.0);
+                REQUIRE (standard > -56.0);         // visivel no ajuste padrao, sem encobrir a nota
+                REQUIRE (standard < -34.0);
+                REQUIRE (most < -20.0);
+            }
+}
+
+TEST_CASE ("Aliasing: os graves abaixo da nota existem, mas ficam discretos", "[osciladores][aliasing]")
+{
+    // o que um oscilador sem este cuidado criaria (como na versao 1.0.0): sobe 6 dB por oitava e com o controle
+    auto untreated = [] (int note, float amount) { return -39.0 + 0.5 * (note - 72) + (amount <= 0.5f ? 0.0 : (amount - 0.5) * 20.0); };
     for (float wave : { kSaw1, kSquare1 })
         for (int note : { 48, 60, 72, 84, 96 })
             for (float amount : { 0.0f, 0.5f, 0.8f, 1.0f })
@@ -180,8 +215,11 @@ TEST_CASE ("Aliasing: nao cria graves abaixo da nota", "[osciladores][aliasing]"
                     if (std::fabs (f - f0) < 4.0) tone += s[i];
                     else if (f > 15.0 && f < f0 - 4.0) below += s[i];
                 }
-                INFO ("forma " << wave << ", nota " << note << ", aliasing " << amount << ": " << 10 * std::log10 (below / tone) << " dB");
-                REQUIRE (10 * std::log10 (below / tone) < (amount <= 0.5f ? -52.0 : -42.0));      // sem o cuidado: -39 a -21 dB
+                const double level = 10 * std::log10 (below / tone);
+                INFO ("forma " << wave << ", nota " << note << ", aliasing " << amount << ": " << level << " dB");
+                if (amount == 0.0f) { REQUIRE (level < -80.0); continue; }
+                REQUIRE (level < untreated (note, amount) - 6.0);
+                REQUIRE (level > untreated (note, amount) - 18.0);
             }
 }
 
@@ -209,6 +247,7 @@ TEST_CASE ("Sync: o oscilador 2 reinicia no ciclo do oscilador 1", "[osciladores
 TEST_CASE ("Ring: produto do oscilador 1 pela quadrada do oscilador 2", "[osciladores][ring]")
 {
     auto p = only (1, kSpecial);
+    p[P::Aliasing] = 0;
     p[P::Osc1Wave] = kSine1;
     p[P::Osc2Coarse] = 17;
     const double f1 = noteToHz (57), f2 = noteToHz (74);
@@ -227,6 +266,7 @@ TEST_CASE ("Ring: produto do oscilador 1 pela quadrada do oscilador 2", "[oscila
 TEST_CASE ("FM linear do oscilador 1 pelo 2 segue as funcoes de Bessel", "[osciladores][fm]")
 {
     auto p = only (0, kSine1);
+    p[P::Aliasing] = 0;
     p[P::Osc1Wave] = 5 + 6 * 0.35f;       // indice: 8 * 0,35^2 * amplitude do modulador * f1/f2
     p[P::Osc2Wave] = kDigi;               // Digiwave 1 = senoide
     p[P::Osc2Coarse] = 12;
@@ -344,6 +384,118 @@ TEST_CASE ("Osc Start: free varia a cada nota; soft comeca em zero; hard comeca 
         const double top = wave == kSine1 ? 0.77 * 0.30 : 0.30;
         REQUIRE (std::fabs (soft[0].left[18]) < 0.3 * top);       // 18 amostras depois do cruzamento por zero
         REQUIRE (hard[0].left[18] > 0.75 * top);
+    }
+}
+
+TEST_CASE ("Osc Start: soft e limpo, free estala um pouco e hard estala forte", "[osciladores][inicio]")
+{
+    // energia acima de 2 kHz nos dois primeiros milissegundos da nota
+    auto click = [] (OscStart mode, float wave, bool filter, float attack, Quality quality)
+    {
+        auto p = only (0, wave);
+        p[P::OscStart] = (float) (int) mode;
+        p[P::Aliasing] = 0;
+        p[P::FltOn] = filter ? 1.0f : 0.0f;
+        p[P::Flt1Cut] = p[P::Flt2Cut] = 0.45f;                          // bem abaixo do que se ouve como clique
+        p[P::Env3AtkMin] = p[P::Env3AtkMax] = attack;
+        Session s (p);
+        s.engine.setQuality (quality);
+        s.engine.reset();
+        double energy = 0.0;
+        const int notes = 16;
+        for (int n = 0; n < notes; ++n)
+        {
+            s.engine.noteOn (45, 1.0f);
+            auto x = s.render (0.1).left;
+            s.engine.noteOff (45);
+            s.render (0.25);
+            x.insert (x.begin(), 32, 0.0f);
+            const double c = 1.0 - std::exp (-2.0 * kPi * 2000.0 / 48000.0);
+            for (int pole = 0; pole < 4; ++pole) { double low = 0; for (auto& v : x) { low += (v - low) * c; v = (float) (v - low); } }
+            const double r = rms (x, 32, 96);
+            energy += r * r / notes;
+        }
+        return 10.0 * std::log10 (energy + 1.0e-14);
+    };
+    for (auto quality : { Quality::Draft, Quality::Default, Quality::HQ })
+        for (float wave : { kSine1, kTri1, kSaw1 })
+            for (bool filter : { false, true })
+            {
+                const double soft = click (OscStart::Soft, wave, filter, 0, quality), free = click (OscStart::Free, wave, filter, 0, quality), hard = click (OscStart::Hard, wave, filter, 0, quality);
+                INFO ("forma " << wave << (filter ? " filtrada" : "") << ", qualidade " << (int) quality << ": soft " << soft << ", free " << free << ", hard " << hard << " dB");
+                REQUIRE (soft < -60.0);
+                REQUIRE (free > soft + 10.0);
+                REQUIRE (hard > -40.0);
+                REQUIRE (hard > free + 5.0);
+                // um ataque lento no ENV 3 esconde o clique, como no ES2
+                REQUIRE (click (OscStart::Hard, wave, filter, 20.0f, quality) < hard - 12.0);
+            }
+}
+
+TEST_CASE ("Ondas basicas importadas tomam o lugar das do ES3, e so delas", "[osciladores][ondas]")
+{
+    const double f0 = noteToHz (57);
+    // uma onda bem diferente para cada forma, com volume e fase quaisquer: o ES3 ajusta os dois
+    BasicWaves::Sources sources;
+    for (int w = 0; w < kNumBasicWaves; ++w)
+    {
+        auto& s = sources[(size_t) w];
+        s.name = "onda";
+        s.harmonics = 32;
+        for (int k = 1; k <= 32; ++k) s.s[(size_t) k] = 0.02 * std::pow (k, -1.0) * (k % (w + 2) == 0 ? 0.0 : 1.0) * std::cos (0.4 * k), s.c[(size_t) k] = 0.02 * std::pow (k, -1.0) * (k % (w + 2) == 0 ? 0.0 : 1.0) * std::sin (0.4 * k);
+    }
+    const BasicWaves waves (sources);
+    auto play = [&] (const Patch& p, const BasicWaves* use, int note = 57)
+    {
+        Session s (p);
+        s.engine.setBasicWaves (use);
+        s.engine.reset();
+        s.engine.noteOn (note, 1.0f);
+        return s.render (0.95);
+    };
+    struct Case { int osc; float wave; BasicWave which; };
+    for (const auto& c : { Case { 0, kSine1, BasicWave::Sine }, Case { 0, kTri1, BasicWave::Triangle }, Case { 0, kSaw1, BasicWave::Saw }, Case { 0, kSquare1, BasicWave::Square },
+                           Case { 0, kPulse1, BasicWave::Pulse }, Case { 1, kTri23, BasicWave::Triangle }, Case { 1, kSaw23, BasicWave::Saw }, Case { 2, kPulse23, BasicWave::Square } })
+    {
+        auto p = only (c.osc, c.wave);
+        p[P::Aliasing] = 0;
+        const auto own = play (p, nullptr), other = play (p, &waves);
+        const auto h = harmonics (other, f0, 24);
+        INFO ("oscilador " << c.osc + 1 << ", forma " << c.wave);
+        const int gap = (int) c.which + 2;
+        for (int k = 2; k <= 24; ++k)
+        {
+            INFO ("harmonico " << k);
+            if (k % gap == 0) REQUIRE (toDb (h[(size_t) k - 1] / h[0]) < -55.0);
+            else REQUIRE (toDb (h[(size_t) k - 1] / h[0]) == Approx (toDb (1.0 / k)).margin (0.25));
+        }
+        REQUIRE (toDb (rms (other.left, 4800) / rms (own.left, 4800)) == Approx (0.0).margin (0.6));        // mesmo volume
+        REQUIRE (inharmonicDb (other.left, other.fs, f0, 4800, 32768) < -60.0);
+    }
+
+    // uma onda igual a do ES3 nao muda nada; as formas que nao foram importadas tambem nao
+    BasicWaves::Sources same;
+    same[(size_t) BasicWave::Saw].name = "saw";
+    same[(size_t) BasicWave::Saw].harmonics = 128;
+    for (int k = 1; k <= kDigiHarmonics; ++k) same[(size_t) BasicWave::Saw].s[(size_t) k] = 1.0 / k;
+    const BasicWaves saw (same);
+    for (float wave : { kSaw1, kSquare1, kSine1, kTri1, kPulse1 })
+        for (int note : { 24, 57, 100 })
+        {
+            const auto p = only (0, wave);
+            const auto a = play (p, nullptr, note), b = play (p, &saw, note);
+            INFO ("forma " << wave << ", nota " << note);
+            for (size_t i = 0; i < a.size(); i += 7) REQUIRE (std::fabs (a.left[i] - b.left[i]) < 2.0e-4f);
+        }
+
+    // com sync e com a largura de pulso modulada, nada estala nem passa do volume normal
+    for (float wave : { kSyncSaw, kSyncSquare, kPulse23 + 2.0f })
+    {
+        auto p = only (1, wave);
+        p[P::Osc2Coarse] = 19; p[P::Osc2Fine] = 33;
+        const auto a = play (p, &waves);
+        REQUIRE (allFinite (a.left));
+        REQUIRE (peak (a.left) < 1.3);
     }
 }
 

@@ -35,6 +35,7 @@ public:
     static constexpr double kDelay = 1.6791;       // atraso dos graves, em amostras da taxa normal
 
     void clear() { pair.clear(); }
+    void settle (float level) { pair.x.fill (level); pair.y.fill (level); }      // como se a entrada ja estivesse parada ali
     void process (const float* in, float* out, int n)             // out recebe 2n amostras
     {
         static constexpr std::array<float, 8> c { 0.047289853111f, 0.172780611039f, 0.338517958454f, 0.506977679191f,

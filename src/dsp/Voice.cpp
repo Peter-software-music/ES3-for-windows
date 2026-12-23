@@ -24,6 +24,16 @@ void Voice::setPitchTarget (const Shared& s, int note, bool glide, bool newNote)
     if (glideLeft <= 0.0) random2 = random2Target;
 }
 
+float Voice::click (const Shared& s, bool newVoice)
+{
+    const auto mode = (OscStart) s.integer (P::OscStart);
+    const float instant = clamp01 (1.0f - times (s, 3).attack / tuning::clickAttack);
+    punch = mode == OscStart::Hard ? tuning::hardPunch * instant : 0.0f;
+    if (punch > 0.0f) punchStep = std::exp (-1.0f / (tuning::punchSeconds * (float) (s.twice ? 2.0 * s.sampleRate : s.sampleRate)));
+    if (! newVoice || mode == OscStart::Soft) return 0.0f;
+    return instant * (mode == OscStart::Hard ? tuning::hardOpening : tuning::freeOpening);
+}
+
 void Voice::start (const Shared& s, const NoteStart& n)
 {
     info = n;
@@ -45,7 +55,7 @@ void Voice::start (const Shared& s, const NoteStart& n)
     evaluate (s);
     makeTargets (s);
     for (int i = 0; i < kNumOscs; ++i) oscs.setWave (i, s.waves[i]);
-    oscs.start ((OscStart) s.integer (P::OscStart), oscTarget, rng, s.kernel, s.banks, s.twice);
+    oscs.start ((OscStart) s.integer (P::OscStart), oscTarget, rng, s.kernel, s.tables, s.twice);
     up.clear();
 
     // Flt Reset: todos os filtros partem do mesmo impulso, e a auto-oscilacao comeca igual em cada nota.
@@ -54,6 +64,8 @@ void Voice::start (const Shared& s, const NoteStart& n)
     filters.snapTo (filterTarget, (float) (s.twice ? 2.0 * s.sampleRate : s.sampleRate));
     amp = ampGoal = { 0.0f, 0.0f, ampTarget.sine };
     ampStep = {};
+    opening = click (s, true);
+    settling = opening > 0.0f;
 }
 
 void Voice::retrigger (const Shared& s, int note, float newVelocity, bool glide)
@@ -65,7 +77,8 @@ void Voice::retrigger (const Shared& s, int note, float newVelocity, bool glide)
     lfo1.restart();
     env1.trigger (false); env2.trigger (false); env3.trigger (false);      // partem do nivel atual, sem estalo
     vector.start (s.vector);
-    oscs.restart ((OscStart) s.integer (P::OscStart), oscTarget, rng, s.kernel, s.banks);
+    oscs.restart ((OscStart) s.integer (P::OscStart), oscTarget, rng, s.kernel, s.tables);
+    click (s, false);
 }
 
 void Voice::slideTo (const Shared& s, int note, bool glide) { setPitchTarget (s, note, glide, false); }
@@ -176,7 +189,7 @@ void Voice::makeTargets (const Shared& s)
         const float wave = s[P::osc (i, P::OWave)];
         const float shift = mod (Target::OscWaves) + mod ((Target) ((int) Target::Osc1Wave + i));
         const float shiftB = mod (Target::OscWaveB) + mod ((Target) ((int) Target::Osc1WaveB + i));
-        const auto last = (float) (s.banks[(size_t) i]->count() - 1);        // a modulacao percorre o banco inteiro
+        const auto last = (float) (s.tables.digi[(size_t) i]->count() - 1);        // a modulacao percorre o banco inteiro
         oscTarget.digi[i] = std::min (std::max (s[P::osc (i, P::ODigi)] - 1.0f + shift * last, 0.0f), last);
         oscTarget.morph[i] = shiftB;
         if (i == 0)
@@ -263,6 +276,12 @@ void Voice::control (const Shared& s, int n)
 
     amp = ampGoal;
     ampGoal = ampTarget;
+    if (opening > 0.0f)
+    {
+        amp.left = ampGoal.left * opening;
+        amp.right = ampGoal.right * opening;
+        opening = 0.0f;
+    }
     const float r = 1.0f / (float) inner;
     ampStep = { (ampGoal.left - amp.left) * r, (ampGoal.right - amp.right) * r, (ampGoal.sine - amp.sine) * r };
 
@@ -274,10 +293,18 @@ void Voice::oscillate (const Shared& s, Scratch& t, int n)
 {
     t.useSine = filters.usesSine() || amp.sine > 0.0f || ampGoal.sine > 0.0f;
     float* const sine = t.useSine ? t.sine : nullptr;
-    if (! s.twice) { oscs.process (s.kernel, s.banks, n, { t.x, sine, nullptr }); return; }
+    if (! s.twice)
+    {
+        oscs.process (s.kernel, s.tables, n, { t.x, sine, nullptr });
+        if (settling) filters.settle (t.x[0]);
+        settling = false;
+        return;
+    }
 
     float mix[kMaxTick], first[2 * kMaxTick];
-    oscs.process (s.kernel, s.banks, n, { mix, sine, first });
+    oscs.process (s.kernel, s.tables, n, { mix, sine, first });
+    // um filtro fechado nao pode apagar o clique: ele comeca como se ja viesse recebendo a primeira amostra
+    if (settling) { up.settle (mix[0]); filters.settle (mix[0] + first[0]); settling = false; }
     up.process (mix, t.x, n);
     for (int i = 0; i < 2 * n; ++i) t.x[i] += first[i];
 }
@@ -289,11 +316,14 @@ void Voice::amplify (const Scratch& t, float* left, float* right, int n)
     {
         float x = t.x[i];
         if (sine) { amp.sine += ampStep.sine; x += t.sine[i] * amp.sine; }
+        x *= 1.0f + punch;
+        punch *= punchStep;
         if (dying) { fade = std::max (0.0f, fade - fadeStep); x *= fade; }
         amp.left += ampStep.left; amp.right += ampStep.right;
         left[i] += x * amp.left;
         right[i] += x * amp.right;
     }
+    if (punch < 1.0e-4f) punch = 0.0f;
     if (dying && fade <= 0.0f) state = State::Free;
 }
 

@@ -30,6 +30,16 @@ float fastSine (double phase)
     return sineTable[(size_t) i] + (sineTable[(size_t) i + 1] - sineTable[(size_t) i]) * f;
 }
 
+double sineSteps (double inc)
+{
+    double n = 64.0;
+    while (n * inc < 0.36 && n < 4096.0) n *= 2.0;
+    return n;
+}
+
+// Meio do degrau em que a fase cai quando a tabela tem so "steps" pontos e nenhuma interpolacao.
+static ES3_INLINE double stepped (double phase, double steps) { return ((double) (std::int64_t) (wrap01 (phase) * steps) + 0.5) / steps; }
+
 OscillatorBank::Wave OscillatorBank::waveFor (int osc, float v)
 {
     if (osc == 0)
@@ -64,16 +74,40 @@ void OscillatorBank::prepare (std::uint32_t seed)
 }
 
 // Valor "ideal" da forma, usado para corrigir saltos de fase.
-float OscillatorBank::valueAt (const Osc& o, int i, double p, const OscTargets& t)
+float OscillatorBank::valueAt (const Osc& o, int i, double p, const OscTargets& t) const
 {
     switch (o.wave)
     {
-        case Wave::Saw: case Wave::SyncSaw: return (float) (1.0 - 2.0 * p);
+        case Wave::Saw: case Wave::SyncSaw: return (float) (1.0 - 2.0 * p) + imported (i, p);
         case Wave::Pulse: case Wave::SyncPulse: case Wave::Ring:
-            return (p < t.width[i] ? 1.0f : -1.0f) - (2.0f * t.width[i] - 1.0f);      // sem nivel continuo
-        case Wave::Triangle: return (float) (p < 0.25 ? 4.0 * p : (p < 0.75 ? 2.0 - 4.0 * p : 4.0 * p - 4.0));
+            return (p < t.width[i] ? 1.0f : -1.0f) - (2.0f * t.width[i] - 1.0f) + imported (i, p);      // sem nivel continuo
+        case Wave::Triangle: return (float) (p < 0.25 ? 4.0 * p : (p < 0.75 ? 2.0 - 4.0 * p : 4.0 * p - 4.0)) + imported (i, p);
         default: return 0.0f;
     }
+}
+
+// Qual onda basica importada corresponde a forma atual. A do pulso so vale na largura em que foi gravada.
+void OscillatorBank::findBasic (int i, const OscTargets& t)
+{
+    auto& o = osc_[(size_t) i];
+    o.basic = -1;
+    o.share = 1.0f;
+    auto use = [&o] (BasicWave w) { o.basic = (int) w; };
+    switch (o.wave)
+    {
+        case Wave::Sine: use (BasicWave::Sine); break;
+        case Wave::Triangle: use (BasicWave::Triangle); break;
+        case Wave::Saw: case Wave::SyncSaw: use (BasicWave::Saw); break;
+        case Wave::Pulse: case Wave::SyncPulse:
+        {
+            const bool third = i == 0 && t.width[i] < 0.415f;
+            use (third ? BasicWave::Pulse : BasicWave::Square);
+            o.share = clamp01 (1.0f - 20.0f * std::fabs (t.width[i] - (third ? 1.0f / 3.0f : 0.5f)));
+            break;
+        }
+        default: break;
+    }
+    if (tables.basic != nullptr && o.basic >= 0 && ! tables.basic->has ((BasicWave) o.basic)) o.basic = -1;
 }
 
 void OscillatorBank::setWave (int i, Wave w)
@@ -88,7 +122,7 @@ void OscillatorBank::setWave (int i, Wave w)
     for (int ago = 1; ago <= BlepRing::kDelay; ++ago) o.ring.setPast (ago, valueAt (o, i, wrap01 (o.phase - ago * cur.inc[i]), cur));
 }
 
-double OscillatorBank::startPhase (OscStart mode, int i, const OscTargets& t, Random& rng, const DigiwaveBanks& banks) const
+double OscillatorBank::startPhase (OscStart mode, int i, const OscTargets& t, Random& rng, const WaveTables& waves) const
 {
     const auto wave = osc_[(size_t) i].wave;
 
@@ -102,17 +136,19 @@ double OscillatorBank::startPhase (OscStart mode, int i, const OscTargets& t, Ra
     {
         case Wave::Saw: return hard ? 0.0 : 0.5;
         case Wave::Triangle: case Wave::Sine: return hard ? 0.25 : 0.0;
-        case Wave::Digi: return hard ? banks[(size_t) i]->peakPhase ((int) (t.digi[i] + 0.5f)) : 0.0;
+        case Wave::Digi: return hard ? waves.digi[(size_t) i]->peakPhase ((int) (t.digi[i] + 0.5f)) : 0.0;
         default: return 0.0;      // pulsos: a borda de subida
     }
 }
 
-void OscillatorBank::start (OscStart mode, const OscTargets& t, Random& rng, const BlepKernel& kernel, const DigiwaveBanks& banks, bool twice)
+void OscillatorBank::start (OscStart mode, const OscTargets& t, Random& rng, const BlepKernel& kernel, const WaveTables& waves, bool twice)
 {
+    tables = waves;
     for (int i = 0; i < kNumOscs; ++i)
     {
         auto& o = osc_[(size_t) i];
-        o.phase = startPhase (mode, i, t, rng, banks);
+        o.phase = startPhase (mode, i, t, rng, waves);
+        findBasic (i, t);
         o.high = o.phase < t.width[i];
         o.ring.clear();
         o.out = 0.0f;
@@ -130,19 +166,20 @@ void OscillatorBank::start (OscStart mode, const OscTargets& t, Random& rng, con
 
     // Enche as filas: a primeira amostra da nota ja sai na fase escolhida, sem atraso. O FM comeca depois.
     float unused[BlepRing::kDelay];
-    process (kernel, banks, BlepRing::kDelay, { unused, nullptr, nullptr });
+    process (kernel, waves, BlepRing::kDelay, { unused, nullptr, nullptr });
     fmOffset = 0.0;
     position = 0;
 }
 
-void OscillatorBank::restart (OscStart mode, const OscTargets& t, Random& rng, const BlepKernel& kernel, const DigiwaveBanks& banks)
+void OscillatorBank::restart (OscStart mode, const OscTargets& t, Random& rng, const BlepKernel& kernel, const WaveTables& waves)
 {
     if (mode == OscStart::Free) return;       // as fases seguem livres
+    tables = waves;
     for (int i = 0; i < kNumOscs; ++i)
     {
         auto& o = osc_[(size_t) i];
         const float before = valueAt (o, i, o.phase, t);
-        o.phase = startPhase (mode, i, t, rng, banks);
+        o.phase = startPhase (mode, i, t, rng, waves);
         o.high = o.phase < t.width[i];
         if (usesRing (o.wave)) o.ring.stepNow (kernel, valueAt (o, i, o.phase, t) - before, 0);
         else o.jumped = o.wave != Wave::Noise;
@@ -209,6 +246,9 @@ void OscillatorBank::setTargets (const OscTargets& next, int length, float digiL
         delta.digi[i] = (goal.digi[i] - cur.digi[i]) * r;
         osc_[(size_t) i].ring.rest();
         mip[i] = DigiwaveBank::mipFor (goal.inc[i], digiLimit);
+        basicMip[i] = BasicWaves::mipFor (goal.inc[i], digiLimit);
+        steps[i] = sineSteps (goal.inc[i]);
+        findBasic (i, goal);
     }
     delta.fmDepth = (goal.fmDepth - cur.fmDepth) * r;
     setHighPass();
@@ -223,16 +263,22 @@ void OscillatorBank::setTargets (const OscTargets& next, int length, float digiL
     }
 }
 
-float OscillatorBank::digiwave (int i, const DigiwaveBank& bank, double phase, float where) const
+float OscillatorBank::digiwave (int i, double phase, float where, float digital) const
 {
+    const auto& bank = *tables.digi[(size_t) i];
+    auto read = [&] (int wave)
+    {
+        const float v = bank.sample (wave, mip[i], phase);
+        return digital > 0.0f && bank.isSine (wave) ? lerp (v, bank.sample (wave, mip[i], stepped (phase, steps[i])), digital) : v;
+    };
     const int last = bank.count() - 1;
     const float pos = std::min (std::max (where, 0.0f), (float) last);
     const int a = (int) pos;
     float f = pos - (float) a;
-    const float v = bank.sample (a, mip[i], phase);
+    const float v = read (a);
     if (f <= 1.0e-4f || a >= last) return v;
     if (goal.morph[i] > 0.0f) f = clamp01 ((f - 0.5f) * (1.0f + 63.0f * clamp01 (goal.morph[i])) + 0.5f);
-    return lerp (v, bank.sample (a + 1, mip[i], phase), f);
+    return lerp (v, read (a + 1), f);
 }
 
 // Depois de uma mudanca brusca, a diferenca para a ultima amostra desaparece em kDelay amostras.
@@ -252,7 +298,7 @@ void OscillatorBank::smoothJump (Osc& o, float* out, int n)
 }
 
 // Oscilador 1: gera a forma, as fases ja descontadas do atraso e os instantes em que o ciclo recomeca (sync).
-void OscillatorBank::runMaster (const BlepKernel& kernel, const DigiwaveBank& bank, int n, float* out, double* heard, double* wrapAt)
+void OscillatorBank::runMaster (const BlepKernel& kernel, int n, float* out, double* heard, double* wrapAt)
 {
     auto& o = osc_[0];
     for (int s = 0; s < n; ++s)
@@ -269,11 +315,11 @@ void OscillatorBank::runMaster (const BlepKernel& kernel, const DigiwaveBank& ba
                 pulse (o, 0, kernel, inc, s, -1.0);
                 break;
             case Wave::Saw:
-                o.ring.add (s, (float) (1.0 - 2.0 * before));
+                o.ring.add (s, (float) (1.0 - 2.0 * before) + imported (0, before));
                 advanceSaw (o, kernel, inc, s, 0.0, 1.0);
                 break;
             default:        // senoide, Digiwave e desligado: so a fase corre
-                out[s] = o.wave == Wave::Digi ? digiwave (0, bank, wrap01 (heard[s]), now (cur.digi[0], delta.digi[0], s)) : 0.0f;
+                out[s] = o.wave == Wave::Digi ? digiwave (0, wrap01 (heard[s]), now (cur.digi[0], delta.digi[0], s), kernel.digital()) : 0.0f;
                 o.phase += inc;
                 if (o.phase >= 1.0) o.phase -= 1.0;
                 break;
@@ -289,11 +335,12 @@ void OscillatorBank::pulse (Osc& o, int i, const BlepKernel& kernel, double inc,
     const float w = now (cur.width[i], delta.width[i], s);
     const bool high = o.phase < w;
     if (high != o.high) o.ring.stepNow (kernel, high ? 2.0f : -2.0f, s);          // a largura mudou
-    o.ring.add (s, (high ? 1.0f : -1.0f) - (2.0f * w - 1.0f));
+    o.ring.add (s, (high ? 1.0f : -1.0f) - (2.0f * w - 1.0f) + imported (i, o.phase));
     if (restart >= 0.0)
     {
         advancePulse (o, kernel, inc, w, s, 0.0, restart);
-        if (o.phase >= w) o.ring.step (kernel, 2.0f, s, (float) restart);
+        const float height = (o.phase >= w ? 2.0f : 0.0f) + imported (i, 0.0) - imported (i, o.phase);
+        if (height != 0.0f) o.ring.step (kernel, height, s, (float) restart);
         o.phase = 0.0;
         advancePulse (o, kernel, inc, w, s, restart, 1.0);
     }
@@ -301,7 +348,7 @@ void OscillatorBank::pulse (Osc& o, int i, const BlepKernel& kernel, double inc,
     o.high = o.phase < w;
 }
 
-void OscillatorBank::runSlave (int i, const BlepKernel& kernel, const DigiwaveBank& bank, int n, float* out, const double* wrapAt)
+void OscillatorBank::runSlave (int i, const BlepKernel& kernel, int n, float* out, const double* wrapAt)
 {
     auto& o = osc_[(size_t) i];
     for (int s = 0; s < n; ++s)
@@ -315,11 +362,11 @@ void OscillatorBank::runSlave (int i, const BlepKernel& kernel, const DigiwaveBa
                 break;
             case Wave::Saw:
             case Wave::SyncSaw:
-                o.ring.add (s, (float) (1.0 - 2.0 * o.phase));
+                o.ring.add (s, (float) (1.0 - 2.0 * o.phase) + imported (i, o.phase));
                 if (o.wave == Wave::SyncSaw && wrapAt[s] >= 0.0)
                 {
                     advanceSaw (o, kernel, inc, s, 0.0, wrapAt[s]);
-                    o.ring.step (kernel, (float) (2.0 * o.phase), s, (float) wrapAt[s]);      // do valor atual para +1
+                    o.ring.step (kernel, (float) (2.0 * o.phase) + imported (i, 0.0) - imported (i, o.phase), s, (float) wrapAt[s]);      // do valor atual para o do inicio
                     o.phase = 0.0;
                     advanceSaw (o, kernel, inc, s, wrapAt[s], 1.0);
                 }
@@ -344,7 +391,7 @@ void OscillatorBank::runSlave (int i, const BlepKernel& kernel, const DigiwaveBa
                 break;
             }
             default:        // Digiwave e desligado
-                out[s] = o.wave == Wave::Digi ? digiwave (i, bank, wrap01 (o.phase - lag * inc), now (cur.digi[i], delta.digi[i], s)) : 0.0f;
+                out[s] = o.wave == Wave::Digi ? digiwave (i, wrap01 (o.phase - lag * inc), now (cur.digi[i], delta.digi[i], s), kernel.digital()) : 0.0f;
                 o.phase += inc;
                 if (o.phase >= 1.0) o.phase -= 1.0;
                 break;
@@ -354,24 +401,29 @@ void OscillatorBank::runSlave (int i, const BlepKernel& kernel, const DigiwaveBa
 }
 
 // Oscilador 1 em senoide, com FM pelo oscilador 2. Se o oscilador 2 esta em Ring, ele e multiplicado aqui, amostra
-// por amostra, porque um depende do outro. O modulador age com uma amostra de atraso, inaudivel.
-void OscillatorBank::runSine (int n, const double* heard, float* carrier, float* modulator, float* twice)
+// por amostra, porque um depende do outro. O modulador age com uma amostra de atraso, inaudivel. O aliasing da senoide e a
+// diferenca para a leitura em degraus, sempre na taxa normal; em HQ ele vai separado ("rough"), para nao dobrar de menos.
+void OscillatorBank::runSine (const BlepKernel& kernel, int n, const double* heard, float* carrier, float* modulator, float* twice, float* rough)
 {
     const bool ring = osc_[1].wave == Wave::Ring, fm = cur.fmDepth > 0.0f || goal.fmDepth > 0.0f;
+    const bool other = tables.basic != nullptr && osc_[0].basic >= 0;                 // senoide importada
+    const float digital = kSineLevel * kernel.digital();
+    auto sine = [this, other] (double phase) { return kSineLevel * (other ? fastSine (phase) + imported (0, wrap01 (phase)) : fastSine (phase)); };
     if (! fm) fmOffset = wrap01 (fmOffset);
     for (int s = 0; s < n; ++s)
     {
-        const double inc = now (cur.inc[0], delta.inc[0], s);
-        const float v = kSineLevel * fastSine (heard[s] + fmOffset);
-        carrier[s] = v;
-        if (ring) modulator[s] *= v;
+        const double inc = now (cur.inc[0], delta.inc[0], s), phase = heard[s] + fmOffset;
+        const float v = sine (phase), extra = digital > 0.0f ? digital * (fastSine (stepped (phase, steps[0])) - fastSine (phase)) : 0.0f;
+        carrier[s] = v + (twice == nullptr ? extra : 0.0f);
+        rough[s] = extra;
+        if (ring) modulator[s] *= v + extra;
         const float m = modulator[s];
         const double depth = fm ? inc * (double) now (cur.fmDepth, delta.fmDepth, s) : 0.0;
         if (twice != nullptr)
         {
             // entre duas amostras, o modulador e uma reta: a fase do meio sai da integral exata
             twice[2 * s] = v;
-            twice[2 * s + 1] = kSineLevel * fastSine (heard[s] + 0.5 * inc + fmOffset + depth * (0.375 * lastModulator + 0.125 * m));
+            twice[2 * s + 1] = sine (phase + 0.5 * inc + depth * (0.375 * lastModulator + 0.125 * m));
             fmOffset += depth * 0.5 * (lastModulator + m);
         }
         else fmOffset += depth * m;
@@ -380,15 +432,16 @@ void OscillatorBank::runSine (int n, const double* heard, float* carrier, float*
     }
 }
 
-void OscillatorBank::process (const BlepKernel& kernel, const DigiwaveBanks& banks, int n, const Output& to)
+void OscillatorBank::process (const BlepKernel& kernel, const WaveTables& waves, int n, const Output& to)
 {
-    float out[kNumOscs][kMaxTick];
+    tables = waves;
+    float out[kNumOscs][kMaxTick], rough[kMaxTick];
     double heard[kMaxTick], wrapAt[kMaxTick];
 
-    runMaster (kernel, *banks[0], n, out[0], heard, wrapAt);
+    runMaster (kernel, n, out[0], heard, wrapAt);
     for (int i = 1; i < kNumOscs; ++i)
     {
-        runSlave (i, kernel, *banks[(size_t) i], n, out[i], wrapAt);
+        runSlave (i, kernel, n, out[i], wrapAt);
         smoothJump (osc_[(size_t) i], out[i], n);
     }
 
@@ -402,7 +455,7 @@ void OscillatorBank::process (const BlepKernel& kernel, const DigiwaveBanks& ban
             to.sine[2 * s + 1] = fastSine (heard[s] + 0.5 * now (cur.inc[0], delta.inc[0], s));
         }
     }
-    if (o1.wave == Wave::Sine) runSine (n, heard, out[0], out[1], to.twice);
+    if (o1.wave == Wave::Sine) runSine (kernel, n, heard, out[0], out[1], to.twice, rough);
     else if (osc_[1].wave == Wave::Ring) for (int s = 0; s < n; ++s) out[1][s] *= out[0][s];      // oscilador 1 x quadrada do 2
 
     if (to.twice != nullptr)
@@ -418,7 +471,7 @@ void OscillatorBank::process (const BlepKernel& kernel, const DigiwaveBanks& ban
                 const float level = now (cur.level[0], delta.level[0], s), d = fix[s] - out[0][s];
                 to.twice[2 * s] = (to.twice[2 * s] + d) * level;
                 to.twice[2 * s + 1] = (to.twice[2 * s + 1] + d) * (level + 0.5f * delta.level[0]);
-                out[0][s] = 0.0f;
+                out[0][s] = rough[s];
                 if (s == n - 1) o1.out = fix[s];
             }
         }

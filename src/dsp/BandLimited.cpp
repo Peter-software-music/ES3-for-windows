@@ -99,6 +99,12 @@ void BlepKernel::setAliasing (float a)
     gBase = std::max (0.0f, 1.0f - (gClean + gMeasured));
     gMissing = gBase - gSimple;
     if (std::fabs (gMissing) < 1.0e-6f) gMissing = 0.0f;
+
+    // senoide: some em 0% e cresce junto com as dobras das outras ondas, sempre uns 10 dB abaixo delas
+    gDigital = a <= measuredAt ? lerp (0.0f, 0.06f, a / measuredAt)
+             : a <= standardAt ? lerp (0.06f, 0.45f, (a - measuredAt) / (standardAt - measuredAt))
+             : a <= noneAt     ? lerp (0.45f, 0.80f, (a - standardAt) / (noneAt - standardAt))
+                               : lerp (0.80f, 1.80f, (a - noneAt) / (1.0f - noneAt));
 }
 
 } // namespace es3

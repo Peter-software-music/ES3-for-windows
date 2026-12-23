@@ -14,7 +14,8 @@ void Engine::prepare (double sampleRate)
 {
     fs = sampleRate > 1000.0 ? sampleRate : 44100.0;
     shared.sampleRate = fs;
-    for (auto& b : shared.banks) if (b == nullptr) b = &DigiwaveBank::native();      // constroi as tabelas aqui, fora do thread de audio
+    for (auto& b : shared.tables.digi) if (b == nullptr) b = &DigiwaveBank::native();      // constroi as tabelas aqui, fora do thread de audio
+    BasicWaves::mipFor (1.0, 0.5f);
     shared.kernel.setAliasing (target[P::Aliasing]);
     effects.prepare (fs);
     paramTable();

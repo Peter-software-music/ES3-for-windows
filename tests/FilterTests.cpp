@@ -183,30 +183,75 @@ TEST_CASE ("Blend: nos extremos so um dos filtros atua", "[filtros]")
     }
 }
 
-TEST_CASE ("Drive acrescenta harmonicos e nao passa de um limite", "[filtros][drive]")
+TEST_CASE ("Drive satura e da ganho, sem transformar as ondas em quadradas", "[filtros][drive]")
 {
-    auto third = [] (float drive)
+    struct Result { double level, crest, third; };
+    auto run = [] (bool series, int shape, float drive)
     {
         FilterTargets t;
-        t.series = true; t.drive = drive;
+        t.series = series; t.drive = drive;
         FilterSection f;
         f.snapTo (t, (float) kFs);
         std::vector<float> x (19200), none ((size_t) kTick);
-        for (size_t i = 0; i < x.size(); ++i) x[i] = (float) (0.77 * std::sin (2 * kPi * 200 * (double) i / kFs));
+        for (size_t i = 0; i < x.size(); ++i)
+        {
+            const double p = std::fmod (200.0 * (double) i / kFs, 1.0);
+            x[i] = (float) (shape == 0 ? 0.77 * std::sin (2 * kPi * p) : (shape == 1 ? 1.0 - std::fabs (4.0 * p - 2.0) : 1.0 - 2.0 * p));
+        }
         for (size_t i = 0; i + kTick <= x.size(); i += kTick) { f.setTargets (t, kTick, (float) kFs); f.process (kTick, x.data() + i, none.data()); }
-        return std::pair { toDb (toneAmplitude (x, kFs, 600, 4800) / toneAmplitude (x, kFs, 200, 4800)), peak (x, 4800) };
+        const double level = rms (x, 4800);
+        return Result { toDb (level), peak (x, 4800) / level, toDb (toneAmplitude (x, kFs, 600, 4800) / toneAmplitude (x, kFs, 200, 4800)) };
     };
-    double previous = -100;
-    for (float d : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
+    for (bool series : { true, false })
+        for (int shape : { 0, 1, 2 })               // senoide, triangulo e dente de serra
+        {
+            const auto off = run (series, shape, 0.0f);
+            auto previous = off;
+            for (float d : { 0.25f, 0.5f, 0.75f, 1.0f })
+            {
+                const auto now = run (series, shape, d);
+                INFO ((series ? "serie" : "paralelo") << ", forma " << shape << ", drive " << d << ": " << now.level - off.level << " dB, crista " << now.crest << ", 3o harmonico " << now.third << " dB");
+                REQUIRE (now.level > previous.level + 1.0);                     // cada passo soa mais alto...
+                REQUIRE (now.level < off.level + 11.0);
+                REQUIRE (now.crest < previous.crest);                           // ...e mais saturado...
+                REQUIRE (now.crest > (shape == 0 ? 1.2 : 1.27));                // ...mas uma quadrada teria crista 1
+                if (shape == 0) REQUIRE (now.third > previous.third + 1.0);
+                previous = now;
+            }
+            REQUIRE (previous.level > off.level + 8.0);
+            if (shape == 0) REQUIRE (previous.third < -14.0);                   // quadrada: -9,5 dB
+        }
+    REQUIRE (run (true, 0, 0.0f).third == Approx (-34).margin (5));             // gravacao: -38 dB em um caminho com um unico estagio
+}
+
+TEST_CASE ("Filtro aberto: as tres qualidades e as taxas altas tem os mesmos agudos", "[filtros][qualidade]")
+{
+    // nivel do harmonico perto de "hz" com o filtro todo aberto, em relacao ao filtro desligado
+    auto loss = [] (Quality quality, double fs, double hz)
     {
-        const auto [h3, top] = third (d);
-        INFO ("drive " << d << " 3o harmonico " << h3 << " pico " << top);
-        REQUIRE (h3 > previous);
-        previous = h3;
-        REQUIRE (top < 1.6);
-    }
-    REQUIRE (previous > -12);                                  // no maximo, quase uma onda quadrada
-    REQUIRE (third (0.0f).first == Approx (-34).margin (5));   // gravacao: -38 dB em um caminho com um unico estagio
+        auto level = [&] (float on)
+        {
+            auto p = plainPatch();
+            p[P::Osc1Wave] = 2; p[P::Aliasing] = 0; p[P::FltOn] = on;
+            Session s (p, fs);
+            s.engine.setQuality (quality);
+            s.engine.reset();
+            s.engine.noteOn (57, 1.0f);
+            const auto a = s.render (1.0);
+            const double f0 = noteToHz (57);
+            return toDb (toneAmplitude (a.left, fs, std::round (hz / f0) * f0, 4800, 32768) / toneAmplitude (a.left, fs, f0, 4800, 32768));
+        };
+        return level (1.0f) - level (0.0f);
+    };
+    for (double fs : { 44100.0, 48000.0, 96000.0 })
+        for (auto q : { Quality::Default, Quality::HQ })
+        {
+            INFO (fs << " Hz, qualidade " << (int) q);
+            REQUIRE (loss (q, fs, 10000) > -1.6);
+            REQUIRE (loss (q, fs, 15000) > -2.6);
+            REQUIRE (loss (q, fs, 18000) > -5.0);
+        }
+    REQUIRE (loss (Quality::HQ, 44100, 20000) > -7.0);                          // antes da correcao: -18 dB
 }
 
 TEST_CASE ("FM do filtro 2: a senoide do oscilador 1 cria bandas laterais", "[filtros][fm]")
@@ -264,6 +309,6 @@ TEST_CASE ("Filtros continuam estaveis com modulacao violenta", "[filtros][estab
                 f.process (kTick, x, s);
                 for (float v : x) { REQUIRE (std::isfinite (v)); top = std::max (top, (double) std::fabs (v)); }
             }
-            REQUIRE (top < 60);
+            REQUIRE (top < 130);       // entrada quatro vezes maior que a dos osciladores, com drive e ressonancia no maximo
         }
 }

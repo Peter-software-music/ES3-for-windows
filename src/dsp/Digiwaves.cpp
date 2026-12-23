@@ -243,6 +243,9 @@ DigiwaveBank::DigiwaveBank (const std::vector<DigiwaveSource>& list) : mips (mip
     {
         const auto& sp = list[w];
         names.push_back (sp.name);
+        double energy = 0.0;
+        for (size_t k = 1; k <= (size_t) kMaxHarmonics; ++k) energy += sp.c[k] * sp.c[k] + sp.s[k] * sp.s[k];
+        sines.push_back (energy - sp.c[1] * sp.c[1] - sp.s[1] * sp.s[1] < 1.0e-4 * energy);
         double scale = 0.0;
         for (int mi = 0; mi < kNumMips; ++mi)
         {

@@ -21,7 +21,17 @@ struct DigiwaveSource                       // um ciclo descrito pelos harmonico
 {
     std::string name;
     std::array<double, (size_t) kDigiHarmonics + 1> c {}, s {};      // cosseno e seno de cada harmonico
+    int harmonics = kDigiHarmonics;         // quantos o ciclo original tinha
 };
+
+// Interpolacao cubica (Hermite de quatro pontos) entre t[1] e t[2].
+ES3_INLINE float hermite (const float* t, float f)
+{
+    const float c1 = 0.5f * (t[2] - t[0]);
+    const float c2 = t[0] - 2.5f * t[1] + 2.0f * t[2] - 0.5f * t[3];
+    const float c3 = 0.5f * (t[3] - t[0]) + 1.5f * (t[1] - t[2]);
+    return ((c3 * f + c2) * f + c1) * f + t[1];
+}
 
 const std::vector<DigiwaveSource>& nativeDigiwaves();        // as 100 ondas proprias do ES3
 
@@ -41,21 +51,16 @@ public:
     // Maior tabela cujo harmonico mais agudo nao passa de "limit" (fracao da taxa de amostragem).
     static int mipFor (double cyclesPerSample, float limit);
 
-    // Leitura com interpolacao cubica (Hermite de quatro pontos).
     float sample (int wave, int mip, double phase) const
     {
         const auto& m = mips[(size_t) mip];
         const double x = phase * (double) m.size;
         const int i = std::min ((int) x, m.size - 1);
-        const float f = (float) (x - (double) i);
-        const float* t = data.data() + (size_t) wave * stride + m.offset + i;     // t[0] e o ponto anterior
-        const float c1 = 0.5f * (t[2] - t[0]);
-        const float c2 = t[0] - 2.5f * t[1] + 2.0f * t[2] - 0.5f * t[3];
-        const float c3 = 0.5f * (t[3] - t[0]) + 1.5f * (t[1] - t[2]);
-        return ((c3 * f + c2) * f + c1) * f + t[1];
+        return hermite (data.data() + (size_t) wave * stride + m.offset + i, (float) (x - (double) i));     // o primeiro e o ponto anterior
     }
 
     float peakPhase (int wave) const { return peaks[(size_t) wave]; }   // fase do ponto mais alto
+    bool isSine (int wave) const     { return sines[(size_t) wave]; }   // so o fundamental: nada dobraria com o Aliasing
 
 private:
     struct Mip { size_t offset = 0; int size = 0, harmonics = 0; };
@@ -63,6 +68,7 @@ private:
     std::array<Mip, (size_t) kNumMips> mips;
     size_t stride = 0;
     std::vector<float> data, peaks;
+    std::vector<bool> sines;
     std::vector<std::string> names;
 };
 
