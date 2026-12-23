@@ -30,17 +30,7 @@ class Aviso
 }
 '@
 & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /out:C:\aviso\aviso.exe C:\aviso\aviso.cs
-# ---- o instalador como ele e; no caso "programa", sem os avisos dele: quem avisa e outro processo, que continua aberto
 $so, $modo, $vez = $Caso.Split(":")
-if ($modo -eq "programa") {
-    $iss = (Resolve-Path "installer/ES3.iss").Path; $t = [IO.File]::ReadAllText($iss)
-    if (-not $t.Contains("if CurStep = ssPostInstall then")) { throw "o roteiro mudou" }
-    [IO.File]::WriteAllText($iss, $t.Replace("if CurStep = ssPostInstall then", "if (CurStep = ssPostInstall) and False then"))
-}
-$base = "https://github.com/Peter-software-music/software-de-m-sica-pta/releases/download/v1.5.0"
-Invoke-WebRequest "$base/ES3-1.5.0-Portatil.zip" -OutFile p.zip; Expand-Archive p.zip x
-Copy-Item x/ES3.exe novo/Standalone; Copy-Item x/ES3.vst3 novo/VST3/ES3.vst3/Contents/x86_64-win
-./tools/empacotar.ps1 -Origem novo -Saida dist | Out-Null
 $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 ./tools/montar-anterior.ps1 -Commit c8a19540fbb3dc6e07e320be1728e521a704776f -Compilador $iscc -Saida anterior | Out-Null
 $programa = "$env:ProgramFiles\ES3\ES3.exe"
@@ -64,7 +54,7 @@ FixarNaBarra
 "apareceu: $(EsperarNaBarra { param ($n) $n -gt 300 } 40)"
 Start-Sleep -Seconds 5
 $relogio = [Diagnostics.Stopwatch]::StartNew()
-"novo: $(Executar (Get-Item dist/ES3-1.5.3-Instalador.exe).FullName ($calado + "/LOG=$Saida\log.txt"))"
+"novo: $(Executar (Get-ChildItem pacote -Recurse -Filter ES3-1.5.3-Instalador.exe | Select-Object -First 1).FullName ($calado + "/LOG=$Saida\log.txt"))"
 "o instalador terminou em $($relogio.Elapsed.TotalSeconds.ToString('0.0')) s; o programa foi gravado em $((Get-Date) - (Get-Item $programa).CreationTime)"
 Get-Content "$Saida\log.txt" | Select-String "FIGURA|aviso.exe|Dest filename: .*ES3.exe|exit code" | ForEach-Object { "LOG $Caso $($_.Line)" }
 $relogio.Restart()

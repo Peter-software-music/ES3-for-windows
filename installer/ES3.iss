@@ -136,6 +136,9 @@ Source: "..\resources\fonts\LICENCA-*.txt"; DestDir: "{app}\Licencas"; Flags: ig
 Name: "{commonprograms}\ES3"; Filename: "{app}\ES3.exe"; IconFilename: "{app}\ES3.ico"; Components: programa
 
 [Run]
+; Avisa o Windows de que a figura do programa mudou e sai, sem abrir janela. Sem isto, um ES3 fixado na barra de tarefas continua com a da versao
+; antiga. Precisa ser outro processo: dados pelo instalador, os mesmos avisos nao tem efeito (src/standalone/App.cpp).
+Filename: "{app}\ES3.exe"; Parameters: "--renovar-figura"; Flags: runhidden runasoriginaluser; Components: programa
 Filename: "{app}\{cm:Instrucoes}"; Description: "{cm:LerInstrucoes}"; Flags: postinstall shellexec skipifsilent
 Filename: "{app}\ES3.exe"; Description: "{cm:AbrirPrograma}"; Flags: postinstall nowait skipifsilent unchecked; Components: programa
 
@@ -308,18 +311,8 @@ begin
   if not Liberado() then Result := CustomMessage('NadaMudou');
 end;
 
-// O Windows guarda a figura de cada programa pelo caminho e nao percebe que ela mudou: um ES3 fixado na barra de tarefas continuaria com a
-// da versao antiga. Sao so estes dois avisos, nesta ordem: perguntar antes qual e a figura faz o Windows 11 guardar outra vez a antiga.
-procedure FiguraMudou(Arquivo: String; Indice: Integer; Opcoes: LongWord; Figura: Integer); external 'SHUpdateImageW@shell32.dll stdcall';
-procedure Avisar(Evento: Integer; Opcoes, Nada, Nenhum: LongWord); external 'SHChangeNotify@shell32.dll stdcall';
-
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then
-  begin
-    FiguraMudou(Programa(), 0, 0, 0);
-    Avisar($08000000 {SHCNE_ASSOCCHANGED}, $1000 {SHCNF_FLUSH}, 0, 0);
-  end;
   // Uma copia manual anterior pode ter deixado o ES3 no formato de pasta, que impediria gravar o arquivo.
   if (CurStep = ssInstall) and DirExists(Plugin()) then DelTree(Plugin(), True, True, True);
 end;

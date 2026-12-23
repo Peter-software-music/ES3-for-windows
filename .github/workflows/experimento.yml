@@ -4,24 +4,45 @@ on:
     branches: [ "claude/es3-experimento-icone" ]
 permissions:
   contents: read
+  actions: read
 jobs:
   icone:
     strategy:
       fail-fast: false
       matrix:
         include:
-          - { sistema: windows-2025, caso: "so:instalador:1" }
-          - { sistema: windows-2025, caso: "varios:instalador:2" }
-          - { sistema: windows-2025, caso: "varios:instalador:3" }
-          - { sistema: windows-2025, caso: "so:instalador:4" }
-          - { sistema: windows-2025, caso: "varios:programa:1" }
-          - { sistema: windows-2025, caso: "so:programa:2" }
-          - { sistema: windows-2022, caso: "so:instalador:1" }
-          - { sistema: windows-2022, caso: "varios:instalador:2" }
-          - { sistema: windows-2022, caso: "varios:programa:1" }
+          - { sistema: windows-2022, caso: "so:final:1" }
+          - { sistema: windows-2022, caso: "varios:final:2" }
+          - { sistema: windows-2022, caso: "varios:final:3" }
+          - { sistema: windows-2025, caso: "varios:final:1" }
+          - { sistema: windows-2025, caso: "varios:final:2" }
     runs-on: ${{ matrix.sistema }}
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v7
+        with: { name: ES3-Windows, path: pacote, run-id: 51353493822, github-token: "${{ github.token }}" }
       - shell: pwsh
         run: ./experimento.ps1 "${{ matrix.caso }}"
+  medir:
+    runs-on: windows-2025
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+        with: { ref: 0fa0a1c22f213c425e0b34ee494536d06e513cca, path: velho }
+      - uses: actions/checkout@v7
+        with: { ref: claude/es3-1.5.3-testes, path: novo }
+      - uses: actions/checkout@v7
+        with: { repository: catchorg/Catch2, ref: 08092139210881f01a34e60c5f2fd6afa0ea4024, path: Catch2 }
+      - shell: cmd
+        run: |
+          for /f "usebackq delims=" %%i in (`"%ProgramFiles(x86)%\Microsoft Visual Studio\Installer\vswhere.exe" -latest -products * -property installationPath`) do call "%%i\VC\Auxiliary\Build\vcvars64.bat"
+          for %%v in (velho novo) do (
+            cmake -S %%v -B b_%%v -G Ninja -DCMAKE_BUILD_TYPE=Release -DES3_BUILD_PLUGIN=OFF -DES3_08092139210881f01a34e60c5f2fd6afa0ea40242_PATH="%GITHUB_WORKSPACE%\Catch2" > nul
+            cmake --build b_%%v --target es3_measure > nul
+          )
+          dir /b /s es3_measure.exe
+      - shell: pwsh
+        run: |
+          "processador: $((Get-CimInstance Win32_Processor).Name)"
+          foreach ($v in 1..4) { foreach ($q in "velho", "novo") { & (Get-ChildItem "b_$q" -Recurse -Filter es3_measure.exe).FullName | Select-String "nucleo|chorus" | ForEach-Object { "CPU $q $($_.Line)" } } }
