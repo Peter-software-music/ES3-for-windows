@@ -6,7 +6,10 @@ permissions:
   contents: read
 jobs:
   icone:
-    runs-on: windows-2022
+    strategy:
+      fail-fast: false
+      matrix: { sistema: [ windows-2022, windows-2025 ] }
+    runs-on: ${{ matrix.sistema }}
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v7

@@ -54,9 +54,43 @@ Copy-Item x/ES3.exe novo/Standalone; Copy-Item x/ES3.vst3 novo/VST3/ES3.vst3/Con
 Invoke-WebRequest "$base/ES3-1.5.0-Instalador.exe" -OutFile i150.exe
 ./tools/empacotar.ps1 -Origem novo -Saida dist
 
-"==== antigo"; Instalar (Get-Item antigo/ES3-1.0.0-Instalador.exe).FullName; Rodar "1-antigo"
-"==== 1.5.0 por cima"; Instalar (Get-Item i150.exe).FullName; Rodar "2-150"
-Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 6      # como quem reinicia o computador entre um e outro
-if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep -Seconds 6 }
-"==== 1.5.0 depois de reiniciar o Explorador"; Rodar "2b-150"
-"==== 1.5.3 por cima"; Instalar (Get-Item dist/ES3-1.5.3-Instalador.exe).FullName; Rodar "3-153"
+
+function Barra ($nome) { Start-Sleep -Seconds 2; Foto "tela-$nome" }
+"==== antigo"; Instalar (Get-Item antigo/ES3-1.0.0-Instalador.exe).FullName
+# fixa o ES3 na barra de tarefas pela politica de layout, o unico caminho sem o mouse
+Set-Content "$env:ProgramData\layout.xml" @"
+<?xml version="1.0" encoding="utf-8"?>
+<LayoutModificationTemplate xmlns="http://schemas.microsoft.com/Start/2014/LayoutModification" xmlns:defaultlayout="http://schemas.microsoft.com/Start/2014/FullDefaultLayout" xmlns:start="http://schemas.microsoft.com/Start/2014/StartLayout" xmlns:taskbar="http://schemas.microsoft.com/Start/2014/TaskbarLayout" Version="1">
+  <CustomTaskbarLayoutCollection PinListPlacement="Replace">
+    <defaultlayout:TaskbarLayout><taskbar:TaskbarPinList>
+      <taskbar:DesktopApp DesktopApplicationLinkPath="%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\ES3.lnk" />
+    </taskbar:TaskbarPinList></defaultlayout:TaskbarLayout>
+  </CustomTaskbarLayoutCollection>
+</LayoutModificationTemplate>
+"@
+foreach ($raiz in "HKLM:", "HKCU:") {
+    New-Item "$raiz\Software\Policies\Microsoft\Windows\Explorer" -Force | Out-Null
+    Set-ItemProperty "$raiz\Software\Policies\Microsoft\Windows\Explorer" LockedStartLayout 1 -Type DWord
+    Set-ItemProperty "$raiz\Software\Policies\Microsoft\Windows\Explorer" StartLayoutFile "$env:ProgramData\layout.xml" -Type ExpandString
+}
+function Explorador { Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 5; if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }; Start-Sleep -Seconds 8 }
+Explorador
+function Fixados { Get-ChildItem "$env:APPDATA\Microsoft\Internet Explorer\Quick Launch\User Pinned" -Recurse -Filter *.lnk -ErrorAction SilentlyContinue | ForEach-Object { $l = (New-Object -ComObject WScript.Shell).CreateShortcut($_.FullName); "fixado: $($_.FullName) -> $($l.TargetPath) icone [$($l.IconLocation)] $($_.LastWriteTime)" } }
+Fixados
+Barra "1-fixado"
+Rodar "1-antigo"
+"==== 1.5.0 por cima"; Instalar (Get-Item i150.exe).FullName; Fixados; Barra "2-150-fixado"; Rodar "2-150"
+"==== 1.5.3 por cima"; Instalar (Get-Item dist/ES3-1.5.3-Instalador.exe).FullName; Fixados; Barra "3-153-fixado"; Rodar "3-153"
+"==== os avisos do proprio programa"
+Add-Type -Namespace Avisos -Name Shell -MemberDefinition @'
+[DllImport ("shell32.dll", CharSet = CharSet.Unicode)] public static extern void SHChangeNotify (int evento, uint opcoes, string arquivo, IntPtr nada);
+[DllImport ("shell32.dll", CharSet = CharSet.Unicode)] public static extern void SHUpdateImage (string arquivo, int indice, uint opcoes, int figura);
+[StructLayout (LayoutKind.Sequential, CharSet = CharSet.Unicode)] public struct Dados { public IntPtr Icone; public int Indice; public uint Atributos;
+  [MarshalAs (UnmanagedType.ByValTStr, SizeConst = 260)] public string Nome; [MarshalAs (UnmanagedType.ByValTStr, SizeConst = 80)] public string Tipo; }
+[DllImport ("shell32.dll", CharSet = CharSet.Unicode)] public static extern IntPtr SHGetFileInfo (string arquivo, uint atributos, ref Dados d, uint tamanho, uint opcoes);
+'@
+$d = [Avisos.Shell+Dados]::new(); $null = [Avisos.Shell]::SHGetFileInfo($programa, 0, [ref] $d, [Runtime.InteropServices.Marshal]::SizeOf($d), 0x4000)
+[Avisos.Shell]::SHUpdateImage($programa, 0, 0, $d.Indice); [Avisos.Shell]::SHChangeNotify(0x2000, 0x1005, $programa, [IntPtr]::Zero); [Avisos.Shell]::SHChangeNotify(0x08000000, 0x1000, $null, [IntPtr]::Zero)
+Barra "4-avisos-fixado"
+Explorador
+Barra "5-explorador-fixado"
