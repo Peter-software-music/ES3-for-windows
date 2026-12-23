@@ -357,7 +357,7 @@ TEST_CASE ("Arrastar alem do fim da faixa: o valor so volta a andar quando o mou
     const Case cases[] {
         { "botao giratorio de aro", P::Volume, place::volume, 170.0f }, { "botao giratorio dos filtros", P::Flt1Cut, place::cut1, 170.0f },
         { "macro", P::MacroCutoff, ui::macroKnob (2).centre, 170.0f }, { "fader do envelope", P::Env3Dec, { place::env3[1], middle }, faders },
-        { "fader do LFO", P::Lfo1Rate, { place::lfo[1], middle }, faders }, { "ataque do envelope 1", P::Env1Dec, { place::env1[1], middle }, faders } };
+        { "fader do LFO", P::Lfo1Rate, { place::lfo[1], middle }, faders }, { "decay do envelope 1", P::Env1Dec, { place::env1[1], middle }, faders } };
     for (const auto& c : cases)
         for (float side : { 1.0f, -1.0f })                                                          // para cima e para baixo
         {
@@ -1228,12 +1228,14 @@ TEST_CASE ("Soundbank criado pelo menu: nome, som guardado, exportar e importar"
     OwnFolder own;
     Window w;
     auto pick = [&] (const char* text) { w.answer = [text] (const juce::PopupMenu& m) { return idOf (m, utf8 (text)); }; w.click (Bar::Menu); };
+    auto folders = [] { return userfolder::presets().getNumberOfChildFiles (juce::File::findDirectories); };
     pick ("Criar soundbank");
     REQUIRE (w.dialog().isOpen());
+    const int before = folders();
     w.type ("  ");
     w.dialog().field()->onReturnKey();                                                                   // nome vazio: a janela explica e continua aberta
     CHECK (w.dialog().isOpen());
-    CHECK_FALSE (userfolder::presets().getChildFile ("  ").exists());
+    CHECK (folders() == before);
     w.type ("Viagem");
     w.dialog().field()->onReturnKey();                                                                   // o campo chama a proxima janela, que toma o lugar dele
     deliverMessages();

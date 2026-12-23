@@ -68,7 +68,8 @@ const FontFile::Glyph& FontFile::glyph (juce::juce_wchar c, float emX, float emY
     FT_Outline_Decompose (&slot->outline, &funcs, &pen);
     pen.path.closeSubPath();
     g.shape = std::move (pen.path);
-    g.advance = fitted ? px (slot->advance.x) : (float) slot->linearHoriAdvance / 65536.0f;
+    const float exact = (float) slot->linearHoriAdvance / 65536.0f;
+    g.advance = ! fitted ? exact : c == ' ' ? std::ceil (exact) : px (slot->advance.x);      // em letras pequenas, arredondar para baixo juntaria as palavras
     g.leftShift = fitted ? slot->lsb_delta : 0;
     g.rightShift = fitted ? slot->rsb_delta : 0;
     return g;
@@ -79,15 +80,18 @@ juce::Path FontFile::line (const juce::String& s, float emX, float emY, bool fit
     juce::Path all;
     float x = 0.0f;
     long previous = 0;
+    bool wordStart = true;
     for (auto p = s.getCharPointer(); ! p.isEmpty();)
     {
-        const auto& g = glyph (p.getAndAdvance(), emX, emY, fitted);
-        if (fitted)                                               // o ajuste mexe nas laterais das letras: corrige o espaco entre elas
+        const auto c = p.getAndAdvance();
+        const auto& g = glyph (c, emX, emY, fitted);
+        if (fitted && c != ' ' && ! wordStart)                    // o ajuste mexe nas laterais das letras: corrige o espaco entre elas
         {
             if (previous - g.leftShift > 32) x -= 1.0f;
             else if (previous - g.leftShift < -31) x += 1.0f;
-            previous = g.rightShift;
         }
+        previous = g.rightShift;
+        wordStart = c == ' ';
         all.addPath (g.shape, juce::AffineTransform::translation (x, 0.0f));
         x += g.advance;
     }

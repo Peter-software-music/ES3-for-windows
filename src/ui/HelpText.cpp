@@ -62,7 +62,7 @@ HelpTopic start()
 
 HelpTopic path()
 {
-    Topic t (say ("O caminho do som", "The path of the sound"));
+    Topic t (say ("O caminho do som", "Signal path"));
     t.text ("Cada nota passa por estas etapas, na ordem do painel:", "Each note goes through these stages, in the order of the panel:")
      .entry ("1. Osciladores", "1. Oscillators", "Três geradores de onda. O número verde de cada um liga e desliga.", "Three waveform generators. The green number of each one turns it on and off.")
      .entry ("2. Triângulo", "2. Triangle", "Define quanto de cada oscilador segue adiante. No centro, os três têm o mesmo volume.", "Sets how much of each oscillator goes on. At the centre, all three have the same level.")
