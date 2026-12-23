@@ -31,6 +31,8 @@ include(cmake/CompilerFlags.cmake)
 add_library(es3_core STATIC
     src/params/Parameters.cpp
     src/params/Language.h
+    src/params/Macros.cpp
+    src/params/Macros.h
     src/params/Parameters.h
     src/dsp/BandLimited.cpp
     src/dsp/BandLimited.h

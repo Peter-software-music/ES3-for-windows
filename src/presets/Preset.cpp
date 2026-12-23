@@ -12,7 +12,7 @@ namespace es3
 namespace
 {
 constexpr const char* kHeader = "ES3 preset";
-constexpr int kFormat = 2;
+constexpr int kFormat = 3;
 
 std::string trimmed (const std::string& s)
 {
@@ -98,6 +98,7 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
         {
             finish();
             list.emplace_back();
+            list.back().patch.useOldMix();
             format = 1;
             hasAliasing = false;
             continue;
@@ -116,7 +117,15 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
         const std::string key = trimmed (line.substr (0, eq)), value = trimmed (line.substr (eq + 1));
         auto& p = list.back();
         if (key == "name") p.name = value;
-        else if (key == "format") { float v = 1.0f; parse (value, v); format = (int) v; }
+        else if (key == "format")                  // vem antes dos parametros
+        {
+            float v = 1.0f;
+            parse (value, v);
+            format = (int) v;
+            if (format >= 3)
+                for (int i = 0; i < kMaxVectorPoints; ++i)
+                    for (int f : { P::point (i, P::PtMixX), P::point (i, P::PtMixY) }) p.patch[f] = spec (f).def;
+        }
         else if (key == "name_en") p.englishName = value;
         else if (key == "category") p.category = value;
         else if (key == "author") p.author = value;

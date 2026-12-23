@@ -17,6 +17,15 @@ bool readSource (const void* data, size_t size, const std::string& name, es3::Di
 DigiwaveLibrary::DigiwaveLibrary() { rescan(); }
 
 DigiwaveLibrary::Folder DigiwaveLibrary::tree() const { const juce::ScopedLock l (lock); return root; }
+
+juce::StringArray DigiwaveLibrary::basicNames() const
+{
+    const juce::ScopedLock l (lock);
+    const juce::String names[] { say ("senoide", "sine"), say ("triângulo", "triangle"), say ("dente de serra", "sawtooth"), say ("quadrada", "square"), say ("pulso", "pulse") };
+    juce::StringArray found;
+    for (size_t i = 0; i < basic.size(); ++i) if (basic[i].name.isNotEmpty()) found.add (names[i]);
+    return found;
+}
 bool DigiwaveLibrary::hasEs2() const                  { const juce::ScopedLock l (lock); return ! es2.empty(); }
 
 // ==================================================================== leitura da pasta
@@ -44,10 +53,45 @@ void DigiwaveLibrary::scan (const juce::File& where, Folder& into, int depth)
     }
 }
 
+// Em cada pasta, os arquivos com nome de onda basica. "sine" tambem e a primeira Digiwave do ES2: sozinha no meio delas, e
+// uma Digiwave; junto de "saw", "square"... serve para as duas coisas. Se ha mais de um conjunto, vale o mais completo.
+void DigiwaveLibrary::findBasicWaves (const std::vector<Folder*>& all)
+{
+    basic = {};
+    hidden.clear();
+    const bool inUse = settings->get().basicWaves;
+    int most = 0;
+    for (auto* f : all)
+    {
+        std::array<const Wave*, (size_t) es3::kNumBasicWaves> here {};
+        int found = 0, es2Waves = 0;
+        for (const auto& w : f->waves)
+        {
+            const auto stem = w.file.getFileNameWithoutExtension().toStdString();
+            es2Waves += es3::es2DigiwaveNumber (stem) > 0 ? 1 : 0;
+            if (const int b = es3::basicWaveNumber (stem); b >= 0 && here[(size_t) b] == nullptr) { here[(size_t) b] = &w; ++found; }
+        }
+        const auto sine = (size_t) es3::BasicWave::Sine;
+        const bool withDigiwaves = es2Waves >= 10;
+        if (found == 1 && here[sine] != nullptr && withDigiwaves) continue;
+        for (size_t b = 0; b < here.size(); ++b)
+            if (here[b] != nullptr && (basic[b].name.isEmpty() || found > most)) basic[b] = *here[b];
+        most = juce::jmax (most, found);
+        if (inUse)
+            std::erase_if (f->waves, [&] (const Wave& w)
+            {
+                const int b = es3::basicWaveNumber (w.file.getFileNameWithoutExtension().toStdString());
+                if (b < 0) return false;
+                hidden.push_back (w);
+                return ! (b == (int) sine && withDigiwaves);
+            });
+    }
+}
+
 void DigiwaveLibrary::rescan()
 {
     const juce::ScopedLock l (lock);
-    const auto now = userfolder::fingerprint (userfolder::digiwaves()) + unreadable.size();
+    const auto now = (userfolder::fingerprint (userfolder::digiwaves()) + unreadable.size()) * 2 + (settings->get().basicWaves ? 1 : 0);
     if (counter.load() > 0 && now == print) return;
     print = now;
 
@@ -58,6 +102,7 @@ void DigiwaveLibrary::rescan()
     std::vector<Folder*> all;
     auto collect = [&all] (auto&& self, Folder& f) -> void { all.push_back (&f); for (auto& s : f.folders) self (self, s); };
     collect (collect, root);
+    findBasicWaves (all);
     auto known = [] (const Folder& f) { return std::count_if (f.waves.begin(), f.waves.end(), [] (const Wave& w) { return es3::es2DigiwaveNumber (w.name.toStdString()) >= 0; }); };
     std::stable_sort (all.begin(), all.end(), [&] (const Folder* a, const Folder* b) { return known (*a) > known (*b); });
     std::array<Wave*, (size_t) es3::kNumDigiwaves> chosen {};
@@ -91,6 +136,12 @@ void DigiwaveLibrary::rescan()
         for (const auto& w : f->waves)
             if (w.ref.bank != es3::kEs2Bank) banks[w.ref.bank].push_back (w);
     }
+    auto prune = [] (auto&& self, Folder& f) -> void          // pastas que ficaram sem Digiwaves
+    {
+        for (auto& s : f.folders) self (self, s);
+        std::erase_if (f.folders, [] (const Folder& s) { return s.waves.empty() && s.folders.empty(); });
+    };
+    prune (prune, root);
     counter.fetch_add (1, std::memory_order_release);
     sendChangeMessage();
 }
@@ -129,11 +180,15 @@ DigiwaveLibrary::Found DigiwaveLibrary::lookUp (const es3::DigiwaveRef& ref)
     if (ref.bank == es3::kEs2Bank)
         return es2.empty() ? Found() : Found { load ("es2", es2, true), juce::jmax (0, es3::es2DigiwaveNumber (ref.wave)) };
 
+    static const std::vector<Wave> none;
     const auto bank = banks.find (ref.bank);
-    if (bank == banks.end()) return {};
-    const auto& waves = bank->second;
+    const auto& waves = bank != banks.end() ? bank->second : none;
     const auto at = std::find_if (waves.begin(), waves.end(), [&] (const Wave& w) { return w.ref.wave == ref.wave; });
-    if (at == waves.end()) return {};
+    if (at == waves.end())
+    {
+        for (const auto& w : hidden) if (w.ref == ref) return { load (utf8 (ref.bank) + "|" + utf8 (ref.wave), { w }, false), 0 };
+        return {};
+    }
 
     // o motor recebe no maximo 100 ondas por vez; pastas maiores sao divididas
     const int position = (int) (at - waves.begin()), part = position / es3::kNumDigiwaves, first = part * es3::kNumDigiwaves;
@@ -154,6 +209,29 @@ DigiwaveLibrary::Found DigiwaveLibrary::find (const es3::DigiwaveRef& ref)
     return {};
 }
 
+DigiwaveLibrary::Basic DigiwaveLibrary::basicWaves()
+{
+    const juce::ScopedLock l (lock);
+    if (! settings->get().basicWaves) return nullptr;
+    juce::uint64 now = 0;
+    for (const auto& w : basic)
+        now = now * 31 + (w.name.isEmpty() ? 7 : (juce::uint64) (w.file.getFullPathName().hashCode64() ^ w.file.getLastModificationTime().toMilliseconds() ^ (w.file.getSize() << 40)));
+    if (now == basicPrint) return basicTables;
+    basicPrint = now;
+
+    es3::BasicWaves::Sources sources;
+    bool any = false;
+    for (size_t i = 0; i < basic.size(); ++i)
+    {
+        juce::MemoryBlock data;
+        std::string error;
+        if (basic[i].name.isEmpty() || ! basic[i].file.loadFileAsData (data) || ! readSource (data.getData(), data.getSize(), basic[i].name.toStdString(), sources[i], error)) sources[i] = {};
+        else any = true;
+    }
+    basicTables = any ? std::make_shared<const es3::BasicWaves> (sources) : nullptr;
+    return basicTables;
+}
+
 // ==================================================================== importacao
 void DigiwaveLibrary::store (const juce::String& folder, const juce::String& name, const juce::MemoryBlock& data, ImportResult& result)
 {
@@ -163,6 +241,7 @@ void DigiwaveLibrary::store (const juce::String& folder, const juce::String& nam
     const auto written = writeWithoutReplacing (userfolder::digiwaves().getChildFile (folder).getChildFile (name), data.getData(), data.getSize());
     if (written.outcome == SafeWrite::Outcome::Failed) { result.failures.add (name + ": " + say ("não foi possível gravar", "could not be written")); return; }
     ++(written.outcome == SafeWrite::Outcome::Written ? result.waves : result.existing);
+    result.basic += es3::basicWaveNumber (name.toStdString()) >= 0 ? 1 : 0;
     result.folders.addIfNotAlreadyThere (folder.upToFirstOccurrenceOf ("/", false, false));
 }
 

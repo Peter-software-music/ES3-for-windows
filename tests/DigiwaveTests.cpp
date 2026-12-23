@@ -179,3 +179,15 @@ TEST_CASE ("Cada oscilador toca o proprio banco de Digiwaves", "[digiwaves][osci
     const auto [n1, n2] = levels (1, false, 0);                 // sem banco proprio: a primeira nativa (senoide)
     REQUIRE (n1 > 0.1); REQUIRE (n2 < 0.001);
 }
+
+TEST_CASE ("Ondas basicas: reconhecidas pelo nome do arquivo, sem confundir com as Digiwaves do ES2", "[digiwaves][ondas]")
+{
+    const std::pair<const char*, BasicWave> right[] = {
+        { "sine", BasicWave::Sine }, { "Sine.wav", BasicWave::Sine }, { "ES2 Sine Wave.aif", BasicWave::Sine }, { "seno.wav", BasicWave::Sine },
+        { "triangle.wav", BasicWave::Triangle }, { "Osc1_Tri.wav", BasicWave::Triangle }, { "saw.aif", BasicWave::Saw }, { "03 Sawtooth.wav", BasicWave::Saw },
+        { "ES2_Osc2-Sawtooth C3.wav", BasicWave::Saw }, { "SQUARE.WAV", BasicWave::Square }, { "sqr.wav", BasicWave::Square }, { "rect.wav", BasicWave::Square },
+        { "pulse.wav", BasicWave::Pulse }, { "Pasta/es2/Pulse Wave.wav", BasicWave::Pulse } };
+    for (const auto& [name, wave] : right) { INFO (name); REQUIRE (basicWaveNumber (name) == (int) wave); }
+    for (const auto* other : es2DigiwaveNames()) { INFO (other); REQUIRE (basicWaveNumber (other) == (std::string (other) == "sine" ? 0 : -1)); }
+    for (const char* other : { "saw1.wav", "ES2 saw3.aif", "12 sqr1.wav", "puls2", "sino.wav", "sawmill.wav", "", "123", "wave", "es2", "voz.wav", "square1.wav" }) { INFO (other); REQUIRE (basicWaveNumber (other) == -1); }
+}

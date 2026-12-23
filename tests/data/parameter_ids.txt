@@ -244,3 +244,12 @@ vp16_mix_x 0 1
 vp16_mix_y 0 1
 vp16_pad_x -1 1
 vp16_pad_y -1 1
+macro_detune -1 1
+macro_wave -1 1
+macro_cutoff -1 1
+macro_reso -1 1
+macro_mod -1 1
+macro_attack -1 1
+macro_decay -1 1
+macro_sustain -1 1
+macro_release -1 1

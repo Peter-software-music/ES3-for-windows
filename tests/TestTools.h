@@ -23,6 +23,7 @@ struct Audio
 inline Patch plainPatch()
 {
     Patch p;
+    p.useOldMix();                      // o triangulo no canto do oscilador 1
     p[P::FltOn] = 0;
     p[P::Volume] = 0;
     p[P::Env3AtkMin] = p[P::Env3AtkMax] = 0;

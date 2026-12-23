@@ -217,11 +217,17 @@ std::vector<ParamSpec> buildTable()
     {
         const auto n = std::to_string (p + 1), id = "vp" + n + "_", nm = "Point " + n + " ";
         time (point (p, PtTime), id + "time", nm + "Time", Group::VectorPoints, p == 0 ? 0.0f : 200.0f);
-        flt  (point (p, PtMixX), id + "mix_x", nm + "Mix X", Group::VectorPoints, 0.0f, 1.0f, 1.0f, Unit::Coordinate, true);
-        flt  (point (p, PtMixY), id + "mix_y", nm + "Mix Y", Group::VectorPoints, 0.0f, 1.0f, 1.0f, Unit::Coordinate, true);
+        flt  (point (p, PtMixX), id + "mix_x", nm + "Mix X", Group::VectorPoints, 0.0f, 1.0f, 2.0f / 3.0f, Unit::Coordinate, true);      // centro: um terco de cada
+        flt  (point (p, PtMixY), id + "mix_y", nm + "Mix Y", Group::VectorPoints, 0.0f, 1.0f, 0.5f, Unit::Coordinate, true);
         flt  (point (p, PtPadX), id + "pad_x", nm + "Pad X", Group::VectorPoints, -1.0f, 1.0f, 0.0f, Unit::Bipolar, true);
         flt  (point (p, PtPadY), id + "pad_y", nm + "Pad Y", Group::VectorPoints, -1.0f, 1.0f, 0.0f, Unit::Bipolar, true);
     }
+
+    // ---- macros
+    const char* const macros[][2] = { { "detune", "Detune" }, { "wave", "Wave" }, { "cutoff", "Cutoff" }, { "reso", "Reso" }, { "mod", "Mod" },
+                                      { "attack", "Attack" }, { "decay", "Decay" }, { "sustain", "Sustain" }, { "release", "Release" } };
+    for (int m = 0; m < (int) std::size (macros); ++m)
+        flt (MacroDetune + m, std::string ("macro_") + macros[m][0], std::string ("Macro ") + macros[m][1], Group::Macros, -1.0f, 1.0f, 0.0f, Unit::Macro, true);
 
     return t;
 }
@@ -272,6 +278,11 @@ Patch::Patch()
 {
     const auto& t = paramTable();
     for (size_t i = 0; i < t.size(); ++i) v[i] = t[i].def;
+}
+
+void Patch::useOldMix()
+{
+    for (int i = 0; i < kMaxVectorPoints; ++i) (*this)[P::point (i, P::PtMixX)] = (*this)[P::point (i, P::PtMixY)] = 1.0f;
 }
 
 // ================================================================= conversoes
@@ -446,7 +457,8 @@ std::string valueToText (int index, float v)
         case Unit::Tone:         return fmt ("%.0f Hz", std::round (toneHz (v) / 10.0f) * 10.0f);
         case Unit::FxSpeed:      return fmt ("%.2f Hz", fxSpeedHz (v));
         case Unit::Bipolar:
-        case Unit::Blend:        return fmt ("%.2f", v);
+        case Unit::Blend:        return fmt ("%.2f", std::fabs (v) < 0.005f ? 0.0 : v);
+        case Unit::Macro:        { const double percent = std::round (v * 100.0); return percent == 0.0 ? std::string ("0%") : fmt ("%+.0f%%", percent); }
         case Unit::Coordinate:   return fmt ("%.3f", v);
         case Unit::Cents:        return fmt ("%.0f c", v);
         case Unit::Semitones:    return fmt ("%.0f s", v);
@@ -515,7 +527,8 @@ bool textToValue (int index, const std::string& input, float& result)
 
     switch (s.unit)
     {
-        case Unit::Percent:      return hasNumber ? done (n / 100.0f) : false;
+        case Unit::Percent:
+        case Unit::Macro:        return hasNumber ? done (n / 100.0f) : false;
         case Unit::Decibels:     if (contains (text, "inf")) return done (s.min); return hasNumber ? done (n) : false;
         case Unit::Distortion:   if (text == "off") return done (0.0f); return hasNumber ? done (contains (text, "%") ? n / 100.0f : n / kDistortionDb) : false;
         case Unit::Tone:         return hasNumber ? done (contains (text, "%") ? n / 100.0f : tonePosition (contains (text, "k") ? n * 1000.0f : n)) : false;

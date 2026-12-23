@@ -1,5 +1,7 @@
 #include "Engine.h"
 
+#include "../params/Macros.h"
+
 namespace es3
 {
 
@@ -55,6 +57,7 @@ void Engine::reset()
 void Engine::setPatch (const Patch& p)
 {
     target = p;
+    applyMacros (target);
     const auto mode = (KeyMode) target.i (P::KeyMode);
     const bool uni = target.on (P::Unison);
     if (mode != keyMode || uni != unison)
@@ -227,6 +230,7 @@ void Engine::updateRoutes()
     // o quadrado XY tem dois alvos proprios, alem de poder ser usado como fonte no Router
     add ((Target) target.i (P::VecXTarget), Source::PadX, Source::Off, false, target[P::VecXInt], 0.0f);
     add ((Target) target.i (P::VecYTarget), Source::PadY, Source::Off, false, target[P::VecYInt], 0.0f);
+    add (Target::OscWaves, Source::Max, Source::Off, false, p[(size_t) P::MacroWave], 0.0f);
 }
 
 // ==================================================================== notas

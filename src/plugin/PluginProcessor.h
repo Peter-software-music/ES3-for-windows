@@ -138,7 +138,7 @@ private:
     Sound soundNow() const;
     static bool differ (const Sound&, const Sound&);
     static void write (juce::XmlElement&, const Sound&);
-    static Sound read (const juce::XmlElement&, bool version1);
+    static Sound read (const juce::XmlElement&, int version);
     Sound loaded;                               // o preset como foi aberto; estes tres tambem sob waveLock
     std::unique_ptr<Sound> other;               // o som que nao esta sendo ouvido
     bool comparing = false;                     // ouvindo o original

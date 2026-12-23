@@ -5,11 +5,12 @@
 # ================================================================ Ondas puras
 
 ES3 preset
+format = 3
 name = Inicial
 name_en = Init
 category = Ondas puras
-comment = Ponto de partida: uma dente de serra, sem efeitos.
-comment_en = Starting point: a sawtooth with no effects.
+comment = Ponto de partida: três dentes de serra na mesma afinação, sem efeitos.
+comment_en = Starting point: three sawtooths at the same pitch, with no effects.
 
 ES3 preset
 name = Dente de Serra Pura

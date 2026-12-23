@@ -10,6 +10,9 @@ using namespace es3;
 TEST_CASE ("O motor gera som ao tocar uma nota e silencio ao soltar", "[motor]")
 {
     Engine e;
+    Patch p;
+    p.useOldMix();                                      // um oscilador so: um cruzamento de zero por ciclo
+    e.setPatch (p);
     e.prepare (48000.0);
     std::vector<float> l (48000), r (48000);
     e.render (l.data(), r.data(), 48000);

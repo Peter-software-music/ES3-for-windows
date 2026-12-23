@@ -48,12 +48,12 @@ File makeZip (const File& target, const std::vector<std::pair<juce::String, std:
 }
 
 // Qual harmonico domina o som do oscilador 1 sozinho: diz qual das ondas de "singleCycle" esta tocando.
-int harmonicHeard (ES3Processor& p)
+int harmonicHeard (ES3Processor& p, float wave = 0.0f)          // 0 = Digiwave
 {
     const auto before = p.getPatch();
     auto q = before;
     q[P::Osc1On] = 1; q[P::Osc2On] = 0; q[P::Osc3On] = 0; q[P::FltOn] = 0; q[P::Osc1Coarse] = 0; q[P::Osc1Fine] = 0; q[P::Tune] = 0;
-    q[P::Osc1Wave] = 0; q[P::Aliasing] = 0; q[P::Analog] = 0; q[P::SineLevel] = 0; q[P::DistAmount] = 0; q[P::ModFxIntensity] = 0; q[P::VecMode] = 0;
+    q[P::Osc1Wave] = wave; q[P::Aliasing] = 0; q[P::Analog] = 0; q[P::SineLevel] = 0; q[P::DistAmount] = 0; q[P::ModFxIntensity] = 0; q[P::VecMode] = 0;
     for (int i = 0; i < es3::kNumRouters; ++i) q[P::router (i, P::RTarget)] = 0;
     p.setPatch (q);
     p.setPlayConfigDetails (0, 2, 48000.0, 4800);
@@ -477,6 +477,65 @@ TEST_CASE ("Digiwaves em ZIP e em arquivos soltos; o que nao e onda e recusado c
     CHECK (q.digiwave (0) == tree.folders[1].waves[1].ref);
     CHECK (q.digiwaveCount (0) == 3);
     CHECK (harmonicHeard (q) == harmonicHeard (p));
+}
+
+TEST_CASE ("Ondas basicas importadas trocam as do ES3, ficam fora do menu e podem ser desligadas", "[plugin][digiwaves][importar][ondas]")
+{
+    OwnFolder own;
+    ES3Processor p;
+    auto& library = p.digiwaveLibrary();
+    library.rescan();
+    const auto source = own.outside.getChildFile ("Basic");
+    // "serra" com so o quarto harmonico e "senoide" com so o segundo: faceis de reconhecer no som
+    const auto saw = put (source.getChildFile ("Sawtooth.wav"), singleCycle (4)), sine = put (source.getChildFile ("sine.wav"), singleCycle (2)), bell = put (source.getChildFile ("sino.wav"), singleCycle (5));
+    DigiwaveLibrary::ImportResult r;
+    library.importFrom (ImportSource (source), r);
+    CHECK (r.waves == 3);
+    CHECK (r.basic == 2);
+    CHECK (library.basicNames().size() == 2);
+    REQUIRE (library.basicWaves() != nullptr);
+    REQUIRE (library.tree().folders.size() == 1);
+    REQUIRE (library.tree().folders[0].waves.size() == 1);                          // so o sino e uma Digiwave
+    CHECK (library.tree().folders[0].waves[0].name == "sino");
+    deliverMessages();
+
+    CHECK (harmonicHeard (p, 2.0f) == 4);
+    CHECK (harmonicHeard (p, 5.0f) == 2);
+    CHECK (harmonicHeard (p, 3.0f) == 1);                                           // a quadrada nao foi importada
+
+    // um preset que usava o arquivo como Digiwave antes desta versao continua achando a onda
+    p.setDigiwave (0, { "Basic", "Sawtooth" });
+    CHECK_FALSE (p.digiwaveMissing (0));
+    CHECK (harmonicHeard (p) == 4);
+    p.setDigiwave (0, { {}, es3::digiwaveNames()[0] });
+
+    // desligada, a opcao devolve as ondas do ES3, e os arquivos voltam a ser Digiwaves comuns
+    juce::SharedResourcePointer<Settings> settings;
+    settings->change ([] (Settings::Values& v) { v.basicWaves = false; });
+    library.rescan();
+    deliverMessages();
+    CHECK (library.basicWaves() == nullptr);
+    CHECK (library.basicNames().size() == 2);
+    CHECK (library.tree().folders[0].waves.size() == 3);
+    CHECK (harmonicHeard (p, 2.0f) == 1);
+    settings->change ([] (Settings::Values& v) { v.basicWaves = true; });
+    library.rescan();
+    deliverMessages();
+    CHECK (harmonicHeard (p, 2.0f) == 4);
+
+    // apagar a pasta tambem devolve
+    userfolder::digiwaves().deleteRecursively();
+    library.rescan();
+    deliverMessages();
+    CHECK (harmonicHeard (p, 2.0f) == 1);
+    CHECK (library.basicNames().isEmpty());
+
+    // a senoide que acompanha as Digiwaves do ES2 continua sendo uma Digiwave
+    putEs2Set (userfolder::digiwaves().getChildFile ("ES2"), 0);
+    library.rescan();
+    CHECK (library.hasEs2());
+    CHECK (library.basicNames().isEmpty());
+    CHECK (library.basicWaves() == nullptr);
 }
 
 TEST_CASE ("Projeto com uma onda que falta neste computador: o nome fica guardado e volta com a onda", "[plugin][digiwaves][estado]")

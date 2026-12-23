@@ -41,7 +41,7 @@ struct Shared
     std::array<float, (size_t) kNumParams> p {};         // parametros (os continuos ja suavizados)
     std::array<float, (size_t) kNumSources> source {};   // fontes globais: LFO 2, controladores...
     std::array<float, 128> polyTouch {};
-    Route routes[kNumRouters + 2];
+    Route routes[kNumRouters + 3];                       // mais os dois do quadrado XY e o macro Wave
     int numRoutes = 0;
     bool oscScaleRouted = false;                         // ha um "OscLScle" em uso no Router
     bool globalEnv1 = false;                             // ENV 1 nos modos Mono e Retrig

@@ -25,13 +25,13 @@ enum class Unit
     None, Percent, Bipolar, Cents, Semitones, Milliseconds, Decibels, CutNorm,
     LfoRate, Lfo2Rate, LfoEg, SustainTime, Osc1Wave, Osc2Wave, Osc3Wave, Digiwave,
     BendDown, Intensity, LoopRate, LoopCount, TimeScale, Coordinate, CtrlNumber, Voices, Blend,
-    Distortion, Tone, FxSpeed
+    Distortion, Tone, FxSpeed, Macro
 };
 
 // Grupos usados pelo sorteio de sons (RND) e pela organizacao no host.
 enum class Group
 {
-    Global, Oscillators, Mix, Filter, Amp, Lfo, Envelope, Router, Vector, VectorPoints, Effects, Midi, Advanced
+    Global, Oscillators, Mix, Filter, Amp, Lfo, Envelope, Router, Vector, VectorPoints, Effects, Midi, Advanced, Macros
 };
 
 struct ParamSpec
@@ -85,7 +85,11 @@ enum Index : int
 
     Router0,
     Point0 = Router0 + kNumRouters * kRouterFields,
-    Count = Point0 + kMaxVectorPoints * kPointFields
+
+    // macros (Macros.h)
+    MacroDetune = Point0 + kMaxVectorPoints * kPointFields,
+    MacroWave, MacroCutoff, MacroReso, MacroMod, MacroAttack, MacroDecay, MacroSustain, MacroRelease,
+    Count
 };
 
 constexpr int router (int slot, int field) { return Router0 + slot * kRouterFields + field; }
@@ -194,6 +198,7 @@ struct Patch
     std::array<float, (size_t) kNumParams> v {};
 
     Patch();   // valores padrao
+    void useOldMix();   // ate a versao 1.5.0, o padrao do triangulo de mistura era o oscilador 1 sozinho
     float operator[] (int i) const { return v[(size_t) i]; }
     float& operator[] (int i)      { return v[(size_t) i]; }
     bool on (int i) const          { return v[(size_t) i] >= 0.5f; }

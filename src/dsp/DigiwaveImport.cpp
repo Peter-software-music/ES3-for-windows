@@ -68,6 +68,37 @@ int es2DigiwaveNumber (const std::string& name)
     return letters == std::string::npos || letters == 0 ? -1 : find (key.substr (letters));
 }
 
+int basicWaveNumber (const std::string& name)
+{
+    std::string text = name.substr (name.find_last_of ("/\\") == std::string::npos ? 0 : name.find_last_of ("/\\") + 1), key;
+    if (const auto dot = text.find_last_of ('.'); dot != std::string::npos && dot > 0 && text.size() - dot <= 5) text.resize (dot);      // extensao
+    for (char c : text) if (std::isalnum ((unsigned char) c)) key += (char) std::tolower ((unsigned char) c);
+    if (es2DigiwaveNumber (key) > 0) return -1;
+
+    static const std::vector<const char*> names[] = {                                   // na ordem de BasicWave
+        { "sine", "sin", "sinus", "sinusoid", "seno", "senoide" },
+        { "triangle", "tri", "triang", "triangular", "triangulo" },
+        { "saw", "sawtooth", "sawdown", "serra", "dentedeserra" },
+        { "square", "sqr", "sq", "quadrada", "quadrado", "rectangle", "rectangular", "rect" },
+        { "pulse", "puls", "pulso", "pulse33" }
+    };
+    // o que costuma acompanhar o nome: colecao, oscilador, numeracao, nota
+    static const std::vector<std::string> before { "es2", "es3", "logic", "oscillator", "osc1", "osc2", "osc3", "osc", "basic", "classic", "analog", "waveform", "wave", "onda" },
+                                          after { "waveform", "wave", "oscillator", "osc", "es2", "c2", "c3", "c4", "mono" };
+    for (bool again = true; again;)
+    {
+        for (int w = 0; w < (int) std::size (names); ++w)
+            for (const char* n : names[w]) if (key == n) return w;
+        again = false;
+        for (const auto& b : before)
+            if (! again && key.size() > b.size() && key.compare (0, b.size(), b) == 0) { key.erase (0, b.size()); again = true; }
+        if (const auto letters = key.find_first_not_of ("0123456789"); ! again && letters != 0 && letters != std::string::npos) { key.erase (0, letters); again = true; }
+        for (const auto& a : after)
+            if (! again && key.size() > a.size() && key.compare (key.size() - a.size(), a.size(), a) == 0) { key.resize (key.size() - a.size()); again = true; }
+    }
+    return -1;
+}
+
 // ================================================================================================ leitura
 namespace
 {

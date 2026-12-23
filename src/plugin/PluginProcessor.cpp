@@ -16,12 +16,12 @@ const char* groupName (es3::Group g)
         case G::Envelope: return "Envelopes";       case G::Router: return "Router";
         case G::Vector: return "Vector Envelope";   case G::VectorPoints: return "Vector Points";
         case G::Effects: return "Effects";          case G::Midi: return "MIDI Controllers";
-        case G::Advanced: return "Advanced";
+        case G::Advanced: return "Advanced";        case G::Macros: return "Macros";
     }
     return "Other";
 }
 
-constexpr int kStateVersion = 2;       // 1 = versao 1.0.0: escala antiga do Aliasing, so Digiwaves nativas
+constexpr int kStateVersion = 3;       // 1 = versao 1.0.0: escala antiga do Aliasing, so Digiwaves nativas; 2 = ate a 1.5.0: outro padrao da mistura
 }
 
 ES3Processor::ES3Processor()
@@ -62,6 +62,7 @@ ES3Processor::ES3Processor()
         };
     }
     chosenQuality = settings->get().quality;
+    banks.publish (library->basicWaves());
     presetManager = std::make_unique<PresetManager> (*this);
     library->addChangeListener (this);
 }
@@ -76,10 +77,11 @@ bool ES3Processor::isBusesLayoutSupported (const BusesLayout& layout) const
         && (side.isDisabled() || side == juce::AudioChannelSet::mono() || side == juce::AudioChannelSet::stereo());
 }
 
-// Bancos de Digiwaves e qualidade escolhidos na interface. "HQ ao exportar" so age quando o host avisa que nao esta em tempo real.
+// Ondas importadas e qualidade escolhidas na interface. "HQ ao exportar" so age quando o host avisa que nao esta em tempo real.
 void ES3Processor::prepareEngine (const BankHandover::Block& block)
 {
     for (int o = 0; o < es3::kNumOscs; ++o) engine.setBank (o, block.bank (o));
+    engine.setBasicWaves (block.basic());
     engine.setQuality (isNonRealtime() && settings->hqOffline() ? es3::Quality::HQ : chosenQuality.load (std::memory_order_relaxed));
 }
 
@@ -318,6 +320,10 @@ ES3Processor::Waves ES3Processor::withDefaultBank (const es3::Patch& p, Waves wa
 
 void ES3Processor::updateDigiwaves()
 {
+    {
+        const juce::ScopedLock l (waveLock);
+        banks.publish (library->basicWaves());
+    }
     const auto patch = getPatch();
     Waves waves;
     for (int o = 0; o < es3::kNumOscs; ++o) waves[(size_t) o] = digiwave (o);
@@ -393,14 +399,15 @@ void ES3Processor::write (juce::XmlElement& xml, const Sound& s)
     }
 }
 
-ES3Processor::Sound ES3Processor::read (const juce::XmlElement& xml, bool version1)
+ES3Processor::Sound ES3Processor::read (const juce::XmlElement& xml, int version)
 {
-    Sound s;        // parametros ausentes no projeto salvo ficam no valor padrao
+    Sound s;        // parametros ausentes no projeto salvo ficam no valor padrao (o da epoca dele)
+    if (version < 3) s.patch.useOldMix();
     if (const auto* params = xml.getChildByName ("params"))
         for (int i = 0; i < es3::kNumParams; ++i)
             if (params->hasAttribute (juce::String (es3::spec (i).id)))
                 s.patch[i] = es3::constrain (es3::spec (i), (float) params->getDoubleAttribute (juce::String (es3::spec (i).id)));
-    if (version1) s.patch[es3::P::Aliasing] = es3::aliasingFromVersion1 (s.patch[es3::P::Aliasing]);
+    if (version < 2) s.patch[es3::P::Aliasing] = es3::aliasingFromVersion1 (s.patch[es3::P::Aliasing]);
     for (const auto* e : xml.getChildWithTagNameIterator ("digiwave"))
         if (const int o = e->getIntAttribute ("osc") - 1; juce::isPositiveAndBelow (o, es3::kNumOscs))
             s.waves[(size_t) o] = { e->getStringAttribute ("bank").toStdString(), e->getStringAttribute ("name").toStdString() };
@@ -451,7 +458,7 @@ void ES3Processor::setStateInformation (const void* data, int size)
 {
     const auto xml = getXmlFromBinary (data, size);
     if (xml == nullptr || ! xml->hasTagName ("ES3")) return;
-    const bool version1 = xml->getIntAttribute ("version", 1) < 2;
+    const int version = xml->getIntAttribute ("version", 1);
 
     PresetInfo preset;
     if (const auto* e = xml->getChildByName ("preset"))
@@ -466,14 +473,14 @@ void ES3Processor::setStateInformation (const void* data, int size)
             preset.unknown.emplace_back (extra->getStringAttribute ("key").toStdString(), extra->getStringAttribute ("value").toStdString());
     }
     setPresetInfo (std::move (preset));
-    const auto sound = read (*xml, version1);
+    const auto sound = read (*xml, version);
     setSound (sound.patch, sound.waves);
     chosenQuality = (es3::Quality) juce::jlimit (0, 2, xml->getIntAttribute ("quality", (int) es3::Quality::Default));
     markAsLoaded();
     if (const auto* second = xml->getChildByName ("compare"))
     {
         const juce::ScopedLock l (waveLock);
-        other = std::make_unique<Sound> (read (*second, false));
+        other = std::make_unique<Sound> (read (*second, version));
         comparing = second->getBoolAttribute ("original");
         if (! comparing) loaded = *other;
     }

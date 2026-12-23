@@ -1,7 +1,7 @@
 // Presets do ES3 em texto puro (extensao .es3). Independente do JUCE, para ser testado isoladamente.
 //
 //   ES3 preset
-//   format = 2
+//   format = 3
 //   name = Nome do som
 //   category = Baixos
 //   osc1_wave = 2.0
@@ -10,6 +10,7 @@
 // Linhas de parametros usam os IDs estaveis da tabela. Parametros ausentes ficam no valor padrao.
 // Chaves desconhecidas (de uma versao futura, por exemplo) sao preservadas e gravadas de volta.
 // Arquivos da versao 1.0.0 nao tem a linha "format"; ao serem lidos, o ajuste de Aliasing passa para a escala nova.
+// Ate o formato 2 (versao 1.5.0), a posicao omitida no triangulo de mistura era o oscilador 1 sozinho; agora e o centro.
 #pragma once
 
 #include <array>

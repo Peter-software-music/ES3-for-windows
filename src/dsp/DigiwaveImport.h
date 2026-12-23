@@ -19,6 +19,11 @@ int es2DigiwaveNumber (const std::string& name);                                
 int nativeForEs2 (int es2Number);                                                 // onda nativa mais parecida (0 a 99)
 int es2ForNative (int nativeNumber);                                              // o contrario, para gravar em .pst
 
+// Arquivos das ondas basicas dos osciladores (senoide, triangulo, dente de serra, quadrada e pulso), reconhecidos pelo
+// nome: "saw.wav", "ES2 Sawtooth.aif", "01 Triangle.wav"... Devolve a posicao em BasicWave, ou -1. "saw1", "sqr1" e outros
+// nomes de Digiwaves do ES2 nao contam; "sine" serve aos dois, e quem le a pasta decide pelo que ha em volta.
+int basicWaveNumber (const std::string& name);
+
 // Um unico ciclo tem no maximo este tamanho; o que passa disso e uma gravacao comum, nao uma onda.
 constexpr size_t kMaxCycleLength = 16384;
 

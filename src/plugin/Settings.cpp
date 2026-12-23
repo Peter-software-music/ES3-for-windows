@@ -45,6 +45,7 @@ void Settings::read()
     v.knobSpeed = choice (*xml, "knobSpeed", v.knobSpeed, 2);
     v.quality = choice (*xml, "quality", v.quality, 2);
     v.hqOffline = xml->getBoolAttribute ("hqOffline", v.hqOffline);
+    v.basicWaves = xml->getBoolAttribute ("basicWaves", v.basicWaves);
     const auto scale = xml->getDoubleAttribute ("scale", 0.0);
     v.scale = scale >= 0.5 && scale <= 4.0 ? (float) scale : 0.0f;
     values = v;
@@ -80,6 +81,7 @@ void Settings::set (const Values& v)
     xml.setAttribute ("knobSpeed", v.knobSpeed);
     xml.setAttribute ("quality", (int) v.quality);
     xml.setAttribute ("hqOffline", v.hqOffline);
+    xml.setAttribute ("basicWaves", v.basicWaves);
     xml.setAttribute ("scale", v.scale);
     if (const auto f = file(); f.getParentDirectory().createDirectory().wasOk()) xml.writeTo (f);
 }

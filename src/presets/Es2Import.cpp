@@ -6,6 +6,7 @@
 
 #include "../dsp/DigiwaveImport.h"
 #include "../params/Language.h"
+#include "../params/Macros.h"
 
 namespace es3
 {
@@ -305,10 +306,28 @@ void recoverEs2Digiwaves (Preset& p)
 std::vector<std::uint8_t> exportEs2 (const Preset& preset, std::vector<std::string>& notes)
 {
     constexpr int kCount = 189;                         // variante mais recente entre os arquivos publicos
-    const auto& p = preset.patch;
     std::vector<float> values ((size_t) kCount, 0.0f);
     auto set = [&] (int n, float v) { values[(size_t) n + 1] = v; };
     auto note = [&] (const std::string& s) { if (std::find (notes.begin(), notes.end(), s) == notes.end()) notes.push_back (s); };
+
+    // os macros vao somados aos controles; o Wave, em uma linha livre do Router
+    auto p = preset.patch;
+    applyMacros (p);
+    if (hasMacros (preset.patch)) note (tr ("Os macros foram somados aos controles que eles alcançam.", "The macros were added to the controls they reach."));
+    if (const float wave = p[P::MacroWave]; wave != 0.0f)
+    {
+        int slot = 0;
+        while (slot < kNumRouters && p.i (P::router (slot, P::RTarget)) != (int) Target::Off && p.i (P::router (slot, P::RSource)) != (int) Source::Off
+               && (p[P::router (slot, P::RInt)] != 0.0f || p[P::router (slot, P::RViaInt)] != 0.0f)) ++slot;
+        if (slot == kNumRouters) note (tr ("O macro Wave não coube no arquivo: as dez linhas do Router estão em uso.", "The Wave macro did not fit in the file: all ten Router slots are in use."));
+        else
+        {
+            for (int f = 0; f < P::kRouterFields; ++f) p[P::router (slot, f)] = 0.0f;
+            p[P::router (slot, P::RTarget)] = (float) (int) Target::OscWaves;
+            p[P::router (slot, P::RSource)] = (float) (int) Source::Max;
+            p[P::router (slot, P::RInt)] = p[P::router (slot, P::RViaInt)] = wave;
+        }
+    }
 
     // parametros sem significado conhecido: o valor mais comum nos arquivos publicos
     for (auto [n, v] : { std::pair { 132, 500.0f }, { 137, 500.0f }, { 147, 1.0f }, { 150, 500.0f }, { 182, 120.0f }, { 183, 1.0f }, { 184, 0.3f }, { 185, -1.0f }, { 186, 48.0f } })
