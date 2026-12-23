@@ -1,5 +1,45 @@
 # Novidades
 
+## 1.5.3
+
+**Som**
+
+- **Drive** refeito como saturador com ganho: engrossa e aumenta o volume, sem transformar a onda em uma quadrada ([medidas](FILTROS.md#drive)).
+- **Osc Start:** *free* tem um clique moderado, *hard* um clique forte, e *soft* continua sem clique.
+- **Aliasing:** os graves que ele cria voltaram, bem discretos, e a **senoide** também passou a reagir ao controle, nas três qualidades.
+- **HQ mais aberto:** com os filtros abertos, os agudos perto de 20 kHz não somem mais ([o que acontecia](MOTOR-DE-AUDIO.md#os-agudos-do-hq)).
+- **Ondas básicas suas:** arquivos chamados `sine`, `triangle`, `saw`, `square` ou `pulse` tomam o lugar das ondas básicas do ES3, sem aparecer na lista
+  de Digiwaves. A opção fica em *Avançado* ([como](DIGIWAVES.md#as-ondas-básicas)).
+- O triângulo de mistura começa no **centro**, com os três osciladores no mesmo volume. Projetos e presets salvos continuam como estavam.
+- **Nove macros:** Detune, Wave, Cutoff, Reso, Mod, Atk, Dec, Sus e Rel mudam vários parâmetros de uma vez.
+
+**Tela**
+
+- Faixa de baixo com os botões **Macro**, **MIDI** e **Macro only**, que deixa na janela só os macros e a barra superior.
+- **Porcentagem de cada oscilador** nos cantos do triângulo, e os valores de X e Y no quadrado, enquanto você arrasta.
+- Botões e faders **esperam o mouse voltar** quando ele passa do fim do curso.
+- O valor do parâmetro aparece parado, abaixo do controle, com o desenho dos avisos. As **dicas** surgem em meio segundo, e a do controle seguinte aparece na hora.
+- As setas de *View*, *Side Chain* e dos visores funcionam. Em *View*, cada clique muda 1%.
+- **Desfazer e Refazer**, na barra moderna e no botão direito de cada controle.
+- Menus com uma letra só, do mesmo tamanho em todos. O texto escuro sobre fundo escuro foi corrigido, e as listas de controladores MIDI ficaram compactas.
+- **Aviso de versão nova**, que pode ser desligado em *Avançado*.
+
+**Presets**
+
+- Menu reorganizado, com *Copiar*, *Colar*, *Salvar*, *Salvar como* e *Init* à mão, e as telas **Sobre** e **Ajuda**, com um manual completo em português e inglês.
+- Os **presets de fábrica são arquivos** em `Documentos\ES3\Presets`: podem ser movidos, renomeados e editados, e o menu acompanha.
+- **Preset padrão:** o som com que cada ES3 novo começa pode ser o seu.
+
+**Programa independente**
+
+- Janela **Áudio e MIDI** própria, com mais taxas de amostragem (22.050 a 192.000 Hz) e tamanhos de buffer, menores e maiores.
+- Teclados MIDI novos já entram ligados.
+
+**Instalador**
+
+- **Termos de uso**, com uma caixa para marcar, em português e inglês.
+- O **disco** aparece também no ES3 fixado na barra de tarefas e no Gerenciador de Tarefas de quem atualiza.
+
 ## 1.5.0
 
 **Som**

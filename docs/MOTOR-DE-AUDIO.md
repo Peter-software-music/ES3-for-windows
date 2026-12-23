@@ -36,6 +36,18 @@ Pitch bend com faixas separadas para cima e para baixo, roda de modulação, aft
 CC 120, 121 e 123 em diante, e seis controladores livres (Ctrl A–F). Suavização: 5 ms para parâmetros, 8 ms para CCs e
 3 ms para o bend (P), para não haver "degraus" audíveis.
 
+**Macros.** O motor soma os nove macros a uma cópia do som; os botões que eles alcançam não saem do lugar. No centro, não mudam nada. Os nomes são os
+da imagem de referência (G), e o alcance foi escolhido para o ES3 (P):
+
+| Macro | O que muda |
+|---|---|
+| Detune | osciladores 2 e 3 em sentidos opostos, até 50 cents |
+| Wave | a forma de onda dos três, como o destino `OscWaves` |
+| Cutoff, Reso | os dois cortes, até seis oitavas, e as duas ressonâncias |
+| Mod | todas as intensidades do Router, de zero ao dobro |
+| Atk, Dec, Rel | os tempos das ENV 2 e 3 |
+| Sus | a sustentação das ENV 2 e 3 |
+
 ## Qualidade
 
 Em *Avançado* há três modos (P; o ES2 não tem essa opção). Os osciladores são os mesmos nos três: afinação, volume e timbre não mudam, e o
@@ -49,6 +61,19 @@ Aliasing continua sendo um ajuste à parte.
 
 *Exportar sempre em HQ* usa o HQ só quando o programa de música grava o arquivo, seja qual for o modo escolhido para tocar. A troca de modo faz um
 silêncio de cerca de um milésimo de segundo e nunca estala.
+
+### Os agudos do HQ
+
+Todo sintetizador perde um pouco de agudos perto de metade da taxa de amostragem. A 44,1 kHz, a correção de bordas tira cerca de 2 dB em 20 kHz nos três
+modos: é o esperado, e não falta de aliasing. Na 1.5.0, porém, o HQ perdia muito mais quando os filtros estavam ligados. No dobro da taxa, um filtro
+aberto em 20 kHz se comporta como um circuito e já começa a cortar em 10 kHz; na taxa normal, a conta digital quase não toca nos agudos. Isso era uma
+falha, e foi corrigida: no fim do curso, o corte do HQ passa de 20 kHz.
+
+| Perda com os filtros abertos, a 44,1 kHz | 15 kHz | 18 kHz | 20 kHz |
+|---|---|---|---|
+| Default | −1,2 dB | −2,2 dB | −9,3 dB |
+| HQ, 1.5.0 | −6,5 dB | −12,5 dB | −18 dB |
+| **HQ, 1.5.3** | **−1,9 dB** | **−3,7 dB** | **−6,2 dB** |
 
 ## Taxas e blocos
 

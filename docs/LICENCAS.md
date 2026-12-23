@@ -11,6 +11,9 @@ O código, os presets de fábrica, os desenhos e as formas de onda do ES3 são p
 
 As músicas feitas com o ES3 pertencem a quem as fez. A licença não se aplica a elas.
 
+O instalador pede o aceite dos **[termos de uso](TERMOS-DE-USO.txt)** ([em inglês](TERMS-OF-USE.txt)). Eles tratam do pacote que os
+desenvolvedores distribuem, do nome ES3 e da responsabilidade de cada usuário. Para o código, vale a AGPL.
+
 A AGPL foi escolhida porque é a licença aberta do JUCE, a biblioteca usada para criar o plugin. Para distribuir
 uma versão fechada seria preciso contratar a licença comercial do JUCE e rever os itens abaixo.
 
@@ -27,7 +30,8 @@ uma versão fechada seria preciso contratar a licença comercial do JUCE e rever
 | zlib | compressão | Zlib |
 | Fontes Saira Condensed e SemiCondensed | textos do painel | SIL OFL 1.1 |
 | Fonte Share Tech | visores | SIL OFL 1.1 |
-| Fonte Bitstream Vera | menus, avisos e dicas | Bitstream Vera |
+| Fonte Inter | menus, avisos, dicas, manual e páginas | SIL OFL 1.1 |
+| Fonte Bitstream Vera | envelope vetorial, Router, o nome *es3* do painel | Bitstream Vera |
 
 Os textos completos estão em `LICENCAS-DE-TERCEIROS.txt` e nos arquivos `LICENCA-*.txt` das fontes. O instalador
 copia todos para `C:\Program Files\ES3\Licencas`.

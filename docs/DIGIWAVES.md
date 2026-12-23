@@ -22,6 +22,24 @@ Não é preciso converter nada: `.aif` e `.wav` servem. A partir daí, neste com
 - **todo preset `.pst` usa a onda certa**, inclusive os que já tinham sido convertidos antes;
 - projetos e presets que usam ondas nativas do ES3 continuam iguais.
 
+## As ondas básicas
+
+Senoide, triângulo, dente de serra, quadrada e pulso também podem ser as suas. Importe, do mesmo jeito, arquivos com estes nomes:
+
+| Arquivo | Substitui |
+|---|---|
+| `sine` | a senoide |
+| `triangle` ou `tri` | o triângulo |
+| `saw` ou `sawtooth` | a dente de serra |
+| `square` ou `sqr` | a quadrada |
+| `pulse` | o pulso do oscilador 1 |
+
+- Maiúsculas, espaços, números e palavras como *osc* ou *wave* em volta do nome não atrapalham: `ES2 Osc1 Square Wave.aif` também serve.
+- Elas **não aparecem** na lista de Digiwaves: o ES3 passa a tocá-las no lugar das próprias, em todos os sons.
+- Não é preciso ter as cinco. As que faltarem continuam sendo as do ES3.
+- Para voltar às do ES3 sem apagar nada: *Avançado* > *Presets e Digiwaves* > *Usar as ondas básicas importadas no lugar das do ES3*.
+- O conjunto de Digiwaves do ES2 também tem uma onda `sine`. Junto dele, ela é a Digiwave 1.
+
 ## Como escolher uma onda
 
 Clique no **nome da onda**, no oscilador. O menu tem duas abas:
@@ -35,7 +53,7 @@ Arrastar o nome para cima ou para baixo percorre as ondas da mesma pasta.
 
 ## A pasta no Windows
 
-As ondas ficam em `Documentos\ES3\Digiwaves` (*Mostrar a pasta das Digiwaves*, no menu). O menu acompanha o Explorador: criar, renomear e
+As ondas ficam em `Documentos\ES3\Digiwaves` (*Mostrar a pasta das Digiwaves*, no menu do nome da onda). O menu acompanha o Explorador: criar, renomear e
 apagar pastas ou arquivos muda o que aparece no ES3 em cerca de dois segundos.
 
 - As ondas do ES2 são reconhecidas em qualquer pasta; renomear a pasta não atrapalha. Renomear os **arquivos**, sim.

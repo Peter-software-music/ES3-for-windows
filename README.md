@@ -21,6 +21,7 @@ O que mudou em cada versão está em **[Novidades](docs/NOVIDADES.md)**.
 
 - 3 osciladores com ondas clássicas, FM, sync, ring, ruído e 100 ondas digitais próprias
 - 2 filtros em série ou paralelo, com Drive, FM e oscilação própria
+- 9 macros, que mudam vários parâmetros de uma vez
 - 10 ligações de modulação, com as fontes e os destinos do ES2
 - envelope vetorial de até 16 pontos, 3 envelopes e 2 LFOs
 - Distortion e Chorus, Flanger ou Phaser
@@ -31,6 +32,8 @@ O que mudou em cada versão está em **[Novidades](docs/NOVIDADES.md)**.
 - 83 presets próprios
 - **abre, converte e salva presets do ES2 (`.pst`)**, um a um, em pastas ou em ZIP
 - **importa as Digiwaves do ES2** que você tiver, e os `.pst` passam a usar a onda certa ([como](docs/DIGIWAVES.md))
+- troca até as ondas básicas dos osciladores pelas suas
+- pastas e presets, também os de fábrica, organizados pelo Explorador do Windows
 - soundbanks: coleções de presets em um arquivo só
 
 **Tela**
@@ -38,7 +41,8 @@ O que mudou em cada versão está em **[Novidades](docs/NOVIDADES.md)**.
 - nítida de 75% a 300%, toda desenhada por código
 - skin clássica ou escura, barra superior clássica ou moderna
 - filtros que giram e osciladores que se fecham, como no original
-- ajuda ao parar o mouse sobre um controle, em português ou inglês
+- desfazer e refazer, dicas ao parar o mouse e um manual completo, em português ou inglês
+- aviso quando há uma versão nova
 
 ![Skin escura com a barra superior moderna](docs/imagens/painel-escuro.png)
 

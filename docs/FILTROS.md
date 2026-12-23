@@ -25,7 +25,18 @@ Passa-baixas em escada de quatro estágios, com saídas de 12, 18 e 24 dB (D; a 
 
 ## Drive
 
-Saturação suave `2·tanh(x/2)`, compatível com o terceiro harmônico de −38 dB visto na gravação filtrada (G), com até +32 dB (P).
+Um saturador suave com ganho (P). Em zero sobra só a curvatura `2·tanh(x/2)`, compatível com o terceiro harmônico de −38 dB visto na gravação
+filtrada (G). Ao subir, o som entra mais forte no saturador, até +13 dB, e uma parte dele, até 30%, passa sem saturar. É essa parte que conserva o
+desenho da onda: na 1.5.0, com até +32 dB e sem ela, quase tudo virava uma onda quadrada.
+
+Medido com uma senoide no nível máximo de uma nota, com os dois overdrives da ligação em série:
+
+| Drive | 0% | 25% | 50% | 75% | 100% |
+|---|---|---|---|---|---|
+| Volume | 0 dB | +2,8 dB | +5,3 dB | +7,3 dB | +8,9 dB |
+
+De 0 a 100%, o pico da senoide passa de 1,39 para 1,22 vez o valor eficaz (1,41 é a senoide pura, 1,00 a quadrada) e o terceiro harmônico, de −34
+para −16 dB. Na dente de serra, essa razão vai de 1,96 para 1,45.
 
 ## Série, paralelo e Blend
 

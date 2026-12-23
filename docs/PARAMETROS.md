@@ -3,7 +3,7 @@
 > Arquivo gerado por `es3_parameter_doc` a partir de `src/params/Parameters.cpp`. Não edite à mão: um teste
 > automático falha se ele não corresponder ao código.
 
-O ES3 tem **245 parâmetros automatizáveis**, mais o Bypass. Todos aparecem no FL Studio e em outros
+O ES3 tem **254 parâmetros automatizáveis**, mais o Bypass. Todos aparecem no FL Studio e em outros
 programas de música com o nome da segunda coluna.
 
 O **ID** é a identidade permanente do parâmetro. Ele é usado nos projetos salvos e nos arquivos `.es3`, e por isso
@@ -149,6 +149,20 @@ Nos presets `.es3`, os valores podem ser escritos como aparecem no painel (`30%`
 | `vec_y_target` | Vector Y Target | alvos do Router | - off - |
 | `vec_y_int` | Vector Y Intensity | -1.000 a 1.000 | 0.000 |
 
+## Macros
+
+| ID | Nome no programa de música | Faixa | Padrão |
+|---|---|---|---|
+| `macro_detune` | Macro Detune | -100% a +100% | 0% |
+| `macro_wave` | Macro Wave | -100% a +100% | 0% |
+| `macro_cutoff` | Macro Cutoff | -100% a +100% | 0% |
+| `macro_reso` | Macro Reso | -100% a +100% | 0% |
+| `macro_mod` | Macro Mod | -100% a +100% | 0% |
+| `macro_attack` | Macro Attack | -100% a +100% | 0% |
+| `macro_decay` | Macro Decay | -100% a +100% | 0% |
+| `macro_sustain` | Macro Sustain | -100% a +100% | 0% |
+| `macro_release` | Macro Release | -100% a +100% | 0% |
+
 ## Ajustes avançados
 
 | ID | Nome no programa de música | Faixa | Padrão |
@@ -163,8 +177,8 @@ São 16 pontos. Troque `N` pelo número do ponto, de 1 a 16. O tempo do ponto 1 
 | ID | Nome no programa de música | Faixa | Padrão |
 |---|---|---|---|
 | `vpN_time` | Point N Time | 0.0 ms a 10000 ms | 200 ms |
-| `vpN_mix_x` | Point N Mix X | 0.000 a 1.000 | 1.000 |
-| `vpN_mix_y` | Point N Mix Y | 0.000 a 1.000 | 1.000 |
+| `vpN_mix_x` | Point N Mix X | 0.000 a 1.000 | 0.667 |
+| `vpN_mix_y` | Point N Mix Y | 0.000 a 1.000 | 0.500 |
 | `vpN_pad_x` | Point N Pad X | -1.00 a 1.00 | 0.00 |
 | `vpN_pad_y` | Point N Pad Y | -1.00 a 1.00 | 0.00 |
 

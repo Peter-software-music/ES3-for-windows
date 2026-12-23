@@ -7,19 +7,20 @@ interface. O **plugin** usa o JUCE para falar com o programa hospedeiro, desenha
 src/params      tabela única de parâmetros: IDs, faixas, textos e conversões; os dois idiomas
 src/dsp         motor de áudio: vozes, osciladores, filtros, envelopes, LFOs, vetor e efeitos; leitor de ondas
 src/presets     presets em texto (.es3), leitor e gravador de .pst, conversor do ES2 e o botão RND
-src/plugin      processador JUCE, estado do projeto, MIDI, bibliotecas de presets e de Digiwaves, preferências
-src/ui          interface desenhada por código, sem imagens
+src/plugin      processador JUCE, estado do projeto, MIDI, bibliotecas de presets e de Digiwaves, preferências, aviso de versão
+src/ui          interface desenhada por código, sem imagens; o manual
+src/standalone  programa independente: a janela, a página de áudio e MIDI e os modos de som
 resources       banco de presets de fábrica, fontes, ícone e imagens do instalador
 tests           testes do motor, do plugin, da interface e do VST3 pronto em um hospedeiro
 installer       instalador do Windows (Inno Setup)
-tools           empacotamento, teste de instalação e relatório (PowerShell e Python)
+tools           empacotamento, termos de uso em RTF, teste de instalação e relatório (PowerShell e Python)
 cmake           dependências fixadas, opções do compilador e alvo do plugin
 ```
 
 ## Caminho do som
 
 ```
-MIDI -> Engine -> até 32 vozes (+16 em desvanecimento) -> soma -> Distortion -> Chorus/Flanger/Phaser -> Volume
+MIDI -> Engine (macros) -> até 32 vozes (+16 em desvanecimento) -> soma -> Distortion -> Chorus/Flanger/Phaser -> Volume
                     |
                     +-- osciladores 1-3 -> triângulo de mistura -> Drive e filtros 1/2 -> Sine Level -> ENV 3
 ```
@@ -40,7 +41,7 @@ Os parâmetros são números atômicos. No começo de cada bloco o áudio copia 
 e só usa essa cópia. Enquanto um preset está sendo carregado, uma marca (`loadingPatch`) mantém a cópia anterior, para
 que o motor nunca veja um preset pela metade. Um teste conta as alocações de memória do thread de áudio e exige zero.
 
-As **Digiwaves importadas** passam ao áudio por ponteiros atômicos (`BankHandover.h`). O banco antigo só é liberado, pela interface, depois
+As **Digiwaves e ondas básicas importadas** passam ao áudio por ponteiros atômicos (`BankHandover.h`). O banco antigo só é liberado, pela interface, depois
 que o áudio com certeza deixou de usá-lo.
 
 ## As pastas do usuário
@@ -49,6 +50,9 @@ que o áudio com certeza deixou de usá-lo.
 (`UserFolder`) compara um resumo da pasta a cada dois segundos e avisa as bibliotecas (`PresetManager` e `DigiwaveLibrary`) quando algo
 muda. Pastas e ZIPs entram pelo mesmo caminho (`ImportSource`), que ignora arquivos ocultos e nomes perigosos.
 
+Os presets de fábrica são gravados ali na primeira abertura. A lista do que já foi entregue, com um resumo de cada arquivo, fica em
+`%APPDATA%\ES3\Presets de fabrica.txt`: é ela que permite atualizar só o que ninguém mexeu.
+
 ## A tela
 
 - O painel tem 700 × 514 unidades e é desenhado por código em qualquer tamanho. O que não se move fica guardado em uma imagem com
@@ -56,6 +60,14 @@ muda. Pastas e ZIPs entram pelo mesmo caminho (`ImportSource`), que ignora arqui
 - As letras são ajustadas à grade de pixels pelo FreeType (`Glyphs`). Trilhos, molduras e botões usam a mesma grade (`Pixels`).
 - As cores vêm de uma paleta por skin (`Theme`). Menus, avisos e dicas têm os textos em dois idiomas, escritos com `say ("pt", "en")`.
 - O que os menus e botões fazem está em `Commands`, separado do desenho.
+- Menus, dicas, valores, avisos e páginas usam a fonte Inter e o desenho de `Look` e `Dialog`. O texto do manual está em `HelpText`, e as explicações
+  dos parâmetros são as mesmas das dicas.
+
+## O programa independente
+
+`src/standalone` troca a janela pronta do JUCE por uma do ES3. `AudioModes` acrescenta ao modo comum do Windows as taxas e os tamanhos de buffer que o
+JUCE não lista: o Windows converte a taxa, e uma thread própria prepara o som com antecedência para os tamanhos maiores. Em uma versão nova, `App.cpp`
+avisa o Windows de que o ícone mudou, porque a barra de tarefas guarda a figura pelo caminho do arquivo.
 
 ## A tabela de parâmetros
 
@@ -71,9 +83,10 @@ deles. Há um teste que acusa isso.
 
 ## Estado do projeto
 
-O host recebe um XML (`ES3`, versão 2) com os parâmetros por ID, o nome e os dados do preset — inclusive chaves que esta
+O host recebe um XML (`ES3`, versão 3) com os parâmetros por ID, o nome e os dados do preset — inclusive chaves que esta
 versão não conhece, que são mantidas —, os nomes das Digiwaves importadas, a qualidade e o estado da janela. Parâmetros ausentes ficam no
-valor padrão. Projetos da versão 1.0.0 (XML versão 1) abrem inteiros; o Aliasing deles é convertido para a escala nova.
+valor padrão. Projetos da versão 1.0.0 (XML versão 1) abrem inteiros; o Aliasing deles é convertido para a escala nova. Até a versão 2, um parâmetro
+ausente do triângulo de mistura vale o canto do oscilador 1, o padrão daquela época.
 
 As preferências (idioma, skin, barra, dicas, mouse) valem para todos os projetos e ficam em `%APPDATA%\ES3\Preferencias.xml`.
 
@@ -85,12 +98,14 @@ As preferências (idioma, skin, barra, dicas, mouse) valem para todos os projeto
 | uma nota do começo ao fim, modulação | `src/dsp/Voice.cpp` |
 | formas de onda e aliasing | `src/dsp/Oscillators.cpp`, `src/dsp/BandLimited.cpp` |
 | filtros | `src/dsp/Filters.h` |
+| macros | `src/params/Macros.cpp` |
 | conversão de presets do ES2 | `src/presets/Es2Import.cpp` |
-| Digiwaves importadas | `src/dsp/DigiwaveImport.cpp`, `src/plugin/DigiwaveLibrary.cpp` |
+| Digiwaves e ondas básicas importadas | `src/dsp/DigiwaveImport.cpp`, `src/dsp/BasicWaves.cpp`, `src/plugin/DigiwaveLibrary.cpp` |
 | um controle da tela | `src/ui/Controls.cpp` |
 | o giro dos filtros | `src/ui/FilterDisc.cpp` |
 | cores das skins | `src/ui/Theme.cpp` |
-| textos das dicas | `src/ui/Tips.cpp` |
+| textos das dicas e do manual | `src/ui/Tips.cpp`, `src/ui/HelpText.cpp` |
+| janela e som do programa independente | `src/standalone/Window.cpp`, `src/standalone/AudioModes.cpp` |
 
 Os comentários do código estão em português. Os documentos por assunto estão nesta pasta; o ponto de partida é o
 [README](../README.md).

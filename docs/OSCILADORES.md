@@ -30,12 +30,26 @@ A ordem e o conteúdo são os do ES2 (D). Medido nas gravações (G):
 - **Ring (D):** oscilador 1 multiplicado por uma quadrada na afinação do oscilador 2.
 - **Sync (D):** o oscilador 1 reinicia o 2 e o 3. O reinício também é corrigido contra aliasing.
 - **Ruído (D):** `Osc3Wave` negativo escurece e positivo afina o ruído, com 6 dB por oitava, de 18 Hz a 18 kHz.
-- **Osc Start (D):** *free* começa em fase livre, *soft* no cruzamento por zero e *hard* no pico.
+- **Osc Start (D):** *free* começa em fase livre, *soft* no cruzamento por zero e *hard* no pico. O clique vem da subida do volume: em *soft* ela é
+  gradual; em *free* a nota já nasce com parte do volume; em *hard*, com o volume inteiro e um reforço que dura poucos milésimos de segundo (P). Um
+  ataque lento na ENV 3 apaga o clique nos três casos.
+
+| Nível do clique (primeiros 2 ms, acima de 2 kHz) | soft | free | hard |
+|---|---|---|---|
+| senoide | −68 dB | −45 dB | −34 dB |
+| dente de serra | −77 dB | −38 dB | −31 dB |
 
 ## Triângulo de mistura
 
-As coordenadas são baricêntricas (D): em cada vértice soa um oscilador, em cada lado dois se cruzam e o terceiro fica mudo.
+As coordenadas são baricêntricas (D): em cada vértice soa um oscilador, em cada lado dois se cruzam e o terceiro fica mudo. O padrão é o centro, com
+um terço de cada um.
 `OscLScle` multiplica a soma, de 0 (mudo) a +12 dB, antes do Drive (D). `Osc1Levl`–`Osc3Levl` somam ao nível de cada um.
+
+## Ondas básicas importadas
+
+Senoide, triângulo, dente de serra, quadrada e pulso podem ser trocados por arquivos seus ([como](DIGIWAVES.md#as-ondas-básicas)). O oscilador continua
+gerando a própria onda, com sync, largura de pulso e aliasing, e soma a **diferença** entre ela e a do arquivo, harmônico por harmônico (até 512). A do
+pulso vale na largura em que foi gravada: 50% para `square` e um terço para `pulse`; longe dela, volta aos poucos à do ES3.
 
 ## Digiwaves
 
@@ -74,17 +88,28 @@ O 50% equivale ao 80% da versão 1.0.0. Soma das dobras medida na dente de serra
 | Nota | 0% | 30% | 50% | 100% |
 |---|---|---|---|---|
 | 60 (dó central) | −88 dB | −45 dB | −28 dB | −18 dB |
-| 84 | −88 dB | −38 dB | −24 dB | −15 dB |
-| 108 | −88 dB | −41 dB | −27 dB | −19 dB |
+| 84 | −88 dB | −38 dB | −23 dB | −14 dB |
+| 108 | −88 dB | −41 dB | −21 dB | −12 dB |
 
-### Os graves que o aliasing somava
+### A senoide
 
-Um oscilador sem correção também cria sons **abaixo** da nota, um ronco que muda a cada tecla. Isso acontecia na versão 1.0.0. Com a borda
-medida do ES2, eles ficariam em torno de −67 dB, abaixo do que se ouve; portanto **não são do ES2**, e foram retirados. O erro da correção
-passa por um filtro na altura da nota: ficam os agudos ásperos, sem o ronco.
+Uma senoide não tem bordas para corrigir, por isso até a 1.5.0 ela saía pura em qualquer posição. Agora o controle mistura nela a leitura em degraus
+de uma tabela curta, como nos primeiros sintetizadores digitais (P): aparecem harmônicos agudos, que dobram como os das outras ondas. Vale também para a
+FM, para o Ring e para a Digiwave *sine*. O *Sine Level* continua puro.
 
-| Energia abaixo da nota | 1.0.0 em 80% | 1.5.0 em 50% | 1.5.0 em 100% |
-|---|---|---|---|
-| nota 48 | −49 dB | −78 dB | −68 dB |
-| nota 60 | −44 dB | −76 dB | −66 dB |
-| nota 84 | −32 dB | −61 dB | −51 dB |
+| Tudo o que não é a nota | 0% | 30% | 50% | 100% |
+|---|---|---|---|---|
+| nota 36 | pura | −73 dB | −56 dB | −44 dB |
+| nota 60 | pura | −61 dB | −44 dB | −32 dB |
+| nota 72 ou mais | pura | −55 dB | −38 dB | −26 dB |
+
+### Os graves do aliasing
+
+Um oscilador sem correção também cria sons **abaixo** da nota, um ronco que muda a cada tecla. A 1.0.0 tinha esse ronco inteiro, e a 1.5.0 o retirou
+por completo. Ele agora fica **9 dB abaixo** do que seria sem cuidado nenhum: faz parte da aspereza, sem disputar espaço com o baixo.
+
+| Energia abaixo da nota | 1.0.0 em 80% | 1.5.0 em 50% | 1.5.3 em 50% | 1.5.3 em 100% |
+|---|---|---|---|---|
+| nota 48 | −49 dB | −78 dB | −59 dB | −49 dB |
+| nota 60 | −44 dB | −76 dB | −53 dB | −43 dB |
+| nota 84 | −32 dB | −61 dB | −41 dB | −31 dB |

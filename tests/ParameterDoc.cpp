@@ -76,7 +76,7 @@ void build()
     const Section sections[] {
         { "Geral", Group::Global }, { "Osciladores", Group::Oscillators }, { "Filtros", Group::Filter }, { "Saída", Group::Amp },
         { "LFOs", Group::Lfo }, { "Envelopes", Group::Envelope }, { "Efeitos", Group::Effects }, { "Controladores MIDI", Group::Midi },
-        { "Vector Envelope", Group::Vector }, { "Ajustes avançados", Group::Advanced } };
+        { "Vector Envelope", Group::Vector }, { "Macros", Group::Macros }, { "Ajustes avançados", Group::Advanced } };
     for (const auto& s : sections)
     {
         line (std::string ("## ") + s.title);

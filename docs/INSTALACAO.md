@@ -21,17 +21,19 @@ escolha *Extrair tudo*.
    não tem assinatura digital paga.
 3. Aceite o pedido de permissão. Ela é necessária porque o FL Studio procura plugins VST3 em uma pasta do sistema.
 4. Escolha o idioma do instalador: português ou inglês.
-5. Leia a apresentação e clique em *Avançar* até concluir. Se já houver um ES3 no computador, uma página pergunta o que fazer; deixe
-   marcada a opção de atualizar.
+5. Leia a apresentação e clique em *Avançar*. Se já houver um ES3 no computador, uma página pergunta o que fazer; deixe marcada a opção
+   de atualizar.
+6. Leia os **termos de uso** e marque a caixa no fim da página. Sem ela, o botão *Avançar* fica apagado.
+7. Continue até *Concluir*.
 
 São instalados:
 
 | Arquivo | Pasta |
 |---|---|
 | o plugin | `C:\Program Files\Common Files\VST3\ES3.vst3` |
-| o programa independente, as instruções e as licenças | `C:\Program Files\ES3` |
+| o programa independente, as instruções, os termos de uso e as licenças | `C:\Program Files\ES3` |
 
-Seus presets e Digiwaves ficam em `Documentos\ES3`, que o instalador não altera.
+Seus presets e Digiwaves ficam em `Documentos\ES3`, que o instalador não altera. Na primeira abertura, o ES3 grava ali os presets de fábrica.
 
 ## 4. Abrir o FL Studio
 
@@ -55,8 +57,10 @@ Use o teclado MIDI, o teclado do computador (com *Typing keyboard to piano keybo
 
 ## 9. Conferir o som
 
-O ES3 começa no som "Inicial". Clique no nome do preset, no alto da janela, e abra *Factory Presets* para experimentar os outros.
-Sem o FL Studio: abra **ES3** no menu Iniciar e clique no teclado da tela. Se não sair som, *Opções* > *Configurar áudio e MIDI…*.
+O ES3 começa no som "Inicial". Clique no nome do preset, no alto da janela, e abra *Presets de fábrica do ES3* para experimentar os outros.
+No fim do mesmo menu, *Ajuda* abre o manual.
+
+Sem o FL Studio: abra **ES3** no menu Iniciar e clique no teclado da tela. Se não sair som, clique em *Áudio e MIDI*, na barra de título.
 
 ## 10. Se algo der errado
 
@@ -71,7 +75,7 @@ Sem o FL Studio: abra **ES3** no menu Iniciar e clique no teclado da tela. Se n�
 
 ## 11. Atualizar e desinstalar
 
-- **Atualizar:** feche o FL Studio e execute o instalador novo. Ele reconhece o ES3 instalado e o substitui; não é preciso desinstalar antes.
+- **Atualizar:** o ES3 avisa quando há uma versão nova. Feche o FL Studio e execute o instalador dela. Ele reconhece o ES3 instalado e o substitui; não é preciso desinstalar antes.
   Projetos, presets e Digiwaves continuam no lugar.
 - **Desinstalar:** execute o mesmo instalador e escolha *Desinstalar o ES3*, ou use *Configurações* > *Aplicativos* > *ES3* > *Desinstalar*.
   O programa pergunta se deve apagar também os seus presets, soundbanks e Digiwaves. A resposta padrão é guardar tudo.

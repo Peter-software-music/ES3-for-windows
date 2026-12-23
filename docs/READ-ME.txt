@@ -12,11 +12,13 @@ General creator: Peter Afton. Programmer and co-creator: Adriel Gibran.
    a) Open ES3-(version)-Instalador.exe.
    b) Windows may show "Windows protected your PC". This is because ES3 has
       no paid digital signature. Click "More info" and "Run anyway".
-   c) Accept the permission request and click Next until it finishes.
+   c) Accept the permission request, read the terms of use, tick the box
+      and click Next until it finishes.
 
    Files are placed in:
       C:\Program Files\Common Files\VST3\ES3.vst3    the plugin
-      C:\Program Files\ES3\                          the program and this text
+      C:\Program Files\ES3\                          the program, this text
+                                                     and the terms of use
 
 
 2. FIND ES3 IN FL STUDIO
@@ -30,19 +32,21 @@ General creator: Peter Afton. Programmer and co-creator: Adriel Gibran.
 
    Click the preset name, at the top of the window, to open the list. Drag
    knobs up and down; Shift gives fine control; double-click restores the
-   default; right-click lets you type a value. Rest the mouse on a control
-   for two seconds to read what it does.
+   default; right-click lets you type a value and undo. Rest the mouse on a
+   control to read what it does. The full manual is under "Help", at the end
+   of the preset menu.
 
 
 4. PRESETS
 
-   "Factory Presets" holds the sounds that come with ES3. Each folder of
-   yours shows up below it as a tab. The menu lets you import folders, files
-   and ZIPs (.es3 and .pst from ES2), save as .es3 or .pst, and create,
-   export and import soundbanks. The .pst files it saves follow the ES2
-   format, but have not been checked inside Logic yet.
-   Your presets live in Documents\ES3\Presets: whatever you change there in
-   Explorer shows up in ES3.
+   The list shows a tab for each folder of yours and "ES3 Factory Presets",
+   the sounds that come with ES3. The menu loads and saves presets, imports
+   folders, files and ZIPs (.es3 and .pst from ES2), saves as .es3, .pst or
+   default preset (the sound ES3 starts with), and creates, exports and
+   imports soundbanks. "Init" goes back to the initial sound. The .pst files
+   it saves follow the ES2 format, but have not been checked inside Logic yet.
+   All presets, the factory ones included, live in Documents\ES3\Presets:
+   whatever you change there in Explorer shows up in ES3.
    A converted .pst sounds as close as possible, not identical.
 
 
@@ -54,21 +58,39 @@ General creator: Peter Afton. Programmer and co-creator: Adriel Gibran.
    this computer, and every .pst uses the right wave, including the ones you
    had already converted. They live in Documents\ES3\Digiwaves.
 
+   Files called sine, triangle, saw, square or pulse replace ES3's basic
+   waves instead of joining the list. To go back to ES3's own, turn the
+   option off in "Advanced" > "Presets and Digiwaves".
+
 
 6. "ADVANCED" BUTTON
 
    Quality (Draft, Default, HQ), aliasing, classic or dark skin, classic or
-   modern top bar, language, window size, help window and animations.
+   modern top bar, language, window size, help window, animations and the new
+   version notice.
+
+   In the strip at the bottom of the panel, "Macro" shows nine knobs that
+   change several parameters at once, "MIDI" shows the controllers Ctrl A to
+   F, and "Macro only" leaves only the macros and the top bar in the window.
 
 
-7. UPDATE AND UNINSTALL
+7. STANDALONE PROGRAM
 
-   Close your music software and run the new installer. If ES3 is already
+   Open "ES3" in the Start menu and click the keyboard on the screen, or use
+   the computer keys (A, W, S, E, D, F, T, G, Y, H, U, J). "Audio and MIDI",
+   in the title bar, sets the audio output, the sample rate, the buffer size
+   and the MIDI keyboards.
+
+
+8. UPDATE AND UNINSTALL
+
+   ES3 tells you when there is a new version. Close your music software and
+   run the new installer. If ES3 is already
    installed, it offers to update or to uninstall it. Your projects, presets
    and Digiwaves are kept when updating.
 
 
-8. IF SOMETHING GOES WRONG
+9. IF SOMETHING GOES WRONG
 
    ES3 does not show up in FL Studio: check that the ES3.vst3 file above
       exists, turn on "Rescan previously verified plugins" and search again.
@@ -84,5 +106,6 @@ ES3 is an independent project, not affiliated with Apple. ES2 and Logic are
 trademarks of Apple Inc. VST and ASIO are trademarks of Steinberg Media
 Technologies GmbH. FL Studio is a trademark of Image-Line.
 Free software under the GNU AGPL version 3, without any warranty.
-Full licences are in the "Licencas" folder. More documentation, in
-Portuguese, comes with the source code.
+Full licences are in the "Licencas" folder, and the terms of use are in
+TERMS-OF-USE.txt. More documentation, in Portuguese, comes with the source
+code.

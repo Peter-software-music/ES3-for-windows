@@ -4,22 +4,38 @@
 
 Clique no nome do preset, no alto da janela:
 
-| Parte | Conteúdo |
+| Item | O que faz |
 |---|---|
-| **Factory Presets** | os 83 sons que acompanham o ES3, separados por assunto (Sync, FM, Ring, Envelopes…) |
+| *Próximo*, *Anterior* | percorrem a lista inteira, na ordem do menu, como as setas ◀ ▶ |
+| *Copiar*, *Colar* | levam o som inteiro de um ES3 para outro |
+| *Carregar…* | abre um `.es3` ou um `.pst` |
+| *Salvar* | grava por cima do preset aberto; se o som ainda não tem um arquivo, pergunta onde salvar |
+| *Salvar como* | `.es3`, `.pst` (Logic) ou **preset padrão**, o som com que cada ES3 novo começa |
+| *Soundbanks* | criar, guardar o som atual, exportar e importar |
+| *Importar* | uma pasta, arquivos ou ZIP, um soundbank, e *Restaurar os presets de fábrica* |
+| *Mostrar a pasta do usuário* | abre `Documentos\ES3` |
+| *Init* | volta ao som inicial |
+| *Tamanho da janela* | de 75% a 300% |
 | suas pastas | cada pasta importada ou criada vira **uma aba com o nome dela**; o que havia dentro fica dentro |
-| Salvar | *Salvar como .es3…* e *Salvar como .pst (Logic)…* |
-| Soundbanks | criar, guardar o som atual, exportar e importar |
-| Importar | uma pasta, ou arquivos e ZIP |
-| outros | mostrar a pasta, copiar e colar o som, voltar ao som inicial, tamanho da janela |
-
-As setas ◀ ▶ percorrem a lista inteira, na ordem do menu.
+| **Presets de fábrica do ES3** | os 83 sons que acompanham o ES3, separados por assunto (Sync, FM, Ring, Envelopes…) |
+| *Sobre*, *Ajuda* | a versão, os criadores e as licenças; o manual completo |
 
 ## A pasta no Windows
 
-Os seus presets ficam em `Documentos\ES3\Presets`, e o menu é um espelho dela. Criar, renomear, mover ou apagar pastas e arquivos pelo
+Os presets ficam em `Documentos\ES3\Presets`, e o menu é um espelho dela. Criar, renomear, mover ou apagar pastas e arquivos pelo
 Explorador muda o menu em cerca de dois segundos. Podem ser deixados ali arquivos `.es3`, `.es3bank` e também `.pst`, que são convertidos ao
 abrir.
+
+### Os presets de fábrica
+
+Eles são arquivos como os seus, na pasta `Presets de fábrica do ES3` (`ES3 Factory Presets` quando o idioma é inglês). Você pode movê-los, renomeá-los,
+editá-los e apagá-los. O ES3 os grava na primeira abertura e **não desfaz** o que você mudou, nem ao atualizar: uma versão nova acrescenta sons
+novos e só melhora os que continuam como foram criados. *Importar* > *Restaurar os presets de fábrica* devolve os que foram apagados ou alterados.
+
+### O preset padrão
+
+*Salvar como* > *Preset padrão* guarda o som atual em `Documentos\ES3\Preset padrao.es3`. Ele vale para cada ES3 novo; projetos salvos não mudam. O mesmo
+menu tem *Remover o preset padrão*.
 
 ## Soundbanks
 
@@ -51,8 +67,8 @@ Os **83 presets próprios** estão em `resources/presets/fabrica.es3bank`. Nenhu
 
 O ES3 **abre e converte** presets do ES2 gravados pelo Logic ou pelo GarageBand:
 
-- **um arquivo:** menu > *Abrir preset…*, ou arraste-o para a janela;
-- **uma pasta ou um ZIP:** arraste para a janela, ou menu > *Importar uma pasta de presets…*. Tudo aparece em **uma aba com o nome da pasta**,
+- **um arquivo:** menu > *Carregar…*, ou arraste-o para a janela;
+- **uma pasta ou um ZIP:** arraste para a janela, ou menu > *Importar* > *Pasta de presets…*. Tudo aparece em **uma aba com o nome da pasta**,
   com as subpastas dentro. Repetir a importação não duplica nem sobrescreve nada que você tenha alterado.
 
 No Mac, os presets salvos pelo usuário costumam ficar em `~/Music/Audio Music Apps/Plug-In Settings/ES2`. O ES3 não traz presets da
@@ -76,13 +92,13 @@ Os avisos aparecem na tela, acompanham o preset e ficam em `Documentos\ES3\Relat
 
 ### Salvar em `.pst`
 
-*Salvar como .pst (Logic)…* grava o som atual no formato do ES2, na variante dos Macs com processador Intel ou Apple. O caminho de ida e volta foi
+*Salvar como* > *.pst (Logic)…* grava o som atual no formato do ES2, na variante dos Macs com processador Intel ou Apple. O caminho de ida e volta foi
 testado com os 257 arquivos públicos: exportar e abrir de novo **no ES3** devolve o mesmo som. **Falta conferir no Logic**, que não está
 disponível para o projeto; guarde sempre uma cópia em `.es3`.
 
-O que muda na exportação, porque o ES2 não tem equivalente: a transposição é somada à afinação dos osciladores, a ligação "via Max" vira uma
-intensidade fixa, Digiwaves nativas viram a do ES2 mais parecida, e o Aliasing, a qualidade e a descrição não são gravados. O ES3 avisa quando uma onda
-ou a afinação precisou ser trocada.
+O que muda na exportação, porque o ES2 não tem equivalente: a transposição é somada à afinação dos osciladores, os macros são aplicados aos parâmetros
+que eles alcançam, a ligação "via Max" vira uma intensidade fixa, Digiwaves nativas viram a do ES2 mais parecida, e o Aliasing, a qualidade e a descrição
+não são gravados. O ES3 avisa quando uma onda ou a afinação precisou ser trocada.
 
 ### Como o arquivo é organizado
 

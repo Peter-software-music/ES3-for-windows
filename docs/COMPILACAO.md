@@ -14,10 +14,11 @@ O arquivo `.github/workflows/windows.yml` faz tudo em um Windows do GitHub, a ca
 5. valida o VST3 com o pluginval 1.0.4, rigor 10;
 6. **instala de verdade**, testa, atualiza (inclusive a partir da 1.0.0) e remove;
 7. gera o relatório a partir dos registros dos testes;
-8. publica o pacote em *Actions* > execução > *Artifacts* > `ES3-Windows`.
+8. guarda o pacote em *Actions* > execução > *Artifacts* > `ES3-Windows`;
+9. no ramo principal, **publica a versão** na página *Releases*, se ela ainda não existir ([Nova versão](#nova-versão)).
 
-Enviar código **nunca publica** uma versão: isso é decidido por uma pessoa, no site ([Nova versão](#nova-versão)). Com `[fotos]` na mensagem do
-commit, as fotos da tela do Windows também aparecem no registro da execução.
+Nada é publicado se um teste falhar, nem a partir de outros ramos: eles servem para experimentar. Com `[fotos]` na mensagem do commit, as fotos da
+tela do Windows também aparecem no registro da execução.
 
 ## No seu computador
 
@@ -52,6 +53,7 @@ es3_snapshot --desenhos resources
 
 1. Mude o número em `CMakeLists.txt` (`project(ES3 VERSION …)`) e acrescente uma seção no alto de [NOVIDADES.md](NOVIDADES.md): ela vira o texto
    da página da versão.
-2. Envie e espere a execução terminar.
-3. Em *Actions* > *Windows* > *Run workflow*, marque **Publicar esta versão na página Releases** e confirme. O pacote é compilado e testado outra
-   vez. Se qualquer teste falhar, nada é publicado. Uma versão já publicada nunca é trocada.
+2. Envie para o ramo principal. O GitHub compila, testa e publica sozinho. Quem usa o ES3 recebe o aviso de versão nova.
+
+Uma versão já publicada nunca é trocada: um envio que não muda o número é só compilado e testado. Para repetir uma execução que falhou por um motivo
+passageiro, use *Actions* > *Windows* > *Run workflow*.
