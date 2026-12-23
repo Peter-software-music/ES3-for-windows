@@ -13,25 +13,19 @@ namespace standalone
 {
 
 // O Windows guarda a figura de cada programa pelo caminho do arquivo e nao percebe que ela mudou em uma versao nova: a barra de tarefas e o
-// Gerenciador de Tarefas continuariam com a antiga. Na primeira vez de cada versao, o ES3 pede que ela seja lida de novo. A ordem importa: o
-// aviso geral vem por ultimo, porque a barra do Windows 11 so busca as figuras quando ele chega. O instalador faz o mesmo (installer/ES3.iss).
-void renewIcon (juce::PropertySet* settings)
+// Gerenciador de Tarefas continuariam com a antiga. Sao so estes dois avisos, nesta ordem: perguntar antes qual e a figura faz o Windows 11
+// guardar outra vez a antiga.
+void renewIcon()
 {
-    if (settings == nullptr || settings->getValue ("iconOf") == JucePlugin_VersionString) return;
-    settings->setValue ("iconOf", JucePlugin_VersionString);
    #if JUCE_WINDOWS
-    juce::Thread::launch ([path = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName()]      // sem atrasar a abertura
-    {
-        const bool com = SUCCEEDED (CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED));
-        SHFILEINFOW info {};
-        if (SHGetFileInfoW (path.toWideCharPointer(), 0, &info, sizeof (info), SHGFI_SYSICONINDEX) != 0)
-            SHUpdateImageW (path.toWideCharPointer(), 0, 0, info.iIcon);
-        SHChangeNotify (SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, path.toWideCharPointer(), nullptr);
-        SHChangeNotify (SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, nullptr, nullptr);
-        if (com) CoUninitialize();
-    });
+    const auto path = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName();
+    SHUpdateImageW (path.toWideCharPointer(), 0, 0, 0);
+    SHChangeNotify (SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, nullptr, nullptr);
    #endif
 }
+
+// O instalador abre o ES3 so para isto: dados pelo processo dele, os mesmos avisos nao mudam a barra de tarefas (conferido no servidor de testes).
+constexpr const char* kRenewIcon = "--renovar-figura";
 
 class App final : public juce::JUCEApplication
 {
@@ -52,13 +46,28 @@ public:
     const juce::String getApplicationVersion() override     { return JucePlugin_VersionString; }
     bool moreThanOneInstanceAllowed() override              { return true; }
 
-    void initialise (const juce::String&) override
+    void initialise (const juce::String& commandLine) override
     {
+        if (commandLine.contains (kRenewIcon))
+        {
+            static juce::WaitableEvent done;
+            juce::Thread::launch ([] { renewIcon(); done.signal(); });
+            done.wait (5000);                               // um Explorador travado nao pode prender o instalador
+            quit();
+            return;
+        }
         if (juce::Desktop::getInstance().getDisplays().displays.isEmpty()) { quit(); return; }
         host = std::make_unique<Host> (properties.getUserSettings());
         window = std::make_unique<Window> (*host);
         window->setVisible (true);
-        renewIcon (properties.getUserSettings());
+
+        // cada usuario do computador tem as proprias figuras guardadas, e o pacote portatil nao tem instalador: a primeira abertura
+        // de cada versao tambem avisa, sem atrasar a janela
+        if (auto* s = properties.getUserSettings(); s != nullptr && s->getValue ("iconOf") != JucePlugin_VersionString)
+        {
+            s->setValue ("iconOf", JucePlugin_VersionString);
+            juce::Thread::launch ([] { renewIcon(); });
+        }
     }
 
     void shutdown() override

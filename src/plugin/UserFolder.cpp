@@ -74,11 +74,15 @@ FolderWatcher::~FolderWatcher() { stopThread (5000); }
 void FolderWatcher::run()
 {
     auto lastPresets = userfolder::fingerprint (userfolder::presets()), lastWaves = userfolder::fingerprint (userfolder::digiwaves());
+    juce::uint32 before = 0;
     while (! threadShouldExit())
     {
         const auto start = juce::Time::getMillisecondCounter();
         if (const auto now = userfolder::fingerprint (userfolder::presets()); now != lastPresets) { lastPresets = now; presets.fetch_add (1); }
         if (const auto now = userfolder::fingerprint (userfolder::digiwaves()); now != lastWaves) { lastWaves = now; digiwaves.fetch_add (1); }
-        wait (juce::jlimit (2000, 30000, 20 * (int) (juce::Time::getMillisecondCounter() - start)));      // pastas enormes sao conferidas mais devagar
+        // pastas enormes sao conferidas mais devagar; uma demora isolada, com o computador ocupado, nao conta
+        const auto took = juce::Time::getMillisecondCounter() - start;
+        wait (juce::jlimit (2000, 30000, 20 * (int) juce::jmin (took, before)));
+        before = took;
     }
 }

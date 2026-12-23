@@ -725,7 +725,8 @@ TEST_CASE ("O vigia percebe mudancas feitas no Explorador de Arquivos", "[plugin
     OwnFolder own;
     put (userfolder::presets().getChildFile ("A/um.es3"), std::string ("ES3 preset\n"));
     FolderWatcher watcher;
-    auto waitFor = [] (auto&& changed) { for (int i = 0; i < 160 && ! changed(); ++i) juce::Thread::sleep (50); return changed(); };
+    // o normal sao dois segundos; o limite cobre a maior espera do vigia, a que ele usa quando o computador esta muito ocupado
+    auto waitFor = [] (auto&& changed) { for (int i = 0; i < 800 && ! changed(); ++i) juce::Thread::sleep (50); return changed(); };
     juce::Thread::sleep (100);
     const int presets = watcher.presetsRevision(), waves = watcher.digiwavesRevision();
     userfolder::presets().getChildFile ("A").moveFileTo (userfolder::presets().getChildFile ("B"));

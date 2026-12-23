@@ -46,6 +46,8 @@ class Janela
 & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe "/win32icon:$Saida\vermelho.ico" /r:System.Windows.Forms.dll `
     /r:System.Drawing.dll "/out:$Saida\Standalone\ES3.exe" "$Saida\janela.cs" | Out-Host
 if ($LASTEXITCODE -ne 0) { throw "o programa de mentira nao compilou" }
+# mais antigo que o da versao nova, como em um computador de verdade
+Get-Item "$Saida\Standalone\ES3.exe", "$Saida\VST3\ES3.vst3\Contents\x86_64-win\ES3.vst3" | ForEach-Object { $_.LastWriteTime = "2026-01-15" }
 
 # ---- o instalador, com o roteiro da epoca (a pasta "installer" e necessaria: ele usa caminhos relativos)
 git -C $raiz fetch --depth 1 origin $Commit

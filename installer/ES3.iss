@@ -136,7 +136,9 @@ Source: "..\resources\fonts\LICENCA-*.txt"; DestDir: "{app}\Licencas"; Flags: ig
 Name: "{commonprograms}\ES3"; Filename: "{app}\ES3.exe"; IconFilename: "{app}\ES3.ico"; Components: programa
 
 [Run]
-Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden nowait runasoriginaluser skipifdoesntexist
+; Avisa o Windows de que a figura do programa mudou e sai, sem abrir janela. Sem isto, um ES3 fixado na barra de tarefas continua com a da versao
+; antiga. Precisa ser outro processo: dados pelo instalador, os mesmos avisos nao tem efeito (src/standalone/App.cpp).
+Filename: "{app}\ES3.exe"; Parameters: "--renovar-figura"; Flags: runhidden runasoriginaluser; Components: programa
 Filename: "{app}\{cm:Instrucoes}"; Description: "{cm:LerInstrucoes}"; Flags: postinstall shellexec skipifsilent
 Filename: "{app}\ES3.exe"; Description: "{cm:AbrirPrograma}"; Flags: postinstall nowait skipifsilent unchecked; Components: programa
 
@@ -309,37 +311,8 @@ begin
   if not Liberado() then Result := CustomMessage('NadaMudou');
 end;
 
-// Avisa o Windows de que a figura do programa mudou. A barra de tarefas e o Gerenciador de Tarefas a buscam pelo caminho e, sem isto, um ES3
-// fixado na barra continua com a figura da versao antiga. O programa faz o mesmo na primeira vez que abre (src/standalone/App.cpp).
-type
-  TDadosDaFigura = record
-    Icone: LongWord;
-    Indice: Integer;
-    Atributos: LongWord;
-    Nome: array[0..259] of Char;
-    Tipo: array[0..79] of Char;
-  end;
-
-function SHGetFileInfo(Arquivo: String; Atributos: LongWord; var Dados: TDadosDaFigura; Tamanho, Opcoes: LongWord): LongWord;
-  external 'SHGetFileInfoW@shell32.dll stdcall';
-procedure SHUpdateImage(Arquivo: String; Indice: Integer; Opcoes: LongWord; Figura: Integer); external 'SHUpdateImageW@shell32.dll stdcall';
-procedure MudouArquivo(Evento: Integer; Opcoes: LongWord; Arquivo: String; Nada: LongWord); external 'SHChangeNotify@shell32.dll stdcall';
-procedure MudouTudo(Evento: Integer; Opcoes, Nada1, Nada2: LongWord); external 'SHChangeNotify@shell32.dll stdcall';
-
-procedure RenovarFigura();
-var
-  Dados: TDadosDaFigura;
-begin
-  if not FileExists(Programa()) then Exit;
-  if SHGetFileInfo(Programa(), 0, Dados, SizeOf(Dados), $4000 {SHGFI_SYSICONINDEX}) <> 0 then SHUpdateImage(Programa(), 0, 0, Dados.Indice);
-  MudouArquivo($2000 {SHCNE_UPDATEITEM}, $1005 {SHCNF_PATHW e SHCNF_FLUSH}, Programa(), 0);
-  // por ultimo: a barra do Windows 11 so busca as figuras de novo com este aviso, e ele precisa chegar depois da troca
-  MudouTudo($08000000 {SHCNE_ASSOCCHANGED}, $1000 {SHCNF_FLUSH}, 0, 0);
-end;
-
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then RenovarFigura();
   // Uma copia manual anterior pode ter deixado o ES3 no formato de pasta, que impediria gravar o arquivo.
   if (CurStep = ssInstall) and DirExists(Plugin()) then DelTree(Plugin(), True, True, True);
 end;
