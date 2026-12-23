@@ -9,8 +9,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sistema: [ windows-2022, windows-2025 ]
-        caso: [ "so:51,0,-1,200,49,50", "varios:certa,item,geral,certa,todas", "varios:todas", "varios:geral,item,geral", "varios:atalho,itempino,geral", "varios:atalhoitem,geral", "varios:reinicio,geral" ]
+        sistema: [ windows-2025 ]
+        caso: [ logo, nada, durante, durante-tudo, inno12, inno-so, inno12-so, inno-atalho ]
     runs-on: ${{ matrix.sistema }}
     timeout-minutes: 12
     steps:
