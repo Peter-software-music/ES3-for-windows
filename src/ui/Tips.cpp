@@ -63,6 +63,25 @@ String routerText (int field)
     return say ("Intensidade da modulação com o via no máximo.", "Modulation depth with the via at its maximum.");
 }
 
+String macro (int p)
+{
+    switch (p)
+    {
+        case P::MacroDetune:  return say ("Afasta os osciladores 2 e 3 em sentidos opostos, até 50 cents cada. O som fica mais largo. No centro, não muda nada.",
+                                          "Moves oscillators 2 and 3 apart, up to 50 cents each. The sound gets wider. At the centre it changes nothing.");
+        case P::MacroWave:    return say ("Move a forma de onda dos três osciladores ao mesmo tempo: largura do pulso, FM, ruído e Digiwaves. No centro, não muda nada.",
+                                          "Moves the waveform of the three oscillators at once: pulse width, FM, noise and Digiwaves. At the centre it changes nothing.");
+        case P::MacroCutoff:  return say ("Abre ou fecha os dois filtros juntos, até seis oitavas. No centro, não muda nada.", "Opens or closes both filters together, up to six octaves. At the centre it changes nothing.");
+        case P::MacroReso:    return say ("Aumenta ou diminui a ressonância dos dois filtros. No centro, não muda nada.", "Raises or lowers the resonance of both filters. At the centre it changes nothing.");
+        case P::MacroMod:     return say ("Leva todas as intensidades do Router de zero até o dobro. No centro, não muda nada.", "Takes every Router depth from zero to double. At the centre it changes nothing.");
+        case P::MacroAttack:  return say ("Encurta ou alonga o ataque das ENV 2 e ENV 3. No centro, não muda nada.", "Shortens or lengthens the attack of ENV 2 and ENV 3. At the centre it changes nothing.");
+        case P::MacroDecay:   return say ("Encurta ou alonga a queda das ENV 2 e ENV 3. No centro, não muda nada.", "Shortens or lengthens the decay of ENV 2 and ENV 3. At the centre it changes nothing.");
+        case P::MacroSustain: return say ("Abaixa ou levanta a sustentação das ENV 2 e ENV 3. No centro, não muda nada.", "Lowers or raises the sustain of ENV 2 and ENV 3. At the centre it changes nothing.");
+        case P::MacroRelease: return say ("Encurta ou alonga o fim das notas, nas ENV 2 e ENV 3. No centro, não muda nada.", "Shortens or lengthens the end of the notes, in ENV 2 and ENV 3. At the centre it changes nothing.");
+        default: return {};
+    }
+}
+
 String parameterText (int p)
 {
     if (p >= P::Osc1On && p <= P::Osc3Digi)         return oscillator (p);
@@ -70,8 +89,9 @@ String parameterText (int p)
     if (p >= P::Env3AtkMin && p <= P::Env3Vel)      return envelope (p - P::Env3AtkMin, true);
     if (p >= P::Router0 && p < P::Point0)           return routerText ((p - P::Router0) % P::kRouterFields);
     if (p >= P::CtrlA && p <= P::CtrlF)
-        return say ("Controle MIDI ligado a esta letra, usada como fonte no Router. Mova um controle e escolha Learn no menu para associá-lo.",
-                    "MIDI controller assigned to this letter, a source in the Router. Move a controller and choose Learn in the menu to assign it.");
+        return say ("Controle MIDI ligado a esta letra, usada como fonte no Router. Clique, escolha Learn e mova um botão, fader ou roda do seu teclado.",
+                    "MIDI controller assigned to this letter, a source in the Router. Click, choose Learn and move a knob, fader or wheel on your keyboard.");
+    if (p >= P::MacroDetune) return macro (p);
     if (p >= P::Point0)
         return say ("Tempo entre os dois pontos. Arraste para mudar, duplo clique para digitar. Shift + clique cria um ponto; Alt + clique apaga.",
                     "Time between the two points. Drag to change, double-click to type. Shift + click adds a point; Alt + click deletes it.");
@@ -90,8 +110,8 @@ String parameterText (int p)
         case P::Voices:    return say ("Quantas notas podem soar ao mesmo tempo, de 1 a 32. Menos vozes usam menos processador.", "How many notes can sound at once, 1 to 32. Fewer voices use less CPU.");
         case P::Unison:    return say ("Empilha vozes na mesma nota: todas em mono e legato, duas em poly. Analog controla a desafinação entre elas.",
                                        "Stacks voices on the same note: all of them in mono and legato, two in poly. Analog sets the detuning between them.");
-        case P::OscStart:  return say ("Como a onda começa em cada nota: free, em qualquer ponto; soft, do zero; hard, do ponto mais alto, com ataque mais marcado.",
-                                       "How the wave starts on each note: free, anywhere; soft, from zero; hard, from its peak, with a sharper attack.");
+        case P::OscStart:  return say ("Como a onda começa em cada nota. free: em qualquer ponto, com um clique moderado. soft: do zero, sem clique. hard: do ponto mais alto, com um clique forte.",
+                                       "How the wave starts on each note. free: anywhere, with a moderate click. soft: from zero, with no click. hard: from its peak, with a strong click.");
         case P::FltReset:  return say ("Reinicia os filtros a cada nota, para que todas comecem iguais.", "Resets the filters on every note, so that they all start the same.");
         case P::Volume:    return say ("Volume de saída.", "Output volume.");
 
@@ -99,7 +119,8 @@ String parameterText (int p)
         case P::FltSeries: return say ("series: o som passa pelo filtro 1 e depois pelo 2. parallel: passa pelos dois ao mesmo tempo. O círculo gira para mostrar o caminho.",
                                        "series: the sound goes through filter 1 and then 2. parallel: through both at once. The circle turns to show the path.");
         case P::FltBlend:  return say ("Equilíbrio entre os filtros: de um lado prevalece o 1, do outro o 2.", "Balance between the filters: filter 1 at one end, filter 2 at the other.");
-        case P::FltDrive:  return say ("Satura cada nota separadamente dentro dos filtros, sem embolar os acordes.", "Overdrives each note separately inside the filters, keeping chords clear.");
+        case P::FltDrive:  return say ("Ganho com saturação: engrossa cada nota e aumenta o volume dela dentro dos filtros, sem embolar os acordes.",
+                                       "Gain with saturation: thickens each note and makes it louder inside the filters, keeping chords clear.");
         case P::Flt1Mode:  return say ("Tipo do filtro 1. Lo: tira agudos. Hi: tira graves. Peak: realça uma região. BR: tira uma região. BP: deixa passar só uma região.",
                                        "Filter 1 type. Lo: removes highs. Hi: removes lows. Peak: boosts a band. BR: removes a band. BP: passes only a band.");
         case P::Flt1Cut: case P::Flt2Cut:
@@ -153,8 +174,8 @@ String parameterText (int p)
                                return say ("Intensidade deste eixo.", "Depth of this axis.");
 
         case P::Transpose:     return say ("Desloca todas as notas recebidas, em semitons.", "Shifts every incoming note, in semitones.");
-        case P::Aliasing:      return say ("Quanto dos agudos \"dobrados\" dos osciladores digitais fica no som. 0%: o mais limpo possível. 30%: como nas ondas medidas do ES2. 50%: o padrão. Acima disso, mais áspero.",
-                                           "How much of the digital oscillators' folded highs stays in the sound. 0%: as clean as possible. 30%: as in the measured ES2 waves. 50%: the default. Above that, harsher.");
+        case P::Aliasing:      return say ("Quanto dos sons \"dobrados\" dos osciladores digitais fica no timbre, também na senoide. 0%: o mais limpo possível. 30%: como nas ondas medidas do ES2. 50%: o padrão. Acima disso, mais áspero.",
+                                           "How much of the digital oscillators' folded sound stays in the timbre, on the sine too. 0%: as clean as possible. 30%: as in the measured ES2 waves. 50%: the default. Above that, harsher.");
         default: break;
     }
     return {};
@@ -187,17 +208,23 @@ Tip tipFor (int key)
         case tip::FixTiming:       return { "Fix Timing", say ("Grava o Time Scaling nos próprios tempos dos pontos e o devolve a 100%.", "Writes Time Scaling into the point times and returns it to 100%.") };
         case tip::RouterPage:      return { "Router", say ("Mostra as dez ligações de modulação.", "Shows the ten modulation connections.") };
         case tip::VectorPage:      return { "Vector", say ("Mostra o envelope que move o triângulo e o quadrado ao longo da nota.", "Shows the envelope that moves the triangle and the square along the note.") };
-        case tip::Brand:           return { "ES3", say ("Clique para ver a versão, os criadores e a licença.", "Click to see the version, creators and licence.") };
+        case tip::Brand:           return { "ES3", say ("Clique para ver a versão, os criadores, a licença e os termos de uso.", "Click to see the version, creators, licence and terms of use.") };
 
-        case tip::PresetName:      return { say ("Presets", "Presets"), say ("Clique para abrir a lista de presets, salvar, importar pastas e soundbanks e mudar o tamanho da janela.", "Click to open the preset list, save, import folders and soundbanks and change the window size.") };
+        case tip::MacroStrip:      return { "Macro", say ("Mostra os macros: botões que mudam vários parâmetros de uma vez. No centro, eles não mudam nada.", "Shows the macros: knobs that change several parameters at once. At the centre they change nothing.") };
+        case tip::MidiStrip:       return { "MIDI", say ("Mostra os seis controles MIDI livres, Ctrl A a Ctrl F, usados como fontes no Router.", "Shows the six free MIDI controllers, Ctrl A to Ctrl F, used as sources in the Router.") };
+        case tip::MacroOnly:       return { "Macro only", say ("Deixa na janela só a barra superior e os macros. Clique de novo para ver o painel inteiro.", "Leaves only the top bar and the macros in the window. Click again to see the whole panel.") };
+
+        case tip::PresetName:      return { say ("Presets", "Presets"), say ("Clique para abrir o menu: carregar, salvar, importar, soundbanks, tamanho da janela, a lista de presets e a ajuda.", "Click to open the menu: load, save, import, soundbanks, window size, the preset list and the help.") };
         case tip::PresetArrows:    return { say ("Preset anterior e próximo", "Previous and next preset"), say ("Percorre os presets na ordem do menu.", "Steps through the presets in menu order.") };
         case tip::Bypass:          return { "Bypass", say ("Silencia o ES3 sem perder nada do que está ajustado.", "Silences ES3 without losing any setting.") };
-        case tip::Compare:         return { "Compare", say ("Alterna entre o som editado e o preset como foi aberto.", "Switches between the edited sound and the preset as it was loaded.") };
-        case tip::Copy:            return { "Copy", say ("Copia o som inteiro, para colar em outro ES3.", "Copies the whole sound, to paste into another ES3.") };
-        case tip::Paste:           return { "Paste", say ("Cola o som copiado de outro ES3.", "Pastes the sound copied from another ES3.") };
+        case tip::Compare:         return { say ("Comparar", "Compare"), say ("Alterna entre o som editado e o preset como foi aberto.", "Switches between the edited sound and the preset as it was loaded.") };
+        case tip::Copy:            return { say ("Copiar", "Copy"), say ("Copia o som inteiro, para colar em outro ES3.", "Copies the whole sound, to paste into another ES3.") };
+        case tip::Paste:           return { say ("Colar", "Paste"), say ("Cola o som copiado de outro ES3.", "Pastes the sound copied from another ES3.") };
+        case tip::Undo:            return { say ("Desfazer", "Undo"), say ("Volta a última mudança feita nesta janela. A automação do programa de música não entra na lista.", "Takes back the last change made in this window. Automation from the music program is not in the list.") };
+        case tip::Redo:            return { say ("Refazer", "Redo"), say ("Repete a mudança que acabou de ser desfeita.", "Repeats the change that was just undone.") };
         case tip::Advanced:        return { say ("Avançado", "Advanced"), say ("Alterna entre o sintetizador e os ajustes: qualidade, aliasing, aparência, idioma e pastas.", "Switches between the synthesizer and the settings: quality, aliasing, appearance, language and folders.") };
-        case tip::SideChain:       return { "Side Chain", say ("Mostra se há áudio ligado à entrada auxiliar, usada pela fonte SideCh do Router.", "Shows whether audio is connected to the auxiliary input, used by the SideCh source in the Router.") };
-        case tip::View:            return { "View", say ("Tamanho da janela.", "Window size.") };
+        case tip::SideChain:       return { "Side Chain", say ("De onde vem o áudio da fonte SideCh do Router: de nenhum lugar ou da entrada auxiliar do plugin. As setas trocam entre os dois.", "Where the audio of the SideCh source in the Router comes from: nowhere, or the plugin's auxiliary input. The arrows switch between the two.") };
+        case tip::View:            return { say ("Tamanho da janela", "Window size"), say ("As setas mudam 1% por clique. Clique no número para escolher um tamanho da lista.", "The arrows change it by 1% per click. Click the number to choose a size from the list.") };
 
         case tip::Quality:         return { say ("Qualidade", "Quality"), say ("Draft usa menos processador. Default equilibra. HQ é o mais limpo e usa mais. Vale para este ES3 e fica salvo no projeto.", "Draft uses less CPU. Default is balanced. HQ is the cleanest and uses more. Applies to this ES3 and is saved with the project.") };
         case tip::HqOffline:       return { say ("Exportar em HQ", "Export in HQ"), say ("Ao exportar a música, o ES3 usa a qualidade HQ, mesmo que você toque em Draft ou Default.", "When the song is exported, ES3 uses HQ quality even if you play in Draft or Default.") };
@@ -212,26 +239,33 @@ Tip tipFor (int key)
         case tip::Load:            return { say ("Processador", "CPU"), say ("Quanto de um núcleo do processador este ES3 está usando. Compare enquanto troca entre Draft, Default e HQ.", "How much of one CPU core this ES3 is using. Compare it while switching between Draft, Default and HQ.") };
         case tip::Panic:           return { say ("Silenciar tudo", "All notes off"), say ("Interrompe qualquer nota presa.", "Stops any stuck note.") };
         case tip::Presets:         return { say ("Pasta de presets", "Preset folder"), say ("Cada pasta que você criar ali vira uma aba do menu. O que mudar no Explorador muda no ES3.", "Every folder you create there becomes a tab in the menu. Changes in Explorer show up in ES3.") };
-        case tip::Digiwaves:       return { "Digiwaves", say ("As ondas importadas ficam em uma pasta sua. As do ES2, se importadas, passam a ser as ondas padrão.", "Imported waves live in a folder of yours. The ES2 ones, once imported, become the default waves.") };
+        case tip::Digiwaves:       return { "Digiwaves", say ("As ondas importadas ficam em uma pasta sua. As do ES2, se importadas, passam a ser as Digiwaves padrão.", "Imported waves live in a folder of yours. The ES2 ones, once imported, become the default Digiwaves.") };
+        case tip::BasicWaves:      return { say ("Ondas básicas", "Basic waves"), say ("Se você importar arquivos chamados sine, triangle, saw, square ou pulse, eles tomam o lugar das ondas básicas do ES3. Desligue para voltar às do ES3.", "If you import files called sine, triangle, saw, square or pulse, they take the place of ES3's basic waves. Turn it off to go back to ES3's.") };
+        case tip::Updates:         return { say ("Aviso de versão nova", "New version notice"), say ("Uma vez por dia, no máximo, o ES3 consulta a página do projeto no GitHub e avisa quando há uma versão nova. Nenhum dado seu é enviado.", "Once a day at most, ES3 asks the project page on GitHub and tells you when there is a new version. None of your data is sent.") };
         default: break;
     }
     return {};
 }
 
 // ==================================================================== janela
-void TipView::show (int newKey, const Tip& tip, Point mouse, const String& value)
+Rect beside (Rect control, float w, float h, Rect inside)
+{
+    constexpr float gap = 4.0f, border = 3.0f;
+    float y = control.getBottom() + gap;
+    if (y + h > inside.getBottom() - border) y = control.getY() - gap - h;
+    if (y < inside.getY() + border) y = juce::jmax (inside.getY() + border, juce::jmin (control.getBottom() + gap, inside.getBottom() - border - h));
+    return Rect (juce::jlimit (inside.getX() + border, juce::jmax (inside.getX() + border, inside.getRight() - border - w), control.getCentreX() - 0.5f * w), y, w, h);
+}
+
+void TipView::show (int newKey, const Tip& tip, Rect control, const String& value)
 {
     shown = newKey;
     content = tip;
     current = value;
     if (content.title.isEmpty()) { setVisible (false); return; }
 
-    juce::Image dummy (juce::Image::ARGB, 1, 1, true);
-    Graphics g (dummy);
-    const float h = std::ceil (19.0f + paragraph (g, content.body, { 0, 0, kTextWidth, 0 }, 6.2f, 11.6f, {}, Face::Vector, false) + 6.0f), w = kTextWidth + 16.0f;
-    const float x = juce::jlimit (3.0f, (float) kWidth - w - 5.0f, std::round (mouse.x + 12.0f));
-    const float y = mouse.y + 20.0f + h > (float) kHeight - 4.0f ? mouse.y - h - 10.0f : mouse.y + 20.0f;
-    setBounds (Rect (x, std::round (juce::jmax (3.0f, y)), w + 3.0f, h + 4.0f).toNearestInt());
+    const float h = std::ceil (13.4f + paragraphHeight (content.body, kTextWidth, 6.2f, 11.6f)), w = kTextWidth + 16.0f;
+    setBounds (beside (control, w + 3.0f, h + 4.0f, getParentComponent()->getLocalBounds().toFloat()).toNearestInt());
     setVisible (true);
     toFront (false);
     repaint();
@@ -239,19 +273,11 @@ void TipView::show (int newKey, const Tip& tip, Point mouse, const String& value
 
 void TipView::paint (Graphics& g)
 {
-    const Pixels px (g);
-    const float one = px.line (1.0f);
-    const auto r = getLocalBounds().toFloat().withTrimmedRight (3.0f).withTrimmedBottom (4.0f);
-    g.setColour (juce::Colours::black.withAlpha (0.22f));
-    g.fillRoundedRectangle (r.translated (1.6f, 2.4f), 4.0f);
-    g.setColour (Colour (0xff2f93ab));
-    g.fillRoundedRectangle (r, 4.0f);
-    g.setGradientFill (juce::ColourGradient (Colour (0xff06303f), 0, 0, Colour (0xff021924), 0, r.getHeight(), false));
-    g.fillRoundedRectangle (r.reduced (one), 3.4f);
-    const float room = current.isNotEmpty() ? juce::jmin (80.0f, textWidth (current, 6.4f, Face::Vector)) : 0.0f;
-    text (g, content.title, { 8.0f, 10.5f }, 6.8f, Colour (0xff9be04a), Face::VectorBold, Align::Left, 0.0f, kTextWidth - room - 8.0f);
-    if (room > 0.0f) text (g, current, { 8.0f + kTextWidth, 10.5f }, 6.4f, Colour (0xffe2e33c), Face::Vector, Align::Right, 0.0f, 80.0f);
-    paragraph (g, content.body, { 8.0f, 19.0f, kTextWidth, 0 }, 6.2f, 11.6f, Colour (0xffd5e4ea), Face::Vector);
+    notePlate (g, getLocalBounds().toFloat().withTrimmedRight (3.0f).withTrimmedBottom (4.0f));
+    const float room = current.isNotEmpty() ? juce::jmin (80.0f, textWidth (current, 6.4f, Face::Ui)) : 0.0f;
+    text (g, content.title, { 8.0f, 10.5f }, 6.8f, Colour (0xff9be04a), Face::UiBold, Align::Left, 0.0f, kTextWidth - room - 8.0f);
+    if (room > 0.0f) text (g, current, { 8.0f + kTextWidth, 10.5f }, 6.4f, Colour (0xffe2e33c), Face::Ui, Align::Right, 0.0f, 80.0f);
+    paragraph (g, content.body, { 8.0f, 19.0f, kTextWidth, 0 }, 6.2f, 11.6f, Colour (0xffd5e4ea), Face::Ui);
 }
 
 } // namespace ui

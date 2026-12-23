@@ -14,6 +14,7 @@ class StillLayer : public juce::Component,
 public:
     void paint (Graphics&) final;
     void redraw() { image = {}; repaint(); }                 // algo no desenho mudou
+    void setShift (int dy) { setTopLeftPosition (getX(), getY() - shift + dy); shift = dy; redraw(); }        // desenha nas coordenadas de sempre, em outro lugar
 
 protected:
     virtual void render (Graphics&) = 0;                     // em coordenadas do painel
@@ -24,6 +25,7 @@ private:
     juce::Image image;
     juce::Point<int> corner;                                 // canto da imagem, em pixels da tela
     float imageScale = 0.0f;
+    int shift = 0;
     bool imageDark = false, settled = false;
 };
 
@@ -53,5 +55,6 @@ private:
 
 // Riscos horizontais do metal escovado, um por linha de pixels.
 void brushed (Graphics&, Rect area, float strength, int seed);
+void stripMetal (Graphics&);                                 // a chapa da faixa de baixo
 
 } // namespace ui

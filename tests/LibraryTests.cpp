@@ -102,7 +102,115 @@ TEST_CASE ("Presets do usuario: salvar, listar, reabrir e recusar arquivo danifi
     CHECK (b.presets().loadFile (own.outside.getChildFile ("ausente.es3")).failed());
 }
 
-TEST_CASE ("Menu de presets: Factory Presets com as categorias, e cada pasta do usuario em sua propria aba", "[plugin][presets]")
+TEST_CASE ("Presets de fabrica como arquivos: o que o usuario muda na pasta vale, e so volta se ele pedir", "[plugin][presets][fabrica]")
+{
+    OwnFolder own;
+    const auto folder = userfolder::presets().getChildFile (utf8 ("Presets de fábrica do ES3"));
+    auto files = [] (const File& f) { return f.getNumberOfChildFiles (File::findFiles, "*.es3") + [&] { int n = 0; for (const auto& s : f.findChildFiles (File::findDirectories, false)) n += s.getNumberOfChildFiles (File::findFiles, "*.es3"); return n; }(); };
+    auto count = [] (const PresetManager& m) { int n = 0; for (const auto& e : m.entries()) n += e.original >= 0 ? 1 : 0; return n; };
+    ES3Processor p;
+    auto& m = p.presets();
+    const auto before = titles (m.factory().folders);
+    juce::StringArray names;
+    for (const auto& e : m.entries()) names.add (e.name);
+    CHECK (count (m) == 83);
+    CHECK_FALSE (folder.exists());                                                 // so uma janela aberta grava arquivos
+
+    int written = 0;
+    REQUIRE (m.installFactory (false, &written).wasOk());
+    CHECK (written == 83);
+    CHECK (files (folder) == 83);
+    CHECK (titles (m.factory().folders) == before);                                // o menu continua igual: mesma ordem, mesmos nomes
+    juce::StringArray now;
+    for (const auto& e : m.entries()) { now.add (e.name); CHECK_FALSE (e.factory); CHECK (e.file.existsAsFile()); }
+    CHECK (now == names);
+    CHECK (titles (m.user().folders).isEmpty());
+
+    // cada arquivo e um preset comum e soa como o de dentro do programa
+    for (int i = 0; i < (int) m.entries().size(); ++i)
+    {
+        REQUIRE (m.load (i).wasOk());
+        CHECK (m.currentIndex() == i);
+        CHECK (m.currentFile() == m.entries()[(size_t) i].file);
+        CHECK (p.presetInfo().unknown.empty());
+    }
+    {
+        const WithSettings english ([] (Settings::Values& v) { v.language = Settings::LanguageChoice::English; });
+        m.rescan();
+        CHECK (m.factory().title == "ES3 Factory Presets");                        // os nomes mudam no menu; os arquivos ficam onde estao
+        CHECK (titles (m.factory().folders).contains ("Modulation"));
+        CHECK (files (folder) == 83);
+        written = 0;
+        CHECK (m.installFactory (false, &written).wasOk());
+        CHECK (written == 0);
+    }
+    m.rescan();
+
+    // apagar, editar, renomear e mover: uma nova janela nao desfaz nada
+    const auto category = folder.findChildFiles (File::findDirectories, false).getFirst();
+    auto inside = category.findChildFiles (File::findFiles, false, "*.es3");
+    inside.sort();
+    REQUIRE (inside.size() >= 4);
+    const auto deleted = inside[0], edited = inside[1], renamed = inside[2], moved = inside[3];
+    deleted.deleteFile();
+    edited.replaceWithText ("ES3 preset\nname = x\nvolume = -17\n");
+    renamed.moveFileTo (category.getChildFile ("Meu nome.es3"));
+    const auto other = userfolder::presets().getChildFile ("Favoritos").getChildFile (moved.getFileName());
+    other.getParentDirectory().createDirectory();
+    moved.moveFileTo (other);
+    written = 0;
+    REQUIRE (m.installFactory (false, &written).wasOk());
+    m.rescan();
+    CHECK (written == 0);
+    CHECK_FALSE (deleted.exists());
+    CHECK_FALSE (renamed.exists());
+    CHECK_FALSE (moved.exists());
+    CHECK (edited.loadFileAsString().contains ("-17"));
+    CHECK (count (m) == 80);
+    CHECK (titles (m.user().folders) == juce::StringArray ("Favoritos"));
+    REQUIRE (open (m, "Meu nome"));
+    CHECK (m.currentFile() == category.getChildFile ("Meu nome.es3"));
+    REQUIRE (m.loadFile (edited).wasOk());
+    CHECK (p.param (P::Volume).get() == Approx (-17));
+
+    // uma versao nova do ES3 atualiza so o que ninguem mexeu
+    const auto record = Settings::file().getSiblingFile ("Presets de fabrica.txt");
+    auto lines = juce::StringArray::fromLines (record.loadFileAsString());
+    auto summary = [] (const juce::String& text) { return juce::String::toHexString (text.hashCode64()); };
+    const juce::String old = "ES3 preset\nname = de uma versao anterior\n";
+    const auto untouched = inside[1].getSiblingFile (inside[inside.size() - 1].getFileName());
+    int changed = 0;
+    for (auto& line : lines)
+        if (const auto name = line.fromFirstOccurrenceOf (" ", false, false); name.isNotEmpty() && ! line.contains (own.root.getFullPathName()))
+            if (userfolder::legalName (name) + ".es3" == untouched.getFileName() || userfolder::legalName (name) + ".es3" == edited.getFileName()) { line = summary (old) + " " + name; ++changed; }
+    REQUIRE (changed == 2);
+    record.replaceWithText (lines.joinIntoString ("\n"));
+    put (untouched, old.toStdString());
+    written = 0;
+    REQUIRE (m.installFactory (false, &written).wasOk());
+    CHECK (written == 1);
+    CHECK_FALSE (untouched.loadFileAsString().contains ("anterior"));
+    CHECK (edited.loadFileAsString().contains ("-17"));
+
+    // pedir de volta: os que faltam e os editados voltam; os que ele moveu ou renomeou continuam onde estao
+    written = 0;
+    REQUIRE (m.installFactory (true, &written).wasOk());
+    CHECK (written == 4);
+    CHECK (count (m) == 83);
+    CHECK (other.existsAsFile());
+    CHECK (category.getChildFile ("Meu nome.es3").existsAsFile());
+    CHECK_FALSE (edited.loadFileAsString().contains ("-17"));
+
+    // apagar a pasta inteira dos presets de fabrica tambem vale: ela some do menu
+    folder.deleteRecursively();
+    REQUIRE (m.installFactory().wasOk());
+    m.rescan();
+    CHECK_FALSE (folder.exists());
+    CHECK (m.factory().folders.empty());
+    CHECK (count (m) == 0);
+}
+
+TEST_CASE ("Menu de presets: os de fabrica com as categorias, e cada pasta do usuario em sua propria aba", "[plugin][presets]")
 {
     OwnFolder own;
     const std::string sound = "ES3 preset\nname = x\nvolume = -3\n";
@@ -112,7 +220,7 @@ TEST_CASE ("Menu de presets: Factory Presets com as categorias, e cada pasta do 
 
     ES3Processor p;
     auto& m = p.presets();
-    CHECK (m.factory().title == "Factory Presets");
+    CHECK (m.factory().title == utf8 ("Presets de fábrica do ES3"));
     CHECK (titles (m.factory().folders).contains ("Sync"));
     CHECK (titles (m.factory().folders).contains (utf8 ("Modulação")));
     size_t factory = 0;
@@ -490,7 +598,7 @@ TEST_CASE ("Ondas basicas importadas trocam as do ES3, ficam fora do menu e pode
     const auto saw = put (source.getChildFile ("Sawtooth.wav"), singleCycle (4)), sine = put (source.getChildFile ("sine.wav"), singleCycle (2)), bell = put (source.getChildFile ("sino.wav"), singleCycle (5));
     DigiwaveLibrary::ImportResult r;
     library.importFrom (ImportSource (source), r);
-    CHECK (r.waves == 3);
+    CHECK (r.waves == 1);
     CHECK (r.basic == 2);
     CHECK (library.basicNames().size() == 2);
     REQUIRE (library.basicWaves() != nullptr);

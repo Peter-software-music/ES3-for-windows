@@ -23,10 +23,11 @@ private:
     void handleNoteOn (juce::MidiKeyboardState*, int, int note, float velocity) override;
     void handleNoteOff (juce::MidiKeyboardState*, int, int note, float) override;
     void applyScale (float);
+    void layoutChanged();
     void rememberScale();
     void place();
     void translateOptions();
-    int baseHeight() const { return ui::kHeight + (keyboard != nullptr ? kKeyboardHeight : 0); }
+    int baseHeight() const { return panel->getHeight() + (keyboard != nullptr ? kKeyboardHeight : 0); }        // "Macro only" encolhe o painel
 
     static constexpr int kKeyboardHeight = 52;
 

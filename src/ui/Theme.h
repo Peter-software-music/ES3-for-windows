@@ -69,7 +69,8 @@ public:
 };
 
 // ==================================================================== texto
-enum class Face { Label, Small, Heavy, Lcd, Vector, VectorBold };
+// Label a VectorBold sao as letras do painel; Ui e UiBold, as de menus, janelas, dicas e da barra moderna.
+enum class Face { Label, Small, Heavy, Lcd, Vector, VectorBold, Ui, UiBold };
 enum class Align { Left, Centre, Right };
 
 // "cap" e a altura das maiusculas, em unidades do painel. Sem rotacao, as letras sao ajustadas a grade de pixels.
@@ -79,7 +80,8 @@ float textWidth (const String&, float cap, Face);
 juce::Font font (Face, float cap);                   // para caixas de texto e janelas do JUCE
 
 // Texto corrido, quebrado em linhas. Devolve a altura usada; com paint = false, so mede.
-float paragraph (Graphics&, const String&, Rect area, float cap, float lineHeight, Colour, Face = Face::Vector, bool paint = true);
+float paragraph (Graphics&, const String&, Rect area, float cap, float lineHeight, Colour, Face = Face::Ui, bool paint = true);
+float paragraphHeight (const String&, float width, float cap, float lineHeight, Face = Face::Ui);
 
 // ==================================================================== pecas
 void sphere (Graphics&, Point centre, float radius);                       // esfera metalica dos trilhos
@@ -112,6 +114,8 @@ void shutters (Graphics&, Point centre, float radius, float notch, float closed)
 // Botao da barra classica, das janelas e da pagina avancada
 void bevelButton (Graphics&, Rect, const String& caption, bool lit = false, bool enabled = true);
 void raisedPlate (Graphics&, Rect, float corner);                          // chapa com relevo
+void card (Graphics&, Rect, const String& title);                          // quadro das paginas de ajustes e de ajuda
+void notePlate (Graphics&, Rect);                                          // quadro escuro das dicas e dos valores
 
 enum class Icon { Sine, Pulse, Square, Saw, Triangle, ThinPulse, SawDown, SawUp, SquareUni, SquareBi, RandomStep, RandomSmooth };
 void icon (Graphics&, Icon, Point centre, float width, float height, Colour, float thickness = 1.0f);

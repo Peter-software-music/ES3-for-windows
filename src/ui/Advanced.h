@@ -13,7 +13,7 @@ public:
     explicit AdvancedPage (Services&);
 
     void refresh() override;
-    void redraw() { backdrop.redraw(); repaint(); }                 // mudou a skin ou o idioma
+    void redraw() { waveRevision = -1; backdrop.redraw(); repaint(); }       // mudou a skin, o idioma ou um ajuste
     int tipAt (Point) const override;
 
     void mouseDown (const juce::MouseEvent&) override;
@@ -48,7 +48,7 @@ private:
 
     std::vector<Option> options;
     Backdrop backdrop { [this] (Graphics& g) { drawBackdrop (g); } };
-    struct Seen { int voices = 0, size = 0, presets = 0, waves = 0, rate = 0, load = 0; bool es2 = false; es3::Quality quality = es3::Quality::Default; bool operator== (const Seen&) const = default; } seen;
+    struct Seen { int voices = 0, size = 0, presets = 0, waves = 0, rate = 0, load = 0; bool es2 = false; String basic; es3::Quality quality = es3::Quality::Default; bool operator== (const Seen&) const = default; } seen;
     int waveRevision = -1;
 };
 

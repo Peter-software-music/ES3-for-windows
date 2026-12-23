@@ -2,6 +2,7 @@
 
 #include "Dialog.h"
 #include "dsp/Digiwaves.h"
+#include "plugin/UpdateNotice.h"
 #include "plugin/UserFolder.h"
 
 namespace ui
@@ -13,7 +14,8 @@ namespace
 {
 enum Item : int
 {
-    Save = 1, SaveAs, SavePst, Open, ImportFolder, ImportFiles, ShowFolder, CopySound, PasteSound, ResetSound, NewSoundbank, ImportSoundbank,
+    Save = 1, SaveAs, SavePst, SaveDefault, RemoveDefault, Open, ImportFolder, ImportFiles, RestoreFactory, ShowFolder, CopySound, PasteSound, ResetSound,
+    NewSoundbank, ImportSoundbank, NextPreset, PreviousPreset, About, Help,
     ExportFirst = 100, SaveIntoFirst = 300, SizeFirst = 500, PresetFirst = 1000
 };
 
@@ -73,6 +75,18 @@ void Commands::sizeMenu (const Options& where)
     services.showMenu (m, where, [this] (int choice) { if (choice > SizeFirst) services.requestScale ((float) (choice - SizeFirst) / 100.0f); });
 }
 
+// O mesmo submenu aparece em "Soundbanks" e em "Importar".
+juce::PopupMenu Commands::soundbankMenu (const juce::StringArray& banks) const
+{
+    juce::PopupMenu m, into, out;
+    for (int i = 0; i < juce::jmin (190, banks.size()); ++i) { into.addItem (SaveIntoFirst + i, banks[i]); out.addItem (ExportFirst + i, banks[i]); }
+    m.addItem (ImportSoundbank, say ("Importar soundbank…", "Import soundbank…"));
+    m.addItem (NewSoundbank, say ("Criar soundbank…", "Create soundbank…"));
+    m.addSubMenu (say ("Guardar o som atual em", "Store the current sound in"), into, ! banks.isEmpty());
+    m.addSubMenu (say ("Exportar", "Export"), out, ! banks.isEmpty());
+    return m;
+}
+
 void Commands::presetMenu (const Options& where)
 {
     auto& manager = processor.presets();
@@ -80,41 +94,42 @@ void Commands::presetMenu (const Options& where)
     const auto& list = manager.entries();
     const int current = manager.currentIndex();
     const auto banks = manager.soundbanks();
-    const auto file = manager.currentFile();
 
-    juce::PopupMenu m, factory;
-    const bool inFactory = fill (factory, manager.factory(), list, current);
-    m.addSubMenu (manager.factory().title, factory, true, nullptr, inFactory);
-    if (! manager.user().folders.empty() || ! manager.user().presets.empty())
+    juce::PopupMenu m, as, import, factory;
+    m.addItem (NextPreset, say ("Próximo", "Next"), ! list.empty());
+    m.addItem (PreviousPreset, say ("Anterior", "Previous"), ! list.empty());
+    m.addSeparator();
+    m.addItem (CopySound, say ("Copiar", "Copy"));
+    m.addItem (PasteSound, say ("Colar", "Paste"), canPaste());
+    m.addSeparator();
+    m.addItem (Open, say ("Carregar…", "Load…"));
+    m.addItem (Save, say ("Salvar", "Save"));
+    as.addItem (SaveAs, utf8 (".es3…"));
+    as.addItem (SavePst, utf8 (".pst (Logic)…"));
+    as.addItem (SaveDefault, say ("Preset padrão", "Default preset"));
+    if (manager.defaultFile().existsAsFile())
     {
-        m.addSeparator();
-        fill (m, manager.user(), list, current);
+        as.addSeparator();
+        as.addItem (RemoveDefault, say ("Remover o preset padrão", "Remove the default preset"));
     }
-
-    m.addSeparator();
-    if (file != juce::File()) m.addItem (Save, say ("Salvar \"", "Save \"") + file.getFileNameWithoutExtension() + "\"");
-    m.addItem (SaveAs, say ("Salvar como .es3…", "Save as .es3…"));
-    m.addItem (SavePst, say ("Salvar como .pst (Logic)…", "Save as .pst (Logic)…"));
-    m.addItem (Open, say ("Abrir preset…", "Open preset…"));
-
-    juce::PopupMenu soundbanks, into, out;
-    for (int i = 0; i < juce::jmin (190, banks.size()); ++i) { into.addItem (SaveIntoFirst + i, banks[i]); out.addItem (ExportFirst + i, banks[i]); }
-    soundbanks.addItem (NewSoundbank, say ("Criar soundbank…", "Create soundbank…"));
-    soundbanks.addSubMenu (say ("Guardar o som atual em", "Store the current sound in"), into, ! banks.isEmpty());
-    soundbanks.addSeparator();
-    soundbanks.addSubMenu (say ("Exportar", "Export"), out, ! banks.isEmpty());
-    soundbanks.addItem (ImportSoundbank, say ("Importar soundbank…", "Import soundbank…"));
-    m.addSubMenu ("Soundbanks", soundbanks);
-    m.addItem (ImportFolder, say ("Importar uma pasta de presets…", "Import a preset folder…"));
-    m.addItem (ImportFiles, say ("Importar arquivos ou ZIP…", "Import files or ZIP…"));
-    m.addItem (ShowFolder, say ("Mostrar a pasta dos presets", "Show the preset folder"));
-
-    m.addSeparator();
-    m.addItem (CopySound, say ("Copiar som", "Copy sound"));
-    m.addItem (PasteSound, say ("Colar som", "Paste sound"), canPaste());
-    m.addItem (ResetSound, say ("Voltar ao som inicial", "Back to the initial sound"));
-    m.addSeparator();
+    m.addSubMenu (say ("Salvar como", "Save as"), as);
+    m.addSubMenu ("Soundbanks", soundbankMenu (banks));
+    import.addItem (ImportFolder, say ("Pasta de presets…", "Preset folder…"));
+    import.addItem (ImportFiles, say ("Arquivos ou ZIP…", "Files or ZIP…"));
+    import.addSubMenu ("Soundbank", soundbankMenu (banks));
+    import.addSeparator();
+    import.addItem (RestoreFactory, say ("Restaurar os presets de fábrica", "Restore the factory presets"));
+    m.addSubMenu (say ("Importar", "Import"), import);
+    m.addItem (ShowFolder, say ("Mostrar a pasta do usuário", "Show the user folder"));
+    m.addItem (ResetSound, "Init");
     m.addSubMenu (say ("Tamanho da janela", "Window size"), sizes());
+
+    m.addSeparator();
+    fill (m, manager.user(), list, current);
+    const bool inFactory = fill (factory, manager.factory(), list, current);
+    if (factory.getNumItems() > 0) m.addSubMenu (manager.factory().title, factory, true, nullptr, inFactory);
+    m.addItem (About, say ("Sobre", "About"));
+    m.addItem (Help, say ("Ajuda", "Help"));
 
     services.showMenu (m, where, [this, banks] (int choice)
     {
@@ -128,11 +143,18 @@ void Commands::presetMenu (const Options& where)
             case Save:            save(); break;
             case SaveAs:          saveAs(); break;
             case SavePst:         savePst(); break;
+            case SaveDefault:     saveAsDefault(); break;
+            case RemoveDefault:   removeDefault(); break;
+            case RestoreFactory:  restoreFactory(); break;
+            case NextPreset:      processor.presets().step (1); break;
+            case PreviousPreset:  processor.presets().step (-1); break;
+            case About:           about(); break;
+            case Help:            services.showHelp(); break;
             case Open:            open(); break;
             case ImportFolder:    bringIn (What::Presets, true); break;
             case ImportFiles:     bringIn (What::Presets, false); break;
             case ImportSoundbank: bringIn (What::Soundbank, false); break;
-            case ShowFolder:      showFolder (userfolder::presets()); break;
+            case ShowFolder:      userfolder::presets().createDirectory(); showFolder (userfolder::root()); break;
             case CopySound:       copySound(); break;
             case PasteSound:      pasteSound(); break;
             case ResetSound:      resetSound(); break;
@@ -197,6 +219,7 @@ void Commands::digiwaveMenu (int oscillator, const Options& where)
     {
         if (choice >= PresetFirst && choice - PresetFirst < (int) refs.size())
         {
+            const ES3Processor::ChangeGroup together (processor, "Digiwave");
             auto& wave = processor.param (P::osc (oscillator, P::OWave));                 // escolher uma onda tambem a coloca em uso
             if (wave.get() != 0.0f) { wave.beginChangeGesture(); wave.setFromUi (0.0f); wave.endChangeGesture(); }
             processor.setDigiwave (oscillator, refs[(size_t) (choice - PresetFirst)]);
@@ -278,6 +301,33 @@ void Commands::copySound()  { juce::SystemClipboard::copyTextToClipboard (proces
 bool Commands::canPaste()   { return PresetManager::holdsSound (juce::SystemClipboard::getTextFromClipboard()); }
 void Commands::pasteSound() { failed (processor.presets().pasteSound (juce::SystemClipboard::getTextFromClipboard())); }
 void Commands::resetSound() { processor.presets().reset(); }
+
+void Commands::saveAsDefault()
+{
+    const auto r = processor.presets().saveAsDefault();
+    if (r.failed()) { failed (r); return; }
+    services.dialog().ask (say ("Preset padrão", "Default preset"),
+                           "\"" + processor.presets().currentName() + "\" " + say ("agora é o som com que cada ES3 novo começa. Os projetos já salvos não mudam.\n\nPara voltar ao som inicial de fábrica, use Salvar como > Remover o preset padrão.",
+                                                                                 "is now the sound every new ES3 starts with. Projects you have already saved do not change.\n\nTo go back to the factory initial sound, use Save as > Remove the default preset."),
+                           { { "OK", {} } });
+}
+
+void Commands::removeDefault()
+{
+    processor.presets().defaultFile().deleteFile();
+    services.message (say ("Preset padrão removido", "Default preset removed"), say ("Os próximos ES3 começam de novo no som inicial de fábrica.", "New ES3 instances start with the factory initial sound again."));
+}
+
+void Commands::restoreFactory()
+{
+    int written = 0;
+    const auto r = processor.presets().installFactory (true, &written);
+    if (r.failed()) { failed (r); return; }
+    services.message (say ("Presets de fábrica", "Factory presets"), written == 0
+        ? say ("Todos os presets de fábrica já estão na pasta, como foram criados.", "All the factory presets are already in the folder, as they were created.")
+        : counted (written, "preset de fábrica voltou para a pasta.", "presets de fábrica voltaram para a pasta.", "factory preset is back in the folder.", "factory presets are back in the folder.")
+            + say (" Os que você moveu ou renomeou continuam onde estão.", " The ones you moved or renamed are still where you left them."));
+}
 
 // ==================================================================== soundbanks
 void Commands::createSoundbank()
@@ -383,7 +433,7 @@ void Commands::receive (const Files& files, bool openSinglePreset)
     presets.importFiles (loosePresets, sum);
     library.importFiles (looseWaves, waves);
     presets.finish (sum);
-    if (waves.waves > 0) processor.updateDigiwaves();
+    if (waves.waves + waves.basic > 0) processor.updateDigiwaves();
     if (sum.total() == 1 && sum.last.existsAsFile()) presets.loadFile (sum.last);                    // importou um so: ja fica aberto
     juce::MouseCursor::hideWaitCursor();
     summary (sum, waves, library.hasEs2() && ! hadEs2);
@@ -402,6 +452,13 @@ void Commands::summary (const PresetManager::ImportSummary& sum, const DigiwaveL
         parts.add (counted (waves.waves, "Digiwave importada", "Digiwaves importadas", "Digiwave imported", "Digiwaves imported") + say (", em ", ", under ") + quoted (waves.folders) + ".");
     if (waves.existing > 0)
         parts.add (counted (waves.existing, "Digiwave já estava importada.", "Digiwaves já estavam importadas.", "Digiwave was already imported.", "Digiwaves were already imported."));
+    if (waves.basic > 0)
+        parts.add (say ("Ondas básicas reconhecidas: ", "Basic waves recognised: ") + processor.digiwaveLibrary().basicNames().joinIntoString (", ") + ". "
+                   + (services.settings->get().basicWaves
+                          ? say ("O ES3 passa a usá-las no lugar das próprias. Elas não aparecem na lista de Digiwaves. Para voltar às do ES3: Avançado > Presets e Digiwaves.",
+                                 "ES3 now uses them in place of its own. They do not appear in the Digiwave list. To go back to ES3's: Advanced > Presets and Digiwaves.")
+                          : say ("A opção de usá-las no lugar das do ES3 está desligada em Avançado > Presets e Digiwaves.",
+                                 "The option to use them in place of ES3's is off in Advanced > Presets and Digiwaves.")));
     if (es2WavesAreNew)
         parts.add (say ("As Digiwaves do ES2 foram reconhecidas e agora são as ondas padrão neste computador. Os presets .pst, inclusive os que você já tinha convertido, passam a usar a onda certa.",
                         "The ES2 Digiwaves were recognised and are now the default waves on this computer. The .pst presets, including the ones you had already converted, now use the right wave."));
@@ -418,19 +475,63 @@ void Commands::summary (const PresetManager::ImportSummary& sum, const DigiwaveL
 }
 
 // ==================================================================== informacoes
-void Commands::about() { services.dialog().about(); }
+void Commands::about()
+{
+    const auto newer = juce::SharedResourcePointer<UpdateNotice>()->newer();
+    services.dialog().about ({ { "OK", {} }, { say ("Ajuda", "Help"), [this] { services.showHelp(); } }, { say ("Termos de uso", "Terms of use"), [this] { services.showHelp (true); } },
+                               { newer.isEmpty() ? String ("GitHub") : say ("Baixar a ", "Download ") + newer,
+                                 [this, newer] { openPage (newer.isEmpty() ? UpdateNotice::kProjectPage : UpdateNotice::kDownloadPage); } } });
+}
 
-bool Commands::sideChainActive() const
+void Commands::newVersion (const String& version)
+{
+    services.dialog().ask (say ("Nova versão do ES3", "New ES3 version"),
+                           say ("A versão ", "Version ") + version + say (" já pode ser baixada. Você está usando a ", " is ready to download. You are using ") + JucePlugin_VersionString
+                               + say (".\n\nSeus presets, suas Digiwaves e seus ajustes são mantidos ao atualizar.", ".\n\nYour presets, Digiwaves and settings are kept when you update."),
+                           { { say ("Baixar", "Download"), [this] { openPage (UpdateNotice::kDownloadPage); } }, { say ("Mais tarde", "Later"), {} },
+                             { say ("Ignorar esta", "Skip this one"), [version] { juce::SharedResourcePointer<UpdateNotice>()->ignore (version); } } });
+}
+
+void Commands::openPage (const char* address)
+{
+    if (onOpenPage) onOpenPage (address);
+    else juce::URL (address).launchInDefaultBrowser();
+}
+
+bool Commands::sideChainAvailable() const
 {
     const auto* bus = processor.getBus (true, 0);
     return bus != nullptr && bus->isEnabled();
 }
 
-void Commands::sideChain()
+void Commands::toggleSideChain()
 {
-    services.message ("Side Chain", sideChainActive()
-        ? say ("A entrada auxiliar está ativa. Escolha a fonte SideCh no Router para modular o som com o volume dela.",
-               "The auxiliary input is active. Choose the SideCh source in the Router to modulate the sound with its level.")
+    processor.setSideChainWanted (! sideChainActive());
+    if (processor.sideChainWanted() && ! sideChainAvailable()) explainSideChain();
+}
+
+void Commands::sideChainMenu (const Options& where)
+{
+    juce::PopupMenu m;
+    m.addItem (1, say ("Nenhum", "None"), true, ! sideChainActive());
+    m.addItem (2, say ("Entrada do plugin", "Plugin input"), true, sideChainActive());
+    m.addSeparator();
+    m.addItem (3, say ("Como ligar o Side Chain…", "How to connect the Side Chain…"));
+    services.showMenu (m, where, [this] (int choice)
+    {
+        if (choice == 1 || choice == 2) processor.setSideChainWanted (choice == 2);
+        if (choice == 3 || (choice == 2 && ! sideChainAvailable())) explainSideChain();
+    });
+}
+
+void Commands::explainSideChain()
+{
+    services.message ("Side Chain", sideChainAvailable()
+        ? say ("A entrada auxiliar está ligada. Escolha a fonte SideCh no Router para modular o som com o volume dela.",
+               "The auxiliary input is connected. Choose the SideCh source in the Router to modulate the sound with its level.")
+        : juce::JUCEApplicationBase::isStandaloneApp()
+        ? say ("O Side Chain só existe no plugin: o programa em que o ES3 está aberto envia o áudio de outra pista para ele. Aqui, no programa independente, não há essa entrada.",
+               "The Side Chain only exists in the plugin: the program hosting ES3 sends it the audio of another track. This standalone program does not have that input.")
         : say ("Nenhum áudio está chegando à entrada auxiliar do ES3.\n\nEla é ligada no programa em que o ES3 está aberto, nas conexões de entrada do plugin. Depois, escolha a fonte SideCh no Router.",
                "No audio is reaching the ES3 auxiliary input.\n\nIt is connected in the program hosting ES3, in the plugin's input routing. Then choose the SideCh source in the Router."));
 }

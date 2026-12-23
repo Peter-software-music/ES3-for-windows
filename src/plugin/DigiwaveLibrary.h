@@ -51,8 +51,10 @@ public:
 
     struct ImportResult
     {
-        int waves = 0, existing = 0, basic = 0;        // basic: quantas das duas primeiras sao ondas basicas
+        int waves = 0, existing = 0;        // Digiwaves gravadas agora e ja presentes
+        int basic = 0;                      // ondas basicas reconhecidas
         juce::StringArray folders, failures;
+        std::vector<std::pair<juce::File, bool>> doubtful;       // com nome de onda basica: o que sao depende da pasta em volta
     };
     void importFrom (const ImportSource&, ImportResult&);                // copia as ondas validas para a pasta do usuario
     void importFiles (const juce::Array<juce::File>&, ImportResult&);    // arquivos soltos: vao para uma pasta com o nome da de origem
@@ -64,6 +66,7 @@ private:
     void store (const juce::String& folder, const juce::String& name, const juce::MemoryBlock&, ImportResult&);
     void scan (const juce::File&, Folder&, int depth);
     void findBasicWaves (const std::vector<Folder*>&);
+    void settle (ImportResult&);
     Found lookUp (const es3::DigiwaveRef&);
     Tables load (const juce::String& key, const std::vector<Wave>&, bool isEs2);
 
@@ -72,6 +75,7 @@ private:
     Folder root;
     std::array<Wave, (size_t) es3::kNumBasicWaves> basic;       // a escolhida para cada forma; sem nome = nenhuma
     std::vector<Wave> hidden;                                   // ondas basicas fora do menu; um preset antigo pode usa-las como Digiwave
+    juce::Array<juce::File> recognised;                         // todos os arquivos de ondas basicas, em uso ou nao
     Basic basicTables;
     juce::uint64 basicPrint = 0;
     std::vector<Wave> es2;                              // as reconhecidas, em qualquer pasta

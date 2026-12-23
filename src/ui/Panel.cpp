@@ -5,26 +5,38 @@ namespace ui
 
 namespace P = es3::P;
 
-// ==================================================================== etiqueta de valor e aviso de arquivos arrastados
-void Panel::TagView::show (Point anchor, const String& s)
+// ==================================================================== valor em uso e aviso de arquivos arrastados
+namespace { constexpr float kValueRow = 11.6f, kValueCap = 6.4f; }
+
+void Panel::ValueView::show (Rect control, std::vector<Reading> fresh)
 {
-    if (s != shown) { shown = s; repaint(); }
-    const int w = (int) textWidth (s, 6.4f, Face::Vector) + 13;
-    const int x = juce::jlimit (2, kWidth - w - 2, juce::roundToInt (anchor.x) + 10), y = juce::jlimit (2, kHeight - 17, juce::roundToInt (anchor.y) - 24);
-    setBounds (x, y, w, 15);
-    setVisible (true);
-    toFront (false);
+    float names = 0.0f, values = 0.0f;
+    for (const auto& r : fresh)
+    {
+        names = std::max (names, textWidth (r.name, kValueCap, Face::UiBold));
+        values = std::max (values, textWidth (r.value, kValueCap, Face::Ui));
+    }
+    const float needed = std::ceil (names + values + 26.0f);
+    const bool same = isVisible() && control == place && fresh.size() == shown.size();
+    width = same ? std::max (width, needed) : needed;                   // durante o arrasto ela so cresce: o texto nao treme
+    place = control;
+    shown = std::move (fresh);
+    setBounds (beside (control, width + 3.0f, kValueRow * (float) shown.size() + 9.0f, getParentComponent()->getLocalBounds().toFloat()).toNearestInt());
+    if (! isVisible()) { setVisible (true); toFront (false); }
+    repaint();
 }
 
-void Panel::TagView::paint (Graphics& g)
+void Panel::ValueView::paint (Graphics& g)
 {
-    const Pixels px (g);
-    const auto r = getLocalBounds().toFloat();
-    const float one = px.line (1.0f);
-    g.fillAll (Colour (0xff4d4a35));
-    g.setColour (Colour (0xfffffbcb));
-    g.fillRect (r.reduced (one));
-    text (g, shown, { 6.0f, r.getCentreY() }, 6.4f, Colour (0xff15140c), Face::Vector, Align::Left);
+    const auto r = getLocalBounds().toFloat().withTrimmedRight (3.0f).withTrimmedBottom (4.0f);
+    notePlate (g, r);
+    float y = r.getY() + 2.5f + 0.5f * kValueRow;
+    for (const auto& reading : shown)
+    {
+        text (g, reading.name, { r.getX() + 8.0f, y }, kValueCap, Colour (0xff9be04a), Face::UiBold, Align::Left);
+        text (g, reading.value, { r.getRight() - 8.0f, y }, kValueCap, Colour (0xffe2e33c), Face::Ui, Align::Right);
+        y += kValueRow;
+    }
 }
 
 void Panel::DropHint::paint (Graphics& g)
@@ -37,8 +49,8 @@ void Panel::DropHint::paint (Graphics& g)
     juce::PathStrokeType (2.0f).createDashedStroke (dashed, outline, dashes, 2);
     g.setColour (Colour (0xff9be04a));
     g.fillPath (dashed);
-    text (g, say ("Solte aqui", "Drop here"), r.getCentre().translated (0.0f, -12.0f), 15.0f, Colour (0xff9be04a), Face::VectorBold);
-    text (g, say ("presets, soundbanks e Digiwaves, em arquivos, pastas ou ZIP", "presets, soundbanks and Digiwaves, as files, folders or ZIP"), r.getCentre().translated (0.0f, 12.0f), 7.4f, juce::Colours::white, Face::Vector);
+    text (g, say ("Solte aqui", "Drop here"), r.getCentre().translated (0.0f, -12.0f), 15.0f, Colour (0xff9be04a), Face::UiBold);
+    text (g, say ("presets, soundbanks e Digiwaves, em arquivos, pastas ou ZIP", "presets, soundbanks and Digiwaves, as files, folders or ZIP"), r.getCentre().translated (0.0f, 12.0f), 7.4f, juce::Colours::white, Face::Ui);
 }
 
 // ==================================================================== montagem
@@ -160,9 +172,6 @@ Panel::Panel (ES3Processor& p, ScaleRequest onScale) : Services (p), scaleReques
         add<VSlider> (P::env23 (e, P::EVel), x[5], Kind::FromBottom);
     }
 
-    // ---- controladores MIDI
-    for (int i = 0; i < es3::kNumCtrlSlots; ++i) add<Lcd> (P::CtrlA + i, ctrl (i), Align::Centre, true);
-
     // ---- faixa central
     vector = std::make_unique<VectorPage> (*this);
     router = std::make_unique<RouterPage> (*this);
@@ -172,20 +181,30 @@ Panel::Panel (ES3Processor& p, ScaleRequest onScale) : Services (p), scaleReques
     add<PageButtons> ([this] (bool showRouter) { setRouterPage (showRouter); });
     setRouterPage (processor.uiState().routerPage);
 
+    // ---- faixa de baixo: macros ou controladores MIDI
+    addAndMakeVisible (strip);
+    stripButtons = add<StripButtons>();
+    for (int i = 0; i < (int) std::size (kMacroSpots); ++i) macroControls.push_back (add<RingKnobControl> (kMacroSpots[i].param, macroKnob (i)));
+    for (int i = 0; i < es3::kNumCtrlSlots; ++i) midiControls.push_back (add<Lcd> (P::CtrlA + i, ctrl (i), Align::Centre, true));
+
     // ---- o que fica por cima
     advanced = std::make_unique<AdvancedPage> (*this);
     addChildComponent (*advanced);
+    addChildComponent (help);
+    help.setBounds (getLocalBounds());
     header = std::make_unique<Header> (*this, [this] { setAdvancedVisible (! advancedVisible()); });
     addAndMakeVisible (*header);
-    for (auto* c : std::initializer_list<juce::Component*> { &tagView, &tipView, &window, &dropHint }) addChildComponent (c);
-    window.setBounds (getLocalBounds());
-    dropHint.setBounds (getLocalBounds());
+    for (auto* c : std::initializer_list<juce::Component*> { &valueView, &tipView, &window, &dropHint }) addChildComponent (c);
+    window.onOpenOrClose = [this] { arrange(); };
+    stripChanged();
 
+    processor.presets().installFactory();                        // se a pasta nao puder ser gravada, o menu usa os de dentro do programa
     settingsSeen = settings->revision();
     presetsSeen = watcher->presetsRevision();
     wavesSeen = watcher->digiwavesRevision();
     foldersChanged();                                            // algo pode ter mudado enquanto a janela estava fechada
     refreshNow();
+    updates->look();
     startTimerHz (30);
 }
 
@@ -239,10 +258,13 @@ void Panel::tick (double seconds)
     router->refresh();
     advanced->refresh();
     header->refresh (advancedVisible());
+    learn();
+    announceUpdate();
+    arrange();
     const bool moving = animate (seconds, false);
     if (const int interval = moving ? 16 : 33; isTimerRunning() && getTimerInterval() != interval) startTimer (interval);
 
-    if (tagUntil > 0.0 && seconds > tagUntil) { tagUntil = 0.0; tagView.setVisible (false); }
+    if (valueUntil > 0.0 && seconds > valueUntil) { valueUntil = 0.0; valueView.setVisible (false); }
     updateTip (seconds);
 }
 
@@ -254,10 +276,13 @@ void Panel::settingsChanged()
     setDarkSkin (prefs.skin == Settings::Skin::Dark);
     lookAndFeel.update (prefs.topBar == Settings::TopBar::Modern);
     if (prefs.language != before.language) processor.presets().rescan();          // nomes das categorias de fabrica
+    if (prefs.basicWaves != before.basicWaves) foldersChanged();
     background.redraw();
     plate.redraw();
+    strip.redraw();
     header->redraw();
     advanced->redraw();
+    help.redraw();
     tipView.setVisible (false);
     repaint();
     if (auto* parent = getParentComponent()) parent->repaint();
@@ -280,9 +305,40 @@ void Panel::setRouterPage (bool showRouter)
     vector->setVisible (! showRouter);
 }
 
+void Panel::stripChanged()
+{
+    const auto s = processor.uiState();
+    strip.show (! s.midiStrip);
+    for (auto* c : macroControls) c->setVisible (! s.midiStrip);
+    for (auto* c : midiControls) c->setVisible (s.midiStrip);
+    arrange();
+}
+
+void Panel::arrange()
+{
+    const bool small = processor.uiState().macroOnly && ! advancedVisible() && ! help.isVisible() && ! window.isOpen();
+    if (small != compact)
+    {
+        compact = small;
+        const int dy = small ? kHeader - kStripTop : 0;
+        strip.setShift (dy);
+        stripButtons->setShift (dy);
+        for (const auto* some : { &macroControls, &midiControls }) for (auto* c : *some) c->setShift (dy);
+        editor.reset();
+        tipView.setVisible (false);
+        valueView.setVisible (false);
+        setSize (kWidth, small ? kHeader + kStripHeight : kHeight);
+        if (onLayout) onLayout();
+    }
+    window.setBounds (getLocalBounds());
+    dropHint.setBounds (getLocalBounds());
+}
+
 void Panel::setAdvancedVisible (bool b)
 {
     advanced->setVisible (b);
+    help.setVisible (false);
+    arrange();
     editor.reset();
     tipView.setVisible (false);
     advanced->refresh();
@@ -299,52 +355,95 @@ void Panel::filesDropped (const juce::StringArray& paths, int, int)
     juce::MessageManager::callAsync ([files, safe = juce::Component::SafePointer<Panel> (this)] { if (safe != nullptr) safe->actions.receive (files, true); });
 }
 
-// ==================================================================== janela de ajuda
-int Panel::tipKeyAt (Point p) const
+// Learn: o proximo controle MIDI que se mexer passa a ser o deste visor.
+void Panel::learn()
 {
-    if (window.isOpen()) return tip::None;
-    for (auto* c = const_cast<Panel*> (this)->getComponentAt (p); c != nullptr && c != this; c = c->getParentComponent())
-        if (const auto* source = dynamic_cast<const TipSource*> (c)) return source->tipAt (p);
-    return tip::None;
+    if (learning < 0 || processor.lastController() < 0) return;
+    const int param = learning;
+    learning = -1;
+    processor.aboutToChange (String (es3::spec (param).name));
+    auto& p = processor.param (param);
+    p.beginChangeGesture();
+    p.setFromUi ((float) processor.lastController());
+    p.endChangeGesture();
+    processor.clearLastController();
+    hideValue (0.0);
 }
+
+void Panel::showHelp (bool terms)
+{
+    editor.reset();
+    tipView.setVisible (false);
+    valueView.setVisible (false);
+    help.open (terms);
+    arrange();
+}
+
+void Panel::announceUpdate()
+{
+    if (! updates->waiting() || window.isOpen() || menusOpen > 0 || editor != nullptr || juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) return;
+    if (const auto version = updates->take(); version.isNotEmpty()) actions.newVersion (version);
+}
+
+// ==================================================================== janela de ajuda
+const TipSource* Panel::tipSourceAt (Point p) const
+{
+    if (window.isOpen()) return nullptr;
+    for (auto* c = const_cast<Panel*> (this)->getComponentAt (p); c != nullptr && c != this; c = c->getParentComponent())
+        if (const auto* source = dynamic_cast<const TipSource*> (c)) return source;
+    return nullptr;
+}
+
+int Panel::tipKeyAt (Point p) const { const auto* source = tipSourceAt (p); return source != nullptr ? source->tipAt (p) : (int) tip::None; }
 
 String Panel::tipValue (int key) const
 {
     if (key >= 0 && key < es3::kNumParams) { const auto& p = processor.param (key); return p.text (p.get()); }
+    if (key == tip::Undo) return processor.undoName();
+    if (key == tip::Redo) return processor.redoName();
     return {};
 }
 
+// A primeira dica espera o mouse parar um instante. Com ela a mostra, a do controle seguinte vem na hora, como no Serum.
 void Panel::updateTip (double seconds)
 {
-    constexpr double kDelay = 2.0;
+    constexpr double kDelay = 0.6, kWarm = 0.8;
     const auto mouse = mousePosition ? mousePosition() : getMouseXYRelative().toFloat();
-    const bool busy = juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown() || menusOpen > 0 || editor != nullptr || window.isOpen() || tagView.isVisible();
-    if (mouse.getDistanceFrom (mouseSeen) > 1.5f || busy || ! prefs.tips)
-    {
-        const bool sameThing = tipView.isVisible() && ! busy && prefs.tips && tipKeyAt (mouse) == tipView.key();
-        if (! sameThing) { tipView.setVisible (false); mouseStill = seconds; tipDone = false; }        // andar dentro do mesmo controle nao fecha a janela
-        mouseSeen = mouse;
-        return;
-    }
-    if (tipDone || seconds - mouseStill < kDelay) return;
-    tipDone = true;
-    if (! mousePosition)
+    if (mouse.getDistanceFrom (mouseSeen) > 1.5f) { mouseSeen = mouse; mouseStill = seconds; }
+
+    const auto* source = prefs.tips ? tipSourceAt (mouse) : nullptr;
+    if (source != nullptr && ! mousePosition)
     {
         // so com o mouse realmente sobre esta janela, e nao sobre outra que a cobre
         const auto* under = juce::Desktop::getInstance().getMainMouseSource().getComponentUnderMouse();
-        if (under == nullptr || (under != this && ! isParentOf (under))) return;
+        if (under == nullptr || (under != this && ! isParentOf (under))) source = nullptr;
     }
-    const int key = tipKeyAt (mouse);
-    if (key == tip::None) return;
+    const int key = source != nullptr ? source->tipAt (mouse) : (int) tip::None;
+    if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown() || menusOpen > 0 || editor != nullptr || window.isOpen() || valueView.isVisible() || compact)
+    {
+        tipView.setVisible (false);
+        tipRefused = key;
+        tipWarm = 0.0;
+        mouseStill = seconds;
+        return;
+    }
+    if (key != tipRefused) tipRefused = tip::None;
+    if (key == tip::None || key == tipRefused) { tipView.setVisible (false); return; }
+    if (tipView.key() == key) { tipView.update (tipValue (key)); tipWarm = seconds + kWarm; return; }        // andar dentro do mesmo controle nao fecha a janela
+    if (seconds > tipWarm && seconds - mouseStill < kDelay) { tipView.setVisible (false); return; }
+
     auto content = tipFor (key);
     if (key == tip::PresetName)
         if (const auto comment = processor.presets().currentComment(); comment.isNotEmpty()) content = { processor.presets().currentName(), comment };
-    tipView.show (key, content, mouse, tipValue (key));
+    auto control = source->tipArea (mouse);
+    if (control.isEmpty() || control.getHeight() > 120.0f) control = Rect (2.0f, 26.0f).withCentre (mouse);
+    tipView.show (key, content, control, tipValue (key));
+    tipWarm = seconds + kWarm;
 }
 
 // ==================================================================== Services
-void Panel::showTag (Point anchor, const String& s) { tagUntil = 0.0; tagView.show (anchor, s); }
-void Panel::hideTag()                               { tagUntil = clock + 0.45; }
+void Panel::showValue (Rect control, std::vector<Reading> readings) { valueUntil = 0.0; valueView.show (control, std::move (readings)); }
+void Panel::hideValue (double after)                                { valueUntil = clock + after + 1.0e-6; }
 
 void Panel::typeText (Rect area, const String& initial, std::function<bool (const String&)> accept)
 {
@@ -352,7 +451,7 @@ void Panel::typeText (Rect area, const String& initial, std::function<bool (cons
     editor = std::make_unique<juce::TextEditor>();
     const auto r = area.withSizeKeepingCentre (juce::jlimit (46.0f, 90.0f, area.getWidth() + 8.0f), 15.0f);
     editor->setBounds (r.getSmallestIntegerContainer().constrainedWithin (getLocalBounds()));
-    editor->setFont (font (Face::Vector, 6.6f));
+    editor->setFont (font (Face::Ui, 6.6f));
     editor->setJustification (juce::Justification::centred);
     editor->setIndents (2, 0);
     editor->setText (initial, juce::dontSendNotification);
@@ -380,9 +479,18 @@ juce::PopupMenu Panel::hostMenu (int param)
     return {};
 }
 
+int Panel::menuRows() const
+{
+    const float scale = juce::jmax (0.1f, juce::Component::getApproximateScaleFactorForComponent (this));
+    const auto* display = juce::Desktop::getInstance().getDisplays().getDisplayForRect (getScreenBounds());
+    const float height = display != nullptr ? (float) display->userBounds.getHeight() : 900.0f;
+    return juce::jmax (8, (int) ((height / scale - 34.0f) / (float) Look::rowHeight (Look::capFor (scale))));
+}
+
 void Panel::showMenu (juce::PopupMenu& m, const juce::PopupMenu::Options& options, std::function<void (int)> chosen)
 {
     tipView.setVisible (false);
+    lookAndFeel.setMenuScale (juce::Component::getApproximateScaleFactorForComponent (this));
     if (onMenu) { onMenu (m, std::move (chosen)); return; }
     m.setLookAndFeel (&lookAndFeel);
     ++menusOpen;

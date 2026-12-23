@@ -35,9 +35,9 @@ ES3Editor::ES3Editor (ES3Processor& p) : AudioProcessorEditor (p), processor (p)
     }
 
     setResizable (true, true);
-    getConstrainer()->setFixedAspectRatio ((double) ui::kWidth / baseHeight());
-    getConstrainer()->setSizeLimits (ui::kWidth / 2, baseHeight() / 2, ui::kWidth * 4, baseHeight() * 4);
+    layoutChanged();
     applyScale (scale);
+    panel->onLayout = [this] { const float now = (float) getWidth() / (float) ui::kWidth; layoutChanged(); applyScale (now); };
     if (auto* corner = resizableCorner.get()) corner->setLookAndFeel (&panel->getLookAndFeel());
     opened = true;
 }
@@ -65,6 +65,12 @@ void ES3Editor::paint (juce::Graphics& g)
 {
     g.fillAll (juce::Colour (0xff26343c));                   // so aparece na fracao de pixel que a escala pode deixar na borda
     translateOptions();
+}
+
+void ES3Editor::layoutChanged()
+{
+    getConstrainer()->setSizeLimits (ui::kWidth / 2, baseHeight() / 2, ui::kWidth * 4, baseHeight() * 4);
+    getConstrainer()->setFixedAspectRatio ((double) ui::kWidth / baseHeight());
 }
 
 void ES3Editor::applyScale (float s)
@@ -106,7 +112,7 @@ void ES3Editor::place()
     panel->setTransform (transform);
     if (keyboard != nullptr)
     {
-        keyboard->setBounds (0, ui::kHeight, ui::kWidth, kKeyboardHeight);
+        keyboard->setBounds (0, panel->getHeight(), ui::kWidth, kKeyboardHeight);
         keyboard->setTransform (transform);
     }
 }

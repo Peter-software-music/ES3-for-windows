@@ -16,35 +16,42 @@ public:
     void refresh (bool advancedOpen);                                   // chamada pelo relogio do painel
     void redraw() { backdrop.redraw(); repaint(); }                     // mudou a skin, a barra ou o idioma
     int tipAt (Point) const override;
+    Rect tipArea (Point p) const override                               { const int b = buttonAt (p); return b >= 0 ? areaOf ((Button) b) : Rect(); }
 
-    enum Button { Bypass, Previous, Next, Menu, Name, Compare, Copy, Paste, Side, View, Advanced, kButtons };
+    enum Button { Bypass, Previous, Next, Menu, Name, Compare, Copy, Paste, Undo, Redo, Side, View, Advanced, kButtons };
     Rect areaOf (Button) const;                                         // vazia quando a barra em uso nao tem o botao
-    void click (Button);
+    void click (Button, int arrow = 0);                                 // arrow: 1 = seta de cima, -1 = seta de baixo (Side Chain e View)
+    Rect arrowOf (Button, int arrow) const;
 
     void paintOverChildren (Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;
     void mouseMove (const juce::MouseEvent&) override;
     void mouseEnter (const juce::MouseEvent&) override;
-    void mouseExit (const juce::MouseEvent&) override                   { hover = -1; repaint(); }
+    void mouseExit (const juce::MouseEvent&) override                   { hover = -1; hoverArrow = 0; repaint(); }
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
 
 private:
     void paintBackdrop (Graphics&);
     void paintClassic (Graphics&);
     void paintModern (Graphics&);
+    void arrows (Graphics&, Button, Colour, Colour over) const;
+    String sideName() const;
     juce::PopupMenu::Options options (Rect) const;
     int buttonAt (Point) const;
+    int arrowAt (Point) const;
 
     struct State
     {
         String name;
-        bool modern = false, dark = false, english = false, bypassed = false, side = false, advanced = false, edited = false, comparing = false, canPaste = false;
+        bool modern = false, dark = false, english = false, bypassed = false, side = false, advanced = false, edited = false, comparing = false, canPaste = false, canUndo = false, canRedo = false;
         int size = 100;
         bool operator== (const State&) const = default;
     };
     State now;
     bool canPaste = false;
-    int hover = -1;
+    int hover = -1, hoverArrow = 0;
+    // Mudar o tamanho da janela tira a seta de baixo do mouse. Cliques seguidos no mesmo ponto da tela continuam valendo.
+    struct { Button button = View; int arrow = 0; Point where; juce::uint32 time = 0; } lastArrow;
     float wheel = 0.0f;
     Services& services;
     std::function<void()> toggleAdvanced;

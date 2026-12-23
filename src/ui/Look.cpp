@@ -25,7 +25,7 @@ void Look::update (bool modernMenus)
         barTop = Colour (0xff4f8ea3); barLow = Colour (0xff2b6478); barInk = juce::Colours::white;
     }
 
-    setDefaultSansSerifTypeface (font (Face::Vector, 8.0f).getTypefacePtr());
+    setDefaultSansSerifTypeface (font (Face::Ui, 8.0f).getTypefacePtr());
     setColour (juce::TextEditor::backgroundColourId, col::lcdBack);
     setColour (juce::TextEditor::textColourId, col::lcdText);
     setColour (juce::TextEditor::highlightColourId, Colour (0xff2c5a4a));
@@ -42,13 +42,6 @@ void Look::update (bool modernMenus)
 }
 
 // ==================================================================== menus
-float Look::cap (const PopupMenu::Options& options)
-{
-    const auto* target = options.getTargetComponent();
-    const float scale = target != nullptr ? juce::Component::getApproximateScaleFactorForComponent (target) : 1.0f;
-    return 8.4f * juce::jlimit (0.55f, 1.35f, std::pow (juce::jmax (0.3f, scale), -0.55f));
-}
-
 void Look::drawPopupMenuBackgroundWithOptions (Graphics& g, int w, int h, const PopupMenu::Options&)
 {
     const Pixels px (g);
@@ -65,19 +58,18 @@ void Look::brushed (Graphics& g, int w, int h)
     g.fillRect (0, 0, w, h);
 }
 
-void Look::getIdealPopupMenuItemSizeWithOptions (const String& s, bool separator, int standardHeight, int& w, int& h, const PopupMenu::Options& options)
+void Look::getIdealPopupMenuItemSizeWithOptions (const String& s, bool separator, int standardHeight, int& w, int& h, const PopupMenu::Options&)
 {
-    const float c = cap (options);
-    if (separator) { w = 40; h = juce::roundToInt (0.95f * c); return; }
-    w = juce::roundToInt (textWidth (s, c, face()) * 1.03f + 5.0f * c);
-    h = standardHeight > 0 ? standardHeight : juce::roundToInt (c * (modern ? 1.95f : 2.1f));
+    if (separator) { w = 40; h = juce::roundToInt (0.95f * cap); return; }
+    w = juce::roundToInt (textWidth (s, cap, Face::Ui) * 1.03f + 5.0f * cap);
+    h = standardHeight > 0 ? standardHeight : rowHeight (cap);
 }
 
-void Look::drawPopupMenuItemWithOptions (Graphics& g, const juce::Rectangle<int>& area, bool highlighted, const PopupMenu::Item& item, const PopupMenu::Options& options)
+void Look::drawPopupMenuItemWithOptions (Graphics& g, const juce::Rectangle<int>& area, bool highlighted, const PopupMenu::Item& item, const PopupMenu::Options&)
 {
     const Pixels px (g);
     const auto r = area.toFloat();
-    const float c = cap (options), one = px.line (1.0f), y = r.getCentreY();
+    const float c = cap, one = px.line (1.0f), y = r.getCentreY();
     if (item.isSeparator)
     {
         g.setColour (line);
@@ -106,9 +98,9 @@ void Look::drawPopupMenuItemWithOptions (Graphics& g, const juce::Rectangle<int>
         t.addTriangle (x, y - k, x, y + k, x + 1.35f * k, y);
         g.fillPath (t);
     }
-    text (g, item.text, { r.getX() + 2.0f * c, y }, c, colour, face(), Align::Left, 0.0f, r.getWidth() - (item.subMenu != nullptr ? 3.8f : 2.6f) * c);
+    text (g, item.text, { r.getX() + 2.0f * c, y }, c, colour, Face::Ui, Align::Left, 0.0f, r.getWidth() - (item.subMenu != nullptr ? 3.8f : 2.6f) * c);
     if (item.shortcutKeyDescription.isNotEmpty())
-        text (g, item.shortcutKeyDescription, { r.getRight() - 1.2f * c, y }, 0.85f * c, colour.withMultipliedAlpha (0.7f), face(), Align::Right);
+        text (g, item.shortcutKeyDescription, { r.getRight() - 1.2f * c, y }, 0.85f * c, colour.withMultipliedAlpha (0.7f), Face::Ui, Align::Right);
 }
 
 void Look::getIdealPopupMenuSectionHeaderSizeWithOptions (const String& s, int standardHeight, int& w, int& h, const PopupMenu::Options& options)
@@ -116,16 +108,18 @@ void Look::getIdealPopupMenuSectionHeaderSizeWithOptions (const String& s, int s
     getIdealPopupMenuItemSizeWithOptions (s, false, standardHeight, w, h, options);
 }
 
-void Look::drawPopupMenuSectionHeaderWithOptions (Graphics& g, const juce::Rectangle<int>& area, const String& s, const PopupMenu::Options& options)
+void Look::drawPopupMenuSectionHeaderWithOptions (Graphics& g, const juce::Rectangle<int>& area, const String& s, const PopupMenu::Options&)
 {
     const auto r = area.toFloat();
-    const float c = cap (options);
-    text (g, s, { r.getX() + 0.9f * c, r.getCentreY() }, 0.92f * c, modern ? Colour (0xff9a9aa0) : ink.withMultipliedAlpha (0.62f), Face::VectorBold, Align::Left, 0.0f, r.getWidth() - 1.6f * c);
+    text (g, s, { r.getX() + 0.9f * cap, r.getCentreY() }, 0.92f * cap, modern ? Colour (0xff9a9aa0) : ink.withMultipliedAlpha (0.62f), Face::UiBold, Align::Left, 0.0f, r.getWidth() - 1.6f * cap);
 }
 
+// O JUCE desenha esta seta por cima do menu inteiro: so a tarja dela pode ser pintada, ou o texto dos itens some.
 void Look::drawPopupMenuUpDownArrowWithOptions (Graphics& g, int w, int h, bool up, const PopupMenu::Options&)
 {
-    g.fillAll (paper);
+    const float one = Pixels (g).line (1.0f);
+    g.setColour (paper.withAlpha (1.0f));
+    g.fillRect (Rect (one, up ? one : 0.0f, (float) w - 2.0f * one, (float) h - one));
     const float x = 0.5f * (float) w, y = 0.5f * (float) h, k = up ? -3.0f : 3.0f;
     juce::Path t;
     t.addTriangle (x - 5.0f, y - k, x + 5.0f, y - k, x, y + k);

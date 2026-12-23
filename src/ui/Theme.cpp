@@ -110,7 +110,7 @@ namespace
 struct Faces
 {
     struct Entry { std::unique_ptr<FontFile> file; juce::Typeface::Ptr typeface; float heightPerCap = 2.0f; };
-    std::array<Entry, 6> face;
+    std::array<Entry, 8> face;
 
     Faces()
     {
@@ -120,6 +120,8 @@ struct Faces
         load (Face::Lcd, ES3Assets::ShareTechRegular_ttf, ES3Assets::ShareTechRegular_ttfSize);
         load (Face::Vector, ES3Assets::Vera_ttf, ES3Assets::Vera_ttfSize);
         load (Face::VectorBold, ES3Assets::VeraBd_ttf, ES3Assets::VeraBd_ttfSize);
+        load (Face::Ui, ES3Assets::InterMedium_ttf, ES3Assets::InterMedium_ttfSize);
+        load (Face::UiBold, ES3Assets::InterSemiBold_ttf, ES3Assets::InterSemiBold_ttfSize);
     }
 
     void load (Face f, const char* data, int size)
@@ -210,6 +212,13 @@ float paragraph (Graphics& g, const String& s, Rect area, float cap, float lineH
         if (line.isEmpty()) y += 0.55f * lineHeight; else write (line);          // linha vazia: meio espaco
     }
     return y - area.getY() - 0.5f * lineHeight;
+}
+
+float paragraphHeight (const String& s, float width, float cap, float lineHeight, Face f)
+{
+    juce::Image dummy (juce::Image::ARGB, 1, 1, true, juce::SoftwareImageType());
+    Graphics g (dummy);
+    return paragraph (g, s, { 0, 0, width, 0 }, cap, lineHeight, {}, f, false) + lineHeight;
 }
 
 // ==================================================================== formas basicas
@@ -313,12 +322,15 @@ void cone (Paint& p, float x, float y, float outer, float top)
     if (r < top) p.over (0.665f - 0.0032f * (x + y), 1.0f);
 }
 
+// Nos macros o botao tem metade do tamanho: o sulco e a sombra encolhem junto; aros e contornos continuam com um pixel.
+float ringScale (float size) { return size < 14.0f ? size / 19.5f : 1.0f; }
+
 // ---- aro e sulco. size = raio do sulco
 Paint ringBody (float x, float y, float size)
 {
     Paint p;
-    const float r = std::sqrt (x * x + y * y), c = facing (x, y, r);
-    p.over (0x000000u, 0.34f * castShadow (x, y, size * 0.66f, size + 10.0f) * smooth (size - 1.0f, size + 1.0f, r));       // sombra na chapa
+    const float r = std::sqrt (x * x + y * y), c = facing (x, y, r), scale = ringScale (size);
+    p.over (0x000000u, 0.34f * castShadow (x, y, size * 0.66f, size + 10.0f * scale) * smooth (size - 1.0f, size + 1.0f, r));       // sombra na chapa
     if (r < size + 1.5f)
     {
         p.over (dark ? 0x05090du : 0x3e7287u, juce::jlimit (0.0f, 1.0f, 0.30f + 0.85f * c) * (r > size + 0.5f ? 1.0f : 0.0f));                 // contorno do lado da luz
@@ -328,7 +340,7 @@ Paint ringBody (float x, float y, float size)
     p.over (0.955f - 0.05f * (1.0f - c), 1.0f);                                          // aro branco
     if (r > size - 0.9f) return p;
     static const std::pair<float, float> groove[] = { { 0.0f, 0.70f }, { 1.2f, 0.73f }, { 2.3f, 0.61f }, { 3.2f, 0.545f }, { 4.6f, 0.575f }, { 6.0f, 0.665f }, { 8.0f, 0.70f } };
-    const float d = size - 0.9f - r;
+    const float d = (size - 0.9f - r) / scale;
     size_t i = 0;
     while (i + 2 < std::size (groove) && groove[i + 1].first <= d) ++i;
     const float u = juce::jlimit (0.0f, 1.0f, (d - groove[i].first) / (groove[i + 1].first - groove[i].first));
@@ -341,7 +353,7 @@ Paint ringCap (float x, float y, float size)
 {
     Paint p;
     const float outer = size * 0.655f, top = size * (size > 21.0f ? 0.425f : 0.385f), r = std::sqrt (x * x + y * y);
-    if (r < size - 0.9f) p.over (0x04080bu, 0.94f * castShadow (x, y, outer, size + 9.0f));
+    if (r < size - 0.9f) p.over (0x04080bu, 0.94f * castShadow (x, y, outer, size + 9.0f * ringScale (size)));
     p.over (0x10181cu, 0.30f * (1.0f - smooth (outer, outer + 1.6f, r)));                // contato do cone com o sulco
     cone (p, x, y, outer, top);
     return p;
@@ -566,7 +578,10 @@ void ringKnobValue (Graphics& g, const RingKnob& k, float degrees)
     const auto c = px (k.centre);
     const float r = k.radius;
     if (std::fabs (degrees - k.arcFrom) > 0.4f)
-        arc (g, c, r - 4.5f, std::min (k.arcFrom, degrees), std::max (k.arcFrom, degrees), px.line (2.4f), look().value);
+    {
+        const bool small = r < 14.0f;
+        arc (g, c, r - (small ? 2.15f : 4.5f), std::min (k.arcFrom, degrees), std::max (k.arcFrom, degrees), px.line (small ? 1.7f : 2.4f), look().value);
+    }
     if (k.closed > 0.0f) shutters (g, c, r - 0.9f, 0.70f * r, k.closed);
 
     sprite (g, Part::RingCap, c, r, 1.0f, ringCap);
@@ -678,7 +693,7 @@ void bevelButton (Graphics& g, Rect area, const String& caption, bool lit, bool 
     g.setColour (juce::Colours::white.withAlpha (darkSkin() ? 0.16f : 0.42f));
     g.fillRect (in.withHeight (one).reduced (1.6f, 0.0f));
     const auto colour = lit ? Colour (0xff10181c) : ink (0xff0f171b);
-    text (g, caption, r.getCentre(), 6.0f, colour.withMultipliedAlpha (enabled ? 1.0f : 0.38f), Face::VectorBold, Align::Centre, 0.0f, r.getWidth() - 6.0f);
+    text (g, caption, r.getCentre(), 6.0f, colour.withMultipliedAlpha (enabled ? 1.0f : 0.38f), Face::UiBold, Align::Centre, 0.0f, r.getWidth() - 6.0f);
 }
 
 void raisedPlate (Graphics& g, Rect area, float corner)
@@ -699,6 +714,33 @@ void raisedPlate (Graphics& g, Rect area, float corner)
     plate.addColour (0.35, metal (0xffc2ced2));
     g.setGradientFill (plate);
     g.fillRoundedRectangle (r.reduced (2.0f * one), corner - 2.0f * one);
+}
+
+void card (Graphics& g, Rect r, const String& title)
+{
+    const Pixels px (g);
+    const auto area = px (r);
+    const float one = px.line (1.0f);
+    g.setColour (metal (0xfff6f9fa).withAlpha (0.8f));
+    g.fillRoundedRectangle (area.translated (0.0f, one), 6.0f);
+    g.setColour (metal (0xff7b969f));
+    g.fillRoundedRectangle (area, 6.0f);
+    g.setGradientFill (ColourGradient (metal (0xffc9d5d9), 0, area.getY(), metal (0xffb1c1c7), 0, area.getBottom(), false));
+    g.fillRoundedRectangle (area.reduced (one), 6.0f - one);
+    text (g, title, { r.getX() + 14.0f, r.getY() + 14.0f }, 9.0f, ink (0xff10262f), Face::Heavy, Align::Left);
+    g.setColour (metal (0xff7b969f));
+    g.fillRect (px (Rect (r.getX() + 14.0f, r.getY() + 23.0f, r.getWidth() - 28.0f, one)));
+}
+
+void notePlate (Graphics& g, Rect r)
+{
+    const float one = Pixels (g).line (1.0f);
+    g.setColour (juce::Colours::black.withAlpha (0.22f));
+    g.fillRoundedRectangle (r.translated (1.6f, 2.4f), 4.0f);
+    g.setColour (Colour (0xff2f93ab));
+    g.fillRoundedRectangle (r, 4.0f);
+    g.setGradientFill (ColourGradient (Colour (0xff06303f), 0, r.getY(), Colour (0xff021924), 0, r.getBottom(), false));
+    g.fillRoundedRectangle (r.reduced (one), 3.4f);
 }
 
 // ==================================================================== icones

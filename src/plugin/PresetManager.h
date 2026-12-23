@@ -1,9 +1,13 @@
-// Presets de fabrica (incorporados) e do usuario. O menu do usuario espelha a pasta Documentos\ES3\Presets: cada pasta
-// e uma aba, e o que muda no Explorador de Arquivos muda no menu, inclusive arquivos .es3bank e .pst deixados ali.
-// Usado no thread da interface.
+// Presets do usuario e de fabrica. O menu espelha a pasta Documentos\ES3\Presets: cada pasta e uma aba, e o que muda no
+// Explorador de Arquivos muda no menu, inclusive arquivos .es3bank e .pst deixados ali. Usado no thread da interface.
+//
+// Os presets de fabrica vem dentro do programa e sao gravados uma vez nessa pasta, como arquivos comuns: podem ser
+// editados, renomeados, movidos e apagados, e nada volta sozinho. Se a pasta nao puder ser gravada, o menu usa os de dentro.
 //
 // Um "soundbank" e uma pasta de presets. Exportado, vira um unico arquivo .es3bank; importado, volta a ser uma pasta.
 #pragma once
+
+#include <map>
 
 #include <juce_core/juce_core.h>
 
@@ -20,8 +24,9 @@ public:
         juce::String name;                  // como aparece no menu (nos de fabrica, no idioma atual)
         juce::String location;              // identifica o preset entre sessoes: "ES2/Solos/Som.es3", "Banco.es3bank/12"
         bool factory = false;
-        juce::File file;                    // vazio nos de fabrica
+        juce::File file;                    // vazio nos que vem de dentro do programa
         int inBank = -1;                    // posicao na lista de fabrica ou dentro de um .es3bank
+        int original = -1;                  // preset de fabrica que continua com o nome e a pasta originais
     };
     struct Folder                           // uma aba do menu
     {
@@ -34,7 +39,7 @@ public:
 
     void rescan();
     const std::vector<Entry>& entries() const { return list; }           // na ordem do menu: e a ordem das setas
-    const Folder& factory() const             { return factoryRoot; }
+    const Folder& factory() const             { return factoryRoot; }    // vazia se o usuario apagou, moveu ou renomeou tudo
     const Folder& user() const                { return userRoot; }
     int currentIndex() const;                 // -1 se o som atual nao veio da lista
     juce::String currentName() const;         // no idioma atual
@@ -46,6 +51,14 @@ public:
     juce::File currentFile() const;           // arquivo do usuario de onde veio o som atual, ou vazio
     void step (int direction);                // proximo / anterior, dando a volta no fim
     void reset();                             // som inicial
+
+    // Grava os presets de fabrica que ainda nao foram entregues a esta pasta. Os que o usuario apagou ou mudou de lugar nao
+    // voltam, a nao ser com restore = true, que tambem desfaz as alteracoes feitas neles.
+    juce::Result installFactory (bool restore = false, int* written = nullptr);
+
+    // ---- preset padrao: o som com que cada ES3 novo comeca
+    juce::File defaultFile() const;
+    juce::Result saveAsDefault();
 
     juce::String copySound() const;           // o som inteiro como texto, para a area de transferencia
     juce::Result pasteSound (const juce::String&);
@@ -76,6 +89,9 @@ public:
 
 private:
     void apply (const es3::Preset&, const juce::String& name, const juce::String& category, bool factory, const juce::String& location);
+    void start();                                                          // preset padrao ou som inicial
+    const es3::Preset* originalOf (const juce::String& location) const;
+    void scanFactory (const juce::File&, const juce::String& path, Folder&);
     void add (const ImportSource&, const ImportSource::Item&, const juce::String& folder, ImportSummary&);
     void addPresets (const juce::MemoryBlock&, const juce::String& what, const juce::String& folder, const juce::String& stem, bool isBank, ImportSummary&);
     void addPst (const juce::MemoryBlock&, const juce::String& what, const juce::String& folder, const juce::String& stem, ImportSummary&);
@@ -83,9 +99,12 @@ private:
     void scanBank (const juce::File&, const juce::String& path, Folder&);
     const std::vector<es3::Preset>& bankFile (const juce::File&);
     es3::Preset currentPreset (const juce::String& name, const juce::String& category) const;
+    juce::File factoryRecord() const;
+    std::map<juce::String, juce::String> delivered() const;                // o que esta pasta ja recebeu: nome -> resumo do conteudo
 
     ES3Processor& processor;
     std::vector<es3::Preset> factoryPresets;
+    std::map<juce::String, int> originals;                                 // "categoria/nome", nos dois idiomas -> posicao em factoryPresets
     std::vector<Entry> list;
     Folder factoryRoot, userRoot;
     struct BankFile { juce::File file; juce::Time time; juce::int64 size = 0; std::vector<es3::Preset> presets; };

@@ -14,7 +14,8 @@ void StillLayer::paint (Graphics& g)
     const Pixels px (g);
     const auto origin = getPosition().toFloat();
     g.addTransform (juce::AffineTransform::translation (-origin.x, -origin.y));       // daqui em diante, coordenadas do painel
-    if (! still) { render (g); return; }
+    const auto moved = juce::AffineTransform::translation (0.0f, px ((float) shift));  // sempre um numero inteiro de pixels
+    if (! still) { g.addTransform (moved); render (g); return; }
 
     const bool sameLook = image.isValid() && imageDark == darkSkin();
     if (! sameLook || std::fabs (px.k - imageScale) > 0.0001f)
@@ -35,6 +36,7 @@ void StillLayer::paint (Graphics& g)
         {
             Graphics ig (fresh);
             ig.addTransform (juce::AffineTransform::scale (px.k).translated ((float) -corner.x, (float) -corner.y));
+            ig.addTransform (moved);
             render (ig);
         }
         image = juce::NativeImageType().convert (fresh);
@@ -583,15 +585,20 @@ void centreMark (Graphics& g, float slotX, const char* s, bool infinity)
 }
 }
 
+void stripMetal (Graphics& g)
+{
+    vertical (g, { { 483, m (0xff88a5ab) }, { 495, m (0xff7c9ca4) }, { 514, m (0xff6d8b96) } });
+    g.fillRect (Pixels (g) (Rect (0, 483, 700, 31)));
+    brushed (g, Rect (0, 361, 700, 153), 0.060f, 37);
+}
+
 void Background::lower (Graphics& g)
 {
     const Pixels px (g);
     const float one = px.line (1.0f);
     vertical (g, { { 361, m (0xffd5dee1) }, { 372, m (0xffcad4d8) }, { 400, m (0xffb7c5ca) }, { 425, m (0xff9db0b7) }, { 450, m (0xff86a1a9) }, { 483, m (0xff6e8c97) } });
     g.fillRect (px (Rect (0, 361, 700, 122)));
-    vertical (g, { { 483, m (0xff88a5ab) }, { 495, m (0xff7c9ca4) }, { 514, m (0xff6d8b96) } });
-    g.fillRect (px (Rect (0, 483, 700, 31)));
-    brushed (g, Rect (0, 361, 700, 153), 0.060f, 37);
+    brushed (g, Rect (0, 361, 700, 122), 0.060f, 37);                                       // abaixo de 483 fica a faixa dos macros
     g.setColour (Colour (0xff0b2029));                      g.fillRect (px (Rect (0, 360, 700, 1)));
     g.setColour (glow (0.7f));                              g.fillRect (Rect (0, px (361.0f), 700, one));
     g.setColour (m (0xff3d636d));                           g.fillRect (Rect (0, px (482.0f), 700, one));
@@ -653,15 +660,6 @@ void Background::lower (Graphics& g)
     }
     menuArrow (g, place::env1Arrow);
     lcd (g, place::env1Mode);
-
-    // ---- controladores MIDI
-    text (g, "MIDI Controller Assignments", { 12.0f, 504.0f }, 7.0f, ink (0xff10262f), Face::Label, Align::Left);
-    for (int i = 0; i < 6; ++i)
-    {
-        text (g, "Ctrl " + String::charToString ((juce::juce_wchar) ('A' + i)), { place::ctrl (i).getCentreX() - 5.0f, 492.0f }, 7.0f, ink (0xff10262f), Face::Label);
-        menuArrow (g, place::ctrlArrow (i));
-        lcd (g, place::ctrl (i));
-    }
 }
 
 } // namespace ui

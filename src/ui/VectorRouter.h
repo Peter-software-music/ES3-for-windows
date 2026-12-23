@@ -58,7 +58,7 @@ protected:
     bool showsOwnValue() const override { return true; }
 
 private:
-    void intensityTag (int p, Point);
+    void showIntensity (int p);
     bool both = false; int slotBoth = 0; float a0 = 0, b0 = 0;
 };
 

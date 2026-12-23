@@ -123,7 +123,7 @@ void ES3Processor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuf
 
     // a entrada auxiliar ocupa os mesmos canais da saida: copia antes de escrever
     const float* side[2] { nullptr, nullptr };
-    if (const auto input = getBusBuffer (buffer, true, 0); input.getNumChannels() > 0 && total <= sideChain.getNumSamples())
+    if (const auto input = getBusBuffer (buffer, true, 0); input.getNumChannels() > 0 && total <= sideChain.getNumSamples() && sideChainWanted())
         for (int c = 0; c < 2; ++c)
         {
             sideChain.copyFrom (c, 0, input, juce::jmin (c, input.getNumChannels() - 1), 0, total);
@@ -232,6 +232,11 @@ void ES3Processor::setQuality (es3::Quality q)
 {
     if (chosenQuality.exchange (q) == q) return;
     updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));      // o projeto tem algo novo a salvar
+}
+
+void ES3Processor::setSideChainWanted (bool b)
+{
+    if (listenToSideChain.exchange (b) != b) updateHostDisplay (juce::AudioProcessorListener::ChangeDetails().withNonParameterStateChanged (true));
 }
 
 // ==================================================================== Digiwaves
@@ -385,6 +390,87 @@ void ES3Processor::compare()
     setSound (next.patch, next.waves);
 }
 
+// ==================================================================== desfazer e refazer
+ES3Processor::Step ES3Processor::stepNow (const juce::String& what) const
+{
+    Step s;
+    {
+        const juce::ScopedLock l (waveLock);
+        s.sound = soundNow();
+        s.loaded = loaded;
+        if (other != nullptr) s.other = std::make_shared<const Sound> (*other);
+        s.comparing = comparing;
+    }
+    s.info = presetInfo();
+    s.what = what;
+    return s;
+}
+
+void ES3Processor::restore (const Step& s)
+{
+    setSound (s.sound.patch, s.sound.waves);
+    setPresetInfo (s.info);
+    const juce::ScopedLock l (waveLock);
+    loaded = s.loaded;
+    other = s.other != nullptr ? std::make_unique<Sound> (*s.other) : nullptr;
+    comparing = s.comparing;
+}
+
+int ES3Processor::nextUndo() const
+{
+    const auto now = soundNow();
+    const auto info = presetInfo();
+    for (int i = (int) undoSteps.size(); --i >= 0;)
+        if (const auto& s = undoSteps[(size_t) i]; differ (s.sound, now) || s.info.name != info.name || s.info.location != info.location) return i;
+    return -1;
+}
+
+void ES3Processor::aboutToChange (const juce::String& what, int joinWith)
+{
+    if (groupDepth > 0) return;
+    const auto time = juce::Time::getMillisecondCounter();
+    const bool same = joinWith >= 0 && joinWith == joined && time - joinedAt < 900 && ! undoSteps.empty();
+    joined = joinWith;
+    joinedAt = time;
+    if (same) return;
+    undoSteps.resize ((size_t) (nextUndo() + 1));              // gestos que nao mudaram nada
+    if (canRedo()) redoInDoubt = true; else redoSteps.clear();
+    undoSteps.push_back (stepNow (what));
+    if (undoSteps.size() > 200) undoSteps.erase (undoSteps.begin());
+}
+
+bool ES3Processor::canRedo() const
+{
+    return ! redoSteps.empty() && (! redoInDoubt || (! undoSteps.empty() && ! differ (undoSteps.back().sound, soundNow())));
+}
+
+juce::String ES3Processor::undoName() const { const int i = nextUndo(); return i >= 0 ? undoSteps[(size_t) i].what : juce::String(); }
+
+void ES3Processor::undo()
+{
+    const int i = nextUndo();
+    if (i < 0) return;
+    if (! canRedo()) redoSteps.clear();
+    const auto step = undoSteps[(size_t) i];
+    undoSteps.resize ((size_t) i);
+    redoSteps.push_back (stepNow (step.what));
+    redoInDoubt = false;
+    joined = -1;
+    restore (step);
+}
+
+void ES3Processor::redo()
+{
+    if (! canRedo()) return;
+    const auto step = redoSteps.back();
+    redoSteps.pop_back();
+    undoSteps.resize ((size_t) (nextUndo() + 1));
+    undoSteps.push_back (stepNow (step.what));
+    redoInDoubt = false;
+    joined = -1;
+    restore (step);
+}
+
 // ==================================================================== estado
 void ES3Processor::write (juce::XmlElement& xml, const Sound& s)
 {
@@ -419,6 +505,7 @@ void ES3Processor::getStateInformation (juce::MemoryBlock& dest)
     juce::XmlElement xml ("ES3");
     xml.setAttribute ("version", kStateVersion);
     xml.setAttribute ("quality", (int) quality());
+    xml.setAttribute ("side_chain", sideChainWanted());
     {
         const juce::ScopedLock l (waveLock);
         write (xml, soundNow());
@@ -451,6 +538,8 @@ void ES3Processor::getStateInformation (juce::MemoryBlock& dest)
     u->setAttribute ("router", view.routerPage);
     u->setAttribute ("rnd_group", view.rndGroup);
     u->setAttribute ("rnd_amount", view.rndAmount);
+    u->setAttribute ("midi_strip", view.midiStrip);
+    u->setAttribute ("macro_only", view.macroOnly);
     copyXmlToBinary (xml, dest);
 }
 
@@ -475,7 +564,9 @@ void ES3Processor::setStateInformation (const void* data, int size)
     setPresetInfo (std::move (preset));
     const auto sound = read (*xml, version);
     setSound (sound.patch, sound.waves);
+    forgetHistory();
     chosenQuality = (es3::Quality) juce::jlimit (0, 2, xml->getIntAttribute ("quality", (int) es3::Quality::Default));
+    listenToSideChain = xml->getBoolAttribute ("side_chain", true);
     markAsLoaded();
     if (const auto* second = xml->getChildByName ("compare"))
     {
@@ -489,7 +580,8 @@ void ES3Processor::setStateInformation (const void* data, int size)
     {
         const UiState d;
         setUiState ({ juce::jlimit (0.0f, 4.0f, (float) u->getDoubleAttribute ("scale", d.scale)), u->getBoolAttribute ("router", d.routerPage),
-                      u->getIntAttribute ("rnd_group", d.rndGroup), juce::jlimit (0.0f, 1.0f, (float) u->getDoubleAttribute ("rnd_amount", d.rndAmount)) });
+                      u->getIntAttribute ("rnd_group", d.rndGroup), juce::jlimit (0.0f, 1.0f, (float) u->getDoubleAttribute ("rnd_amount", d.rndAmount)),
+                      u->getBoolAttribute ("midi_strip", d.midiStrip), u->getBoolAttribute ("macro_only", d.macroOnly) });
     }
 }
 

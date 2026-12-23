@@ -33,6 +33,7 @@ int main (int argc, char* argv[])
     const auto own = juce::File::createTempFile ("es3-testes");
     Settings::setFile (own.getChildFile ("Preferencias.xml"));
     userfolder::setRoot (own.getChildFile ("ES3"));
+    UpdateNotice::source() = [] { return juce::String(); };          // nenhum teste usa a internet
     int result = 0;
     {
         const WithSettings inPortuguese ([] (Settings::Values& v) { v.language = Settings::LanguageChoice::Portuguese; });
@@ -374,6 +375,7 @@ TEST_CASE ("Varias instancias ao mesmo tempo sao independentes", "[plugin][estab
 
 TEST_CASE ("Todos os presets de fabrica carregam e soam", "[plugin][presets]")
 {
+    OwnFolder own;                                                   // vazia: a lista mostra os de dentro do programa
     Host h (44100.0, 512);
     const auto& list = h.p.presets().entries();
     int factory = 0;

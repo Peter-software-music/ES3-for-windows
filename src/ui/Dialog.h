@@ -18,7 +18,7 @@ public:
     void ask (const String& title, const String& text, std::vector<Choice>);           // a primeira opcao e a principal (Enter)
     // accept devolve um aviso (vazio = tudo certo, e a janela fecha)
     void type (const String& title, const String& text, const String& initial, const String& confirm, std::function<String (const String&)> accept);
-    void about();
+    void about (std::vector<Choice>);
     void close();
 
     bool isOpen() const { return isVisible(); }
@@ -26,6 +26,7 @@ public:
     const String& shownText() const { return body; }
     juce::TextEditor* field() const { return editor.get(); }
     void press (int button);
+    std::function<void()> onOpenOrClose;                    // o painel abre espaco para a janela, se estiver reduzido
 
     void paint (Graphics&) override;
     void mouseDown (const juce::MouseEvent&) override;

@@ -17,12 +17,6 @@ void triangle (Graphics& g, Point c, float size, float degrees, Colour colour)
     g.fillPath (p, juce::AffineTransform::rotation (juce::degreesToRadians (degrees)).translated (c.x, c.y));
 }
 
-void upDown (Graphics& g, Point c, Colour colour)
-{
-    triangle (g, c.translated (0.0f, -2.7f), 2.3f, 180.0f, colour);
-    triangle (g, c.translated (0.0f, 2.7f), 2.3f, 0.0f, colour);
-}
-
 void modernBox (Graphics& g, Rect area, Colour fill, float corner, bool lit = false)
 {
     const Pixels px (g);
@@ -49,12 +43,12 @@ Rect Header::areaOf (Button b) const
         {
             case Bypass:   return { 32, 4, 46, 14 };
             case Compare:  return { 82, 4, 52, 14 };
+            case Advanced: return { 138, 4, 62, 14 };
             case Previous: return { 32, 21, 14, 14 };
             case Next:     return { 47, 21, 14, 14 };
             case Menu:     return { 62, 21, 16, 14 };
             case Name:     return { 82, 21, 150, 14 };
-            case Advanced: return { 242, 12, 66, 15 };
-            case Side:     return { 318, 21, 80, 14 };
+            case Side:     return { 607, 12, 82, 14 };
             default:       return {};
         }
     switch (b)
@@ -67,9 +61,11 @@ Rect Header::areaOf (Button b) const
         case Compare:  return { 141, 22, 66, 14 };
         case Copy:     return { 217, 22, 51, 14 };
         case Paste:    return { 269, 22, 53, 14 };
+        case Undo:     return { 332, 22, 51, 14 };
+        case Redo:     return { 384, 22, 51, 14 };
+        case Advanced: return { 332, 4, 103, 15 };
         case Side:     return { 575, 4, 108, 15 };
         case View:     return { 575, 22, 62, 14 };
-        case Advanced: return { 436, 13, 66, 15 };
         default:       return {};
     }
 }
@@ -78,6 +74,20 @@ int Header::buttonAt (Point p) const
 {
     for (int b = 0; b < kButtons; ++b) if (areaOf ((Button) b).contains (p)) return b;
     return -1;
+}
+
+Rect Header::arrowOf (Button b, int arrow) const
+{
+    const auto r = areaOf (b);
+    if (arrow == 0 || r.isEmpty() || (b != Side && b != View)) return {};
+    const auto pair = Rect::leftTopRightBottom (r.getRight() - 17.0f, r.getY(), r.getRight(), r.getBottom());
+    return arrow > 0 ? pair.withHeight (0.5f * r.getHeight()) : pair.withTrimmedTop (0.5f * r.getHeight());
+}
+
+int Header::arrowAt (Point p) const
+{
+    for (auto b : { Side, View }) for (int arrow : { 1, -1 }) if (arrowOf (b, arrow).contains (p)) return arrow;
+    return 0;
 }
 
 int Header::tipAt (Point p) const
@@ -90,6 +100,8 @@ int Header::tipAt (Point p) const
         case Compare:               return tip::Compare;
         case Copy:                  return tip::Copy;
         case Paste:                 return tip::Paste;
+        case Undo:                  return tip::Undo;
+        case Redo:                  return tip::Redo;
         case Side:                  return tip::SideChain;
         case View:                  return tip::View;
         case Advanced:              return tip::Advanced;
@@ -112,6 +124,8 @@ void Header::refresh (bool advancedOpen)
     s.edited = processor.isEdited();
     s.comparing = processor.isComparing();
     s.canPaste = canPaste;
+    s.canUndo = processor.canUndo();
+    s.canRedo = processor.canRedo();
     s.size = services.commands().currentSize();
     if (s == now) return;
     if (s.modern != now.modern || s.dark != now.dark) backdrop.redraw();
@@ -125,7 +139,7 @@ juce::PopupMenu::Options Header::options (Rect r) const
     return juce::PopupMenu::Options().withTargetComponent (const_cast<Header*> (this)).withTargetScreenArea (localAreaToGlobal (r.getSmallestIntegerContainer()));
 }
 
-void Header::click (Button b)
+void Header::click (Button b, int arrow)
 {
     auto& processor = services.processor;
     auto& commands = services.commands();
@@ -144,8 +158,10 @@ void Header::click (Button b)
         case Compare:  processor.compare(); break;
         case Copy:     commands.copySound(); canPaste = true; break;
         case Paste:    if (Commands::canPaste()) commands.pasteSound(); break;
-        case Side:     commands.sideChain(); break;
-        case View:     commands.sizeMenu (options (areaOf (View))); break;
+        case Undo:     processor.undo(); break;
+        case Redo:     processor.redo(); break;
+        case Side:     if (arrow != 0) commands.toggleSideChain(); else commands.sideChainMenu (options (areaOf (Side))); break;
+        case View:     if (arrow != 0) services.requestScale (0.01f * (float) (commands.currentSize() + arrow)); else commands.sizeMenu (options (areaOf (View))); break;
         case Advanced: toggleAdvanced(); return;                         // o painel cuida de atualizar
         default: break;
     }
@@ -154,7 +170,12 @@ void Header::click (Button b)
 
 void Header::mouseDown (const juce::MouseEvent& e)
 {
-    if (const int b = buttonAt (e.position); b >= 0) click ((Button) b);
+    const auto screen = e.eventComponent->localPointToGlobal (e.position);
+    const auto time = juce::Time::getMillisecondCounter();
+    int b = buttonAt (e.position), arrow = arrowAt (e.position);
+    if (lastArrow.arrow != 0 && time - lastArrow.time < 1500 && screen.getDistanceFrom (lastArrow.where) < 3.0f) { b = lastArrow.button; arrow = lastArrow.arrow; }
+    lastArrow = { (Button) juce::jmax (0, b), arrow, screen, time };
+    if (b >= 0) click ((Button) b, arrow);
 }
 
 // A area de transferencia e de todos os programas: so e consultada quando o mouse chega aqui.
@@ -162,8 +183,8 @@ void Header::mouseEnter (const juce::MouseEvent& e) { canPaste = Commands::canPa
 
 void Header::mouseMove (const juce::MouseEvent& e)
 {
-    const int b = buttonAt (e.position);
-    if (b != hover) { hover = b; repaint(); }
+    const int b = buttonAt (e.position), arrow = arrowAt (e.position);
+    if (b != hover || arrow != hoverArrow) { hover = b; hoverArrow = arrow; repaint(); }
 }
 
 void Header::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
@@ -207,14 +228,30 @@ void Header::paintClassic (Graphics& g)
 {
     const auto arrowInk = ink (0xff0f171b);
     bevelButton (g, areaOf (Bypass), "Bypass", now.bypassed);
-    bevelButton (g, areaOf (Compare), "Compare", now.edited, now.edited || now.comparing);
+    bevelButton (g, areaOf (Compare), say ("Comparar", "Compare"), now.edited, now.edited || now.comparing);
     bevelButton (g, areaOf (Previous), {}); triangle (g, areaOf (Previous).getCentre(), 3.0f, 90.0f, arrowInk);
     bevelButton (g, areaOf (Next), {});     triangle (g, areaOf (Next).getCentre(), 3.0f, -90.0f, arrowInk);
     bevelButton (g, areaOf (Menu), {});     triangle (g, areaOf (Menu).getCentre(), 3.6f, 0.0f, arrowInk);
     bevelButton (g, areaOf (Name), now.name);
     bevelButton (g, areaOf (Advanced), say ("Avançado", "Advanced"), now.advanced);
-    text (g, "Side Chain:", { areaOf (Side).getCentreX(), 11.0f }, 6.0f, ink (0xff10191d), Face::VectorBold);
-    bevelButton (g, areaOf (Side), now.side ? "Input" : "None");
+
+    const auto side = areaOf (Side);
+    text (g, "Side Chain:", { side.getX() - 5.0f, side.getCentreY() }, 6.0f, ink (0xff10191d), Face::UiBold, Align::Right);
+    bevelButton (g, side, {});
+    text (g, sideName(), { side.getX() + 7.0f, side.getCentreY() }, 6.0f, arrowInk, Face::UiBold, Align::Left, 0.0f, side.getWidth() - 26.0f);
+    arrows (g, Side, arrowInk.withMultipliedAlpha (0.8f), arrowInk);
+}
+
+String Header::sideName() const { return now.side ? say ("Entrada", "Input") : say ("Nenhum", "None"); }
+
+// O par de setas de Side Chain e View: cada uma e um botao.
+void Header::arrows (Graphics& g, Button b, Colour colour, Colour over) const
+{
+    for (int arrow : { 1, -1 })
+    {
+        const auto r = arrowOf (b, arrow);
+        triangle (g, { r.getCentreX(), areaOf (b).getCentreY() - 2.9f * (float) arrow }, 2.6f, arrow > 0 ? 180.0f : 0.0f, hover == (int) b && hoverArrow == arrow ? over : colour);
+    }
 }
 
 void Header::paintModern (Graphics& g)
@@ -243,7 +280,7 @@ void Header::paintModern (Graphics& g)
     // ---- campo do preset
     const auto name = areaOf (Name);
     modernBox (g, name, over (Name) || over (Menu) ? Colour (0xff2a2a2c) : kModernField, 7.0f);
-    text (g, now.name, { name.getX() + 9.0f, name.getCentreY() }, 7.2f, kModernText, Face::Vector, Align::Left, 0.0f, name.getWidth() - 34.0f);
+    text (g, now.name, { name.getX() + 9.0f, name.getCentreY() }, 7.2f, kModernText, Face::Ui, Align::Left, 0.0f, name.getWidth() - 34.0f);
     triangle (g, areaOf (Menu).getCentre(), 3.2f, 0.0f, over (Name) || over (Menu) ? kModernText : Colour (0xff8a8a8e));
 
     // ---- setas, Compare, Copy e Paste
@@ -266,26 +303,29 @@ void Header::paintModern (Graphics& g)
         g.setColour (Colour (0xff4a74c4));
         g.drawRoundedRectangle (px (compare).reduced (0.5f * one), 2.6f, one);
     }
-    text (g, "Compare", compare.getCentre(), 6.4f, now.edited ? Colour (0xffc9dcff) : now.comparing ? Colour (0xff9dbcf5) : kModernDim, Face::Vector);
+    auto caption = [&] (Button b, const String& s, Colour colour) { text (g, s, areaOf (b).getCentre(), 6.4f, colour, Face::Ui, Align::Centre, 0.0f, areaOf (b).getWidth() - 6.0f); };
+    caption (Compare, say ("Comparar", "Compare"), now.edited ? Colour (0xffc9dcff) : now.comparing ? Colour (0xff9dbcf5) : kModernDim);
 
     pair (Copy, Paste);
-    text (g, "Copy", areaOf (Copy).getCentre(), 6.4f, kModernText, Face::Vector);
-    text (g, "Paste", areaOf (Paste).getCentre(), 6.4f, now.canPaste ? kModernText : kModernDim, Face::Vector);
+    caption (Copy, say ("Copiar", "Copy"), kModernText);
+    caption (Paste, say ("Colar", "Paste"), now.canPaste ? kModernText : kModernDim);
+    pair (Undo, Redo);
+    caption (Undo, say ("Desfazer", "Undo"), now.canUndo ? kModernText : kModernDim);
+    caption (Redo, say ("Refazer", "Redo"), now.canRedo ? kModernText : kModernDim);
+    modernBox (g, areaOf (Advanced), now.advanced ? Colour (0xff243c6e) : fill (Advanced), 2.6f, now.advanced);
+    caption (Advanced, say ("Avançado", "Advanced"), now.advanced ? Colour (0xffc9dcff) : kModernText);
 
     // ---- lado direito
-    modernBox (g, areaOf (Advanced), now.advanced ? Colour (0xff243c6e) : fill (Advanced), 2.6f, now.advanced);
-    text (g, say ("Avançado", "Advanced"), areaOf (Advanced).getCentre(), 6.4f, now.advanced ? Colour (0xffc9dcff) : kModernText, Face::Vector, Align::Centre, 0.0f, 58.0f);
-
-    auto labelled = [&] (Button b, const char* label, const String& value)
+    auto labelled = [&] (Button b, const String& label, const String& value)
     {
         const auto r = areaOf (b);
-        text (g, label, { r.getX() - 6.0f, r.getCentreY() }, 6.6f, kModernText, Face::Vector, Align::Right);
+        text (g, label, { r.getX() - 6.0f, r.getCentreY() }, 6.4f, kModernText, Face::Ui, Align::Right);
         modernBox (g, r, fill (b), 2.6f);
-        text (g, value, { r.getX() + 9.0f, r.getCentreY() }, 6.6f, kModernText, Face::Vector, Align::Left, 0.0f, r.getWidth() - 24.0f);
-        upDown (g, { r.getRight() - 8.5f, r.getCentreY() }, Colour (0xff9a9a9e));
+        text (g, value, { r.getX() + 9.0f, r.getCentreY() }, 6.4f, kModernText, Face::Ui, Align::Left, 0.0f, r.getWidth() - 28.0f);
+        arrows (g, b, Colour (0xff9a9a9e), juce::Colours::white);
     };
-    labelled (Side, "Side Chain:", now.side ? "Input" : "None");
-    labelled (View, "View:", String (now.size) + " %");
+    labelled (Side, "Side Chain:", sideName());
+    labelled (View, say ("Tamanho:", "View:"), String (now.size) + " %");
 }
 
 } // namespace ui

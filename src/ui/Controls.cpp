@@ -30,7 +30,7 @@ Control::Control (Services& s, Rect area) : services (s)
 
 void Control::paint (Graphics& g)
 {
-    g.addTransform (juce::AffineTransform::translation ((float) -getX(), (float) -getY()));
+    g.addTransform (juce::AffineTransform::translation ((float) -getX(), (float) (shift - getY())));
     draw (g);
 }
 
@@ -48,12 +48,12 @@ juce::PopupMenu::Options Control::menuOptions (Rect area) const
 {
     auto* parent = getParentComponent();
     return juce::PopupMenu::Options().withTargetComponent (const_cast<Control*> (this))
-        .withTargetScreenArea (parent->localAreaToGlobal (area.getSmallestIntegerContainer()));
+        .withTargetScreenArea (parent->localAreaToGlobal (onPanel (area).getSmallestIntegerContainer()));
 }
 
 void Control::typeValue (int p, Rect area)
 {
-    services.typeText (area, textOf (p), [this, p, safe = juce::Component::SafePointer<Control> (this)] (const String& typed)
+    services.typeText (onPanel (area), textOf (p), [this, p, safe = juce::Component::SafePointer<Control> (this)] (const String& typed)
     {
         float v = 0.0f;
         if (safe == nullptr || ! services.processor.param (p).parse (typed, v)) return false;
@@ -62,10 +62,7 @@ void Control::typeValue (int p, Rect area)
     });
 }
 
-void Control::tag (int p, Point anchor)
-{
-    services.showTag (anchor, String (spec (p).name) + ":  " + textOf (p));
-}
+void Control::showValueOf (int p) { services.showValue (onPanel (valueArea (p)), { { String (spec (p).name), textOf (p) } }); }
 
 void Control::paramMenu (int p, Rect area)
 {
@@ -80,6 +77,10 @@ void Control::paramMenu (int p, Rect area)
     float pasted = 0.0f;
     const bool canPaste = parameter.parse (juce::SystemClipboard::getTextFromClipboard().substring (0, 40), pasted);
     m.addItem (5, say ("Colar valor", "Paste value"), canPaste);
+    m.addSeparator();
+    auto& processor = services.processor;
+    m.addItem (6, say ("Desfazer", "Undo") + (processor.canUndo() ? ": " + processor.undoName() : String()), processor.canUndo());
+    m.addItem (7, say ("Refazer", "Redo") + (processor.canRedo() ? ": " + processor.redoName() : String()), processor.canRedo());
     if (auto host = services.hostMenu (p); host.getNumItems() > 0)
     {
         m.addSeparator();
@@ -92,36 +93,60 @@ void Control::paramMenu (int p, Rect area)
         if (choice == 3) typeValue (p, area);
         if (choice == 4) juce::SystemClipboard::copyTextToClipboard (textOf (p));
         if (choice == 5) setOnce (p, pasted);
+        if (choice == 6) services.processor.undo();
+        if (choice == 7) services.processor.redo();
     });
 }
 
 void Control::choiceMenu (int p, Rect area)
 {
+    if (spec (p).unit == es3::Unit::CtrlNumber) { controllerMenu (p, area); return; }
     juce::PopupMenu m;
     const auto& s = spec (p);
-    const int current = index (p), first = (int) s.min;
-    const bool isController = s.unit == es3::Unit::CtrlNumber;
-    if (isController)
+    const int current = index (p), first = (int) s.min, count = (int) s.max - first + 1;
+    const int rows = juce::jmin (count > 31 ? (count + 1) / 2 : count, services.menuRows());       // nunca mais alto que a tela
+    for (int i = 0; i < count; ++i)
     {
-        const int heard = services.processor.lastController();
-        m.addItem (1000, heard >= 0 ? say ("Learn: usar o último controle movido  (", "Learn: use the last control moved  (") + String (heard) + ")"
-                                    : say ("Learn: mova um controle MIDI e abra este menu de novo", "Learn: move a MIDI control and open this menu again"), heard >= 0);
-        m.addSeparator();
+        if (i > 0 && i % rows == 0) m.addColumnBreak();
+        m.addItem (1 + i, services.processor.param (p).text ((float) (first + i)), true, first + i == current);
     }
-    const int last = isController ? 119 : (int) s.max;            // 120 a 127 sao mensagens de modo, nao controles
-    const int perColumn = isController ? 40 : (last - first > 30 ? (last - first) / 2 + 1 : 1000);
-    for (int i = first; i <= last; ++i)
+    services.showMenu (m, menuOptions (area).withInitiallySelectedItem (1 + current - first),
+                     [this, p, first, safe = juce::Component::SafePointer<Control> (this)] (int choice) { if (safe != nullptr && choice > 0) setOnce (p, (float) (choice - 1 + first)); });
+}
+
+// Ctrl A a F: Learn, os controles mais usados e a lista completa em quatro blocos.
+void Control::controllerMenu (int p, Rect area)
+{
+    constexpr int kLearn = 1000;
+    juce::PopupMenu m;
+    const int current = index (p);
+    auto add = [&] (juce::PopupMenu& menu, int cc) { menu.addItem (1 + cc, services.processor.param (p).text ((float) cc), true, cc == current); };
+    m.addItem (kLearn, services.learning == p ? say ("Cancelar Learn", "Cancel Learn") : String ("Learn"));
+    m.addSeparator();
+    for (int cc : { 1, 2, 4, 7, 10, 11, 64, 71, 72, 73, 74, 91, 93 }) add (m, cc);
+    m.addSeparator();
+    for (auto [first, last] : { std::pair { 1, 31 }, { 33, 63 }, { 64, 95 }, { 96, 119 } })          // 0 e 32 escolhem bancos; 120 a 127 sao mensagens de modo
     {
-        if (isController && (i == 0 || i == 32)) continue;        // selecao de banco
-        if (i > first && (i - first - (isController ? 1 : 0)) % perColumn == 0) m.addColumnBreak();
-        m.addItem (1 + i - first, services.processor.param (p).text ((float) i), true, i == current);
+        juce::PopupMenu block;
+        for (int cc = first; cc <= last; ++cc)
+        {
+            if (cc == (first + last) / 2 + 1) block.addColumnBreak();
+            add (block, cc);
+        }
+        m.addSubMenu (String (first) + utf8 (" – ") + String (last), block, true, nullptr, current >= first && current <= last);
     }
-    services.showMenu (m, menuOptions (area).withInitiallySelectedItem (1 + current - first).withItemThatMustBeVisible (1 + current - first),
-                     [this, p, first, safe = juce::Component::SafePointer<Control> (this)] (int choice)
+    services.showMenu (m, menuOptions (area), [this, p, area, safe = juce::Component::SafePointer<Control> (this)] (int choice)
     {
         if (safe == nullptr || choice <= 0) return;
-        if (choice == 1000) { setOnce (p, (float) services.processor.lastController()); services.processor.clearLastController(); }
-        else setOnce (p, (float) (choice - 1 + first));
+        const bool cancel = services.learning == p;
+        services.learning = -1;
+        services.hideValue (0.0);
+        if (choice != kLearn) { setOnce (p, (float) (choice - 1)); return; }
+        if (cancel) return;
+        services.processor.clearLastController();
+        services.learning = p;
+        services.showValue (onPanel (area), { { "Learn", say ("mova um controle MIDI", "move a MIDI control") } });
+        services.hideValue (6.0);
     });
 }
 
@@ -142,8 +167,8 @@ float ParamControl::travel (int p) const
 void ParamControl::nudge (int p, float steps, bool fine)
 {
     const auto& s = spec (p);
-    if (s.kind != es3::ParamKind::Float) setOnce (p, value (p) + steps);
-    else setOnce (p, adjust (p, es3::fromNormalised (s, normalised (p) + steps * (fine ? 0.002f : 0.02f))));
+    if (s.kind != es3::ParamKind::Float) setOnce (p, value (p) + steps, true);
+    else setOnce (p, adjust (p, es3::fromNormalised (s, normalised (p) + steps * (fine ? 0.002f : 0.02f))), true);
 }
 
 void ParamControl::mouseDown (const juce::MouseEvent& e)
@@ -155,18 +180,18 @@ void ParamControl::mouseDown (const juce::MouseEvent& e)
     position = normalised (p);
     last = e.position;
     begin (p);
-    if (! showsOwnValue()) tag (p, at (e));
+    if (! showsOwnValue()) showValueOf (p);
 }
 
 void ParamControl::mouseDrag (const juce::MouseEvent& e)
 {
     if (dragging < 0) return;
     const auto moved = e.position - last, along = direction();
-    position = juce::jlimit (0.0f, 1.0f, position + (moved.x * along.x + moved.y * along.y) / travel (dragging) * (e.mods.isShiftDown() ? 0.1f : 1.0f));
+    position += (moved.x * along.x + moved.y * along.y) / travel (dragging) * (e.mods.isShiftDown() ? 0.1f : 1.0f);
     last = e.position;
-    set (dragging, adjust (dragging, es3::fromNormalised (spec (dragging), position)));
+    set (dragging, adjust (dragging, es3::fromNormalised (spec (dragging), juce::jlimit (0.0f, 1.0f, position))));
     refresh();
-    if (! showsOwnValue()) tag (dragging, at (e));
+    if (! showsOwnValue()) showValueOf (dragging);
 }
 
 void ParamControl::mouseUp (const juce::MouseEvent&)
@@ -174,7 +199,7 @@ void ParamControl::mouseUp (const juce::MouseEvent&)
     if (dragging < 0) return;
     end (dragging);
     dragging = -1;
-    services.hideTag();
+    services.hideValue();
 }
 
 void ParamControl::mouseDoubleClick (const juce::MouseEvent& e)
@@ -193,7 +218,7 @@ void ParamControl::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseW
     wheelRest -= steps;
     nudge (p, steps, e.mods.isShiftDown());
     refresh();
-    if (! showsOwnValue()) { tag (p, at (e)); services.hideTag(); }
+    if (! showsOwnValue()) { showValueOf (p); services.hideValue(); }
 }
 
 // ==================================================================== pecas
@@ -224,8 +249,20 @@ void Lcd::mouseDown (const juce::MouseEvent& e)
     else ParamControl::mouseDown (e);
 }
 
+void Lcd::refresh()
+{
+    ParamControl::refresh();
+    const bool lit = services.learning == param && juce::Time::getMillisecondCounter() % 900 < 600;
+    if ((services.learning == param) != waiting || lit != blink) { waiting = services.learning == param; blink = lit; repaint(); }
+}
+
 void Lcd::draw (Graphics& g)
 {
+    if (waiting)
+    {
+        if (blink) text (g, "Learn", box.getCentre(), 7.0f, Colour (0xffffb04a), Face::Lcd);
+        return;
+    }
     auto t = textOf (param);
     if (spec (param).unit == es3::Unit::BendDown || spec (param).unit == es3::Unit::Voices
         || (spec (param).unit == es3::Unit::Semitones && spec (param).group == es3::Group::Global))
@@ -289,7 +326,7 @@ void VSlider::mouseDrag (const juce::MouseEvent& e)
         set (param, es3::fromNormalised (spec (param), grabLow + d));
         set (upper, es3::fromNormalised (spec (upper), grabHigh + d));
         refresh();
-        tag (param, at (e));
+        services.showValue (onPanel (area()), { { String (spec (param).name), textOf (param) }, { String (spec (upper).name), textOf (upper) } });
         return;
     }
     ParamControl::mouseDrag (e);
@@ -303,14 +340,17 @@ void VSlider::mouseDrag (const juce::MouseEvent& e)
 
 void VSlider::mouseUp (const juce::MouseEvent& e)
 {
-    if (both) { end (param); end (upper); both = false; services.hideTag(); }
+    if (both) { end (param); end (upper); both = false; services.hideValue(); }
     else ParamControl::mouseUp (e);
 }
 
 void VSlider::mouseDoubleClick (const juce::MouseEvent& e)
 {
     ParamControl::mouseDoubleClick (e);
-    if (upper >= 0) { setOnce (param, spec (param).def); setOnce (upper, spec (upper).def); }
+    if (upper < 0) return;
+    const ES3Processor::ChangeGroup together (services.processor, String (spec (param).name));
+    setOnce (param, spec (param).def);
+    setOnce (upper, spec (upper).def);
 }
 
 // ==================================================================== mostrador de onda
@@ -510,6 +550,16 @@ void PadControl::refresh()
     if (p != seenPoint || x != seenX || y != seenY) { seenPoint = p; seenX = x; seenY = y; repaint(); }
 }
 
+// Texto claro sobre um retangulo translucido, como no ES2.
+void PadControl::drawNumber (Graphics& g, const String& s, Point c, Align align)
+{
+    const float w = textWidth (s, 6.4f, Face::Ui) + 4.0f, x = align == Align::Left ? c.x : (align == Align::Right ? c.x - w : c.x - 0.5f * w);
+    const auto box = Pixels (g) (Rect (x, c.y - 4.6f, w, 9.2f));
+    g.setColour (darkSkin() ? Colour (0xb3f2f6f7) : Colour (0x8c54707c));
+    g.fillRoundedRectangle (box, 1.6f);
+    text (g, s, box.getCentre(), 6.4f, darkSkin() ? Colour (0xff12303c) : Colour (0xffeaf1f3), Face::Ui);
+}
+
 void PadControl::mouseDown (const juce::MouseEvent& e)
 {
     if (e.mods.isPopupMenu())
@@ -528,7 +578,7 @@ void PadControl::mouseDown (const juce::MouseEvent& e)
         {
             if (safe == nullptr) return;
             const auto box = Rect (44, 13).withCentre (area.getCentre());
-            if (choice == 2) { setOnce (px, spec (px).def); setOnce (py, spec (py).def); }
+            if (choice == 2) { const ES3Processor::ChangeGroup together (services.processor, String (spec (px).name)); setOnce (px, spec (px).def); setOnce (py, spec (py).def); }
             if (choice == 3) typeValue (px, box);
             if (choice == 4) typeValue (py, box);
         });
@@ -555,10 +605,12 @@ void PadControl::mouseUp (const juce::MouseEvent&)
     if (dragX < 0) return;
     end (dragX); end (dragY);
     dragX = dragY = -1;
+    repaint();
 }
 
 void PadControl::mouseDoubleClick (const juce::MouseEvent&)
 {
+    const ES3Processor::ChangeGroup together (services.processor, String (spec (paramX()).name));
     setOnce (paramX(), spec (paramX()).def);
     setOnce (paramY(), spec (paramY()).def);
 }
@@ -598,6 +650,16 @@ void TrianglePad::fromPanel (Point p, float& x, float& y) const
     y = juce::jlimit (0.5f - half, 0.5f + half, (p.y - bottom) / (top - bottom));
 }
 
+std::array<String, 3> mixPercent (float x, float y)
+{
+    const auto share = es3::mixWeights (x, y);
+    std::array<String, 3> s;
+    for (size_t i = 0; i < s.size(); ++i) s[i] = String (juce::roundToInt (100.0f * share[i])) + "%";
+    return s;
+}
+
+String padNumber (float v) { const auto s = String (v, 2); return s == "-0.00" ? String ("0.00") : s; }
+
 void TrianglePad::draw (Graphics& g)
 {
     const Pixels px (g);
@@ -608,6 +670,13 @@ void TrianglePad::draw (Graphics& g)
     g.strokePath (t, juce::PathStrokeType (px.line (1.0f)));
     for (auto p : { a, b, c }) drawNode (g, p);
     drawHandle (g);
+    if (! moving()) return;
+
+    // ---- a parte de cada oscilador, junto do canto dele
+    const auto share = mixPercent (value (paramX()), value (paramY()));
+    drawNumber (g, share[0], { b.x - 6.0f, b.y + 5.0f }, Align::Right);
+    drawNumber (g, share[1], { a.x + 5.0f, a.y }, Align::Left);
+    drawNumber (g, share[2], { c.x - 6.0f, c.y - 5.0f }, Align::Right);
 }
 
 void SquarePad::draw (Graphics& g)
@@ -622,6 +691,11 @@ void SquarePad::draw (Graphics& g)
     g.drawRect (r.expanded (0.5f * one), one);
     for (auto p : { r.getTopLeft(), r.getTopRight(), r.getBottomLeft(), r.getBottomRight() }) drawNode (g, p);
     drawHandle (g);
+    if (! moving()) return;
+
+    // ---- o valor de cada eixo: ao lado do "y" e acima do "x" escritos na chapa
+    drawNumber (g, padNumber (value (paramY())), { r.getX() + 3.0f, 165.0f }, Align::Left);
+    drawNumber (g, padNumber (value (paramX())), { 661.0f, r.getBottom() - 7.0f }, Align::Centre);
 }
 
 // ==================================================================== RND
@@ -631,6 +705,17 @@ int RandomBar::tipAt (Point p) const
 {
     if (p.x >= place::rndArrow.getX() - 2) return tip::RandomGroup;
     return p.x < 345 ? tip::Random : tip::RandomAmount;
+}
+
+Rect RandomBar::tipArea (Point p) const
+{
+    const auto a = area();
+    switch (tipAt (p))
+    {
+        case tip::RandomGroup: return place::rndArrow.getUnion (place::rndGroup);
+        case tip::Random:      return a.withWidth (345.0f - a.getX());
+        default:               return Rect::leftTopRightBottom (place::rndLeft - 8.0f, a.getY(), place::rndRight + 8.0f, a.getBottom());
+    }
 }
 
 void RandomBar::draw (Graphics& g)
@@ -645,6 +730,7 @@ void RandomBar::draw (Graphics& g)
 void RandomBar::roll()
 {
     const auto s = services.processor.uiState();
+    services.processor.aboutToChange ("RND");
     auto patch = services.processor.getPatch();
     es3::randomise (patch, s.rndGroup, s.rndAmount * s.rndAmount, rng);
     for (int o = 0; o < es3::kNumOscs; ++o)                                      // um banco importado pode ter menos de 100 ondas
@@ -684,13 +770,13 @@ void RandomBar::mouseDrag (const juce::MouseEvent& e)
     auto s = services.processor.uiState();
     s.rndAmount = juce::jlimit (0.0f, 1.0f, (at (e).x - place::rndLeft) / (place::rndRight - place::rndLeft));
     services.processor.setUiState (s);
-    services.showTag (at (e), "RND Int:  " + String (juce::roundToInt (s.rndAmount * 100.0f)) + "%");
+    services.showValue (tipArea ({ place::rndLeft, 0.0f }), { { "RND Int", String (juce::roundToInt (s.rndAmount * 100.0f)) + "%" } });
     repaint();
 }
 
 void RandomBar::mouseUp (const juce::MouseEvent&)
 {
-    if (sliding) services.hideTag();
+    if (sliding) services.hideValue();
     pressed = sliding = false;
     repaint();
 }

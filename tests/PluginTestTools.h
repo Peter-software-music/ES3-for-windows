@@ -8,6 +8,7 @@
 #include "dsp/DigiwaveImport.h"
 #include "plugin/PluginProcessor.h"
 #include "plugin/Text.h"
+#include "plugin/UpdateNotice.h"
 #include "plugin/UserFolder.h"
 
 // Um programa comum passa o tempo todo entregando mensagens; os testes fazem isso quando precisam.

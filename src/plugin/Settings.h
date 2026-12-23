@@ -26,6 +26,7 @@ public:
         es3::Quality quality = es3::Quality::Default;   // com que as janelas novas do ES3 comecam
         bool hqOffline = false;                         // exportar sempre em HQ
         bool basicWaves = true;                         // ondas basicas importadas (sine, saw...) no lugar das do ES3
+        bool updates = true;                            // avisar quando houver uma versao nova
         float scale = 0.0f;                             // tamanho das janelas novas; 0 = automatico
         bool operator== (const Values&) const = default;
     };

@@ -32,6 +32,10 @@ juce_add_binary_data(ES3Assets
         ${PROJECT_SOURCE_DIR}/resources/fonts/ShareTech-Regular.ttf
         ${PROJECT_SOURCE_DIR}/resources/fonts/Vera.ttf
         ${PROJECT_SOURCE_DIR}/resources/fonts/VeraBd.ttf
+        ${PROJECT_SOURCE_DIR}/resources/fonts/Inter-Medium.ttf
+        ${PROJECT_SOURCE_DIR}/resources/fonts/Inter-SemiBold.ttf
+        ${PROJECT_SOURCE_DIR}/docs/TERMOS-DE-USO.txt
+        ${PROJECT_SOURCE_DIR}/docs/TERMS-OF-USE.txt
         ${PROJECT_SOURCE_DIR}/resources/presets/fabrica.es3bank
         ${PROJECT_SOURCE_DIR}/resources/portugues.txt)
 set_target_properties(ES3Assets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
@@ -55,11 +59,16 @@ target_sources(ES3 PRIVATE
     src/ui/Glyphs.h
     src/ui/Header.cpp
     src/ui/Header.h
+    src/ui/Help.cpp
+    src/ui/Help.h
+    src/ui/HelpText.cpp
     src/ui/Layout.h
     src/ui/Look.cpp
     src/ui/Look.h
     src/ui/Panel.cpp
     src/ui/Panel.h
+    src/ui/Strip.cpp
+    src/ui/Strip.h
     src/ui/Theme.cpp
     src/ui/Theme.h
     src/ui/Tips.cpp
@@ -79,6 +88,8 @@ target_sources(ES3 PRIVATE
     src/plugin/Settings.cpp
     src/plugin/Settings.h
     src/plugin/Text.h
+    src/plugin/UpdateNotice.cpp
+    src/plugin/UpdateNotice.h
     src/plugin/UserFolder.cpp
     src/plugin/UserFolder.h)
 

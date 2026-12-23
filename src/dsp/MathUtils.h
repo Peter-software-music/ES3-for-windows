@@ -2,6 +2,7 @@
 #pragma once
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <cstdint>
 
@@ -30,6 +31,16 @@ enum class Quality { Draft, Default, HQ };
 
 inline float clamp01 (float x) { return std::min (std::max (x, 0.0f), 1.0f); }
 inline float lerp (float a, float b, float t) { return a + (b - a) * t; }
+
+// Triangulo de mistura: a parte de cada oscilador, somando 1. Sobre um lado, dois osciladores se cruzam e o terceiro fica
+// mudo. Cantos no painel: oscilador 1 em (1, 1), oscilador 2 em (0, 0,5) e oscilador 3 em (1, 0).
+inline std::array<float, 3> mixWeights (float x, float y)
+{
+    const std::array<float, 3> w { std::max (y - 0.5f * (1.0f - x), 0.0f), std::max (1.0f - x, 0.0f), std::max (0.5f + 0.5f * x - y, 0.0f) };
+    const float sum = std::max (w[0] + w[1] + w[2], 1.0e-6f);
+    return { w[0] / sum, w[1] / sum, w[2] / sum };
+}
+
 inline double noteToHz (double note) { return 440.0 * std::exp2 ((note - 69.0) / 12.0); }
 inline float dbToGain (float db) { return std::pow (10.0f, db * 0.05f); }
 

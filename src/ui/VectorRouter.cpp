@@ -224,6 +224,7 @@ void VectorPage::writePoints (const std::vector<std::array<float, P::kPointField
 // O trecho e dividido no lugar do clique; os pontos seguintes mantem o tempo absoluto (como no manual).
 void VectorPage::addPoint (float x)
 {
+    const ES3Processor::ChangeGroup together (services.processor, "Vector");
     auto list = readPoints();
     if ((int) list.size() >= es3::kMaxVectorPoints) return;
     const int next = segmentAt (x);
@@ -244,6 +245,7 @@ void VectorPage::addPoint (float x)
 
 void VectorPage::deletePoint (int n)
 {
+    const ES3Processor::ChangeGroup together (services.processor, "Vector");
     auto list = readPoints();
     if ((int) list.size() <= 3) return;
     const int s = sustain(), l = loop();
@@ -260,6 +262,7 @@ void VectorPage::deletePoint (int n)
 // "Fix Timing": grava a escala de tempo nos proprios tempos e volta o Time Scaling para 100%.
 void VectorPage::fixTiming()
 {
+    const ES3Processor::ChangeGroup together (services.processor, "Fix Timing");
     const float k = std::pow (10.0f, value (P::VecTimeScale));
     for (int i = 1; i < count(); ++i) setOnce (P::point (i, P::PtTime), value (P::point (i, P::PtTime)) * k);
     setOnce (P::VecLoopSmooth, value (P::VecLoopSmooth) * k);
@@ -481,14 +484,14 @@ Rect RouterPage::menuArea (int p) const
     return Rect (44, 13).withCentre ({ columnX (slot) + 22, 316 });
 }
 
-void RouterPage::intensityTag (int p, Point anchor)
+void RouterPage::showIntensity (int p)
 {
     const int slot = (p - P::Router0) / P::kRouterFields;
-    auto s = String (spec (p).name) + ":  " + textOf (p);
+    auto s = textOf (p);
     const auto target = (es3::Target) index (P::router (slot, P::RTarget));
-    if (es3::isPitchTarget (target)) s += "   (" + String (juce::roundToInt (es3::pitchModCents (value (p)))) + " cents)";
-    else if (es3::isScaledTarget (target)) s += "   (x " + String (es3::scaledTargetFactor (value (p)), 2) + ")";
-    services.showTag (anchor, s);
+    if (es3::isPitchTarget (target)) s += "  (" + String (juce::roundToInt (es3::pitchModCents (value (p)))) + " cents)";
+    else if (es3::isScaledTarget (target)) s += "  (x " + String (es3::scaledTargetFactor (value (p)), 2) + ")";
+    services.showValue (routerSlider (slot), { { String (spec (p).name), s } });
 }
 
 void RouterPage::mouseDown (const juce::MouseEvent& e)
@@ -510,7 +513,7 @@ void RouterPage::mouseDown (const juce::MouseEvent& e)
             begin (P::router (slot, P::RInt)); begin (P::router (slot, P::RViaInt));
             return;
         }
-        intensityTag (p, pos);
+        showIntensity (p);
     }
     ParamControl::mouseDown (e);
 }
@@ -524,16 +527,16 @@ void RouterPage::mouseDrag (const juce::MouseEvent& e)
         set (P::router (slotBoth, P::RInt), a0 + d);
         set (P::router (slotBoth, P::RViaInt), b0 + d);
         refresh();
-        intensityTag (P::router (slotBoth, P::RViaInt), at (e));
+        showIntensity (P::router (slotBoth, P::RViaInt));
         return;
     }
     ParamControl::mouseDrag (e);
-    if (dragging >= 0) intensityTag (dragging, at (e));
+    if (dragging >= 0) showIntensity (dragging);
 }
 
 void RouterPage::mouseUp (const juce::MouseEvent& e)
 {
-    if (both) { end (P::router (slotBoth, P::RInt)); end (P::router (slotBoth, P::RViaInt)); both = false; services.hideTag(); }
+    if (both) { end (P::router (slotBoth, P::RInt)); end (P::router (slotBoth, P::RViaInt)); both = false; services.hideValue(); }
     else ParamControl::mouseUp (e);
 }
 

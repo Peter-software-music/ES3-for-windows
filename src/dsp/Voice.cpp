@@ -210,15 +210,11 @@ void Voice::makeTargets (const Shared& s)
     oscTarget.noiseColour = std::min (std::max (mod (Target::OscWaves) + mod (Target::Osc3Wave), -1.0f), 1.0f);
 
     // ------------------------------------------------------------------ triangulo de mistura
-    // Coordenadas baricentricas: sobre um lado, dois osciladores se cruzam e o terceiro fica mudo.
-    // Vertices do painel: oscilador 1 em (1, 1), oscilador 2 em (0, 0,5) e oscilador 3 em (1, 0).
     const auto& mix = s.solo ? s.vector.points[s.soloPoint] : (s.vectorMix ? vector.value() : s.vector.points[0]);
-    const float x = mix.mixX, y = mix.mixY;
-    float w[kNumOscs] = { std::max (y - 0.5f * (1.0f - x), 0.0f), std::max (1.0f - x, 0.0f), std::max (0.5f + 0.5f * x - y, 0.0f) };
-    const float sum = std::max (w[0] + w[1] + w[2], 1.0e-6f);
+    const auto w = mixWeights (mix.mixX, mix.mixY);
     const float scale = s.oscScaleRouted ? 4.0f * clamp01 (mod (Target::OscLScle)) : 1.0f;     // 0 = mudo, 1 = +12 dB
     for (int i = 0; i < kNumOscs; ++i)
-        oscTarget.level[i] = s.on (P::osc (i, P::OOn)) ? scale * clamp01 (w[i] / sum + mod ((Target) ((int) Target::Osc1Levl + i))) : 0.0f;
+        oscTarget.level[i] = s.on (P::osc (i, P::OOn)) ? scale * clamp01 (w[(size_t) i] + mod ((Target) ((int) Target::Osc1Levl + i))) : 0.0f;
 
     // ------------------------------------------------------------------ filtros
     const float drift = s.analogCut * info.randomCut;

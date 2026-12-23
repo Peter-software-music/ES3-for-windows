@@ -46,6 +46,7 @@ void Settings::read()
     v.quality = choice (*xml, "quality", v.quality, 2);
     v.hqOffline = xml->getBoolAttribute ("hqOffline", v.hqOffline);
     v.basicWaves = xml->getBoolAttribute ("basicWaves", v.basicWaves);
+    v.updates = xml->getBoolAttribute ("updates", v.updates);
     const auto scale = xml->getDoubleAttribute ("scale", 0.0);
     v.scale = scale >= 0.5 && scale <= 4.0 ? (float) scale : 0.0f;
     values = v;
@@ -82,6 +83,7 @@ void Settings::set (const Values& v)
     xml.setAttribute ("quality", (int) v.quality);
     xml.setAttribute ("hqOffline", v.hqOffline);
     xml.setAttribute ("basicWaves", v.basicWaves);
+    xml.setAttribute ("updates", v.updates);
     xml.setAttribute ("scale", v.scale);
     if (const auto f = file(); f.getParentDirectory().createDirectory().wasOk()) xml.writeTo (f);
 }

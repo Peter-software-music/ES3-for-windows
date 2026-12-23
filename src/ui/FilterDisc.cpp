@@ -123,7 +123,7 @@ void ChainLink::mouseDrag (const juce::MouseEvent& e)
     const float up = -(float) e.getDistanceFromDragStartY() / 170.0f * k, across = (float) e.getDistanceFromDragStartX() / 170.0f * k;
     set (first, es3::fromNormalised (spec (first), a0 + up));
     set (second, es3::fromNormalised (spec (second), b0 + (cross ? across : up)));
-    services.showTag (at (e), String (spec (first).name) + ":  " + textOf (first) + "    " + String (spec (second).name) + ":  " + textOf (second));
+    services.showValue (getBounds().toFloat(), { { String (spec (first).name), textOf (first) }, { String (spec (second).name), textOf (second) } });
 }
 
 void ChainLink::mouseUp (const juce::MouseEvent&)
@@ -131,7 +131,7 @@ void ChainLink::mouseUp (const juce::MouseEvent&)
     if (! active) return;
     active = false;
     end (first); end (second);
-    services.hideTag();
+    services.hideValue();
 }
 
 void RoutingButton::mouseDown (const juce::MouseEvent& e)

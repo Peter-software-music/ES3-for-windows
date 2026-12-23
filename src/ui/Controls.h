@@ -19,19 +19,25 @@ public:
     explicit Services (ES3Processor& p) : processor (p), prefs (settings->get()) {}
     virtual ~Services() = default;
 
-    virtual void showTag (Point anchor, const String& text) = 0;       // etiqueta com o valor, como no Logic
-    virtual void hideTag() = 0;
+    // O valor do que esta sendo mexido, em uma janelinha parada logo abaixo do controle.
+    struct Reading { String name, value; };
+    virtual void showValue (Rect control, std::vector<Reading>) = 0;
+    virtual void hideValue (double afterSeconds = 0.45) = 0;
     virtual void typeText (Rect area, const String& initial, std::function<bool (const String&)> accept) = 0;
     virtual void showMenu (juce::PopupMenu&, const juce::PopupMenu::Options&, std::function<void (int)> chosen) = 0;
     virtual juce::PopupMenu hostMenu (int param) = 0;                   // opcoes de automacao oferecidas pelo host
+    virtual int menuRows() const = 0;                                   // quantas linhas de um menu cabem na altura da tela
     virtual void message (const String& title, const String& text) = 0;
+    virtual void showHelp (bool terms = false) = 0;                     // o manual ou os termos de uso
     virtual void requestScale (float) = 0;                              // tamanho da janela
+    virtual void stripChanged() = 0;                                    // Macro, MIDI ou "Macro only"
     virtual Commands& commands() = 0;
     virtual Dialog& dialog() = 0;
 
     ES3Processor& processor;
     juce::SharedResourcePointer<Settings> settings;
     Settings::Values prefs;                                             // copia mantida em dia pelo painel
+    int learning = -1;                                                  // Ctrl A a F esperando um controle MIDI se mover
 };
 
 // Movimento de duracao fixa entre duas posicoes: 0 (desligado) e 1 (ligado).
@@ -54,6 +60,11 @@ public:
     virtual void refresh();                                             // chamada pelo relogio do painel; redesenha se algo mudou
     virtual bool animate (double /*now*/, bool /*instantly*/) { return false; }        // verdadeiro enquanto houver movimento
     int tipAt (Point) const override { return tip::None; }
+    Rect tipArea (Point) const override { return getBounds().toFloat(); }
+
+    // A faixa de baixo sobe quando so ela esta a mostra ("Macro only"). O controle muda de lugar, mas continua se
+    // desenhando e recebendo o mouse nas coordenadas de sempre.
+    void setShift (int dy)                   { setTopLeftPosition (getX(), getY() - shift + dy); shift = dy; }
 
 protected:
     virtual void draw (Graphics&) = 0;            // em coordenadas do painel
@@ -66,24 +77,30 @@ protected:
     float normalised (int p) const           { return es3::toNormalised (spec (p), value (p)); }
     String textOf (int p) const              { return services.processor.param (p).text (value (p)); }
 
-    void begin (int p) { services.processor.param (p).beginChangeGesture(); }
+    void begin (int p, bool joined = false) { services.processor.aboutToChange (String (spec (p).name), joined ? p : -1); services.processor.param (p).beginChangeGesture(); }
     void end (int p)   { services.processor.param (p).endChangeGesture(); }
     void set (int p, float v) { services.processor.param (p).setFromUi (v); }
-    void setOnce (int p, float v) { begin (p); set (p, v); end (p); }
+    void setOnce (int p, float v, bool joined = false) { begin (p, joined); set (p, v); end (p); }
 
-    Point at (const juce::MouseEvent& e) const { return e.position + getPosition().toFloat(); }
+    Point at (Point inside) const            { return inside + getPosition().toFloat().translated (0.0f, (float) -shift); }
+    Point at (const juce::MouseEvent& e) const { return at (e.position); }
+    Rect area() const                        { return onPanel (getBounds().toFloat(), -1.0f); }
+    Rect onPanel (Rect drawn, float way = 1.0f) const { return drawn.translated (0.0f, way * (float) shift); }      // das coordenadas do desenho para a janela
     juce::PopupMenu::Options menuOptions (Rect area) const;          // area em coordenadas do painel
 
     void paramMenu (int param, Rect area);
     void choiceMenu (int param, Rect area);
+    void controllerMenu (int param, Rect area);
     void typeValue (int param, Rect area);
-    void tag (int param, Point anchor);
+    void showValueOf (int param);
+    virtual Rect valueArea (int) const       { return area(); }          // a janelinha com o valor fica abaixo daqui
 
     Services& services;
 
 private:
     struct Watched { int param; float seen; };
     std::vector<Watched> watched;
+    int shift = 0;
 };
 
 // Base dos controles que arrastam um parametro por vez.
@@ -98,13 +115,14 @@ public:
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void mouseWheelMove (const juce::MouseEvent&, const juce::MouseWheelDetails&) override;
     int tipAt (Point p) const override                                { return paramAt (p); }
+    Rect tipArea (Point p) const override                             { const int q = paramAt (p); return q >= 0 ? onPanel (menuArea (q)) : Rect(); }
 
 protected:
     virtual int paramAt (Point) const { return param; }
     virtual float travel (int p) const;                               // pixels para percorrer toda a faixa
     virtual float adjust (int, float v) const { return v; }           // correcoes (degraus, encaixes)
-    virtual Rect menuArea (int) const { return getBounds().toFloat(); }
-    virtual bool showsOwnValue() const { return false; }              // visores nao precisam da etiqueta
+    virtual Rect menuArea (int) const { return area(); }
+    virtual bool showsOwnValue() const { return false; }              // visores nao precisam da janelinha com o valor
     virtual Point direction() const { return { 0.0f, -1.0f }; }       // para onde o mouse anda quando o valor aumenta
     float knobTravel (float pixels) const;                            // aplica a velocidade escolhida nos ajustes
     void nudge (int p, float steps, bool fine);
@@ -113,7 +131,10 @@ protected:
     int dragging = -1;
 
 private:
-    float position = 0.0f, wheelRest = 0.0f;
+    // Onde o mouse esta em relacao a faixa do controle. Pode passar do fim dela: na volta, o valor so anda quando o mouse
+    // chega de novo ao ponto em que ele parou.
+    float position = 0.0f;
+    float wheelRest = 0.0f;
     Point last;
 };
 
@@ -125,7 +146,7 @@ public:
     // oscillatorOn: parametro do botao do oscilador; desligado, uma cortina fecha o anel (nos osciladores 2 e 3, como no original)
     RingKnobControl (Services& s, int p, RingKnob k, Scale scaleToUse = Scale::Normal, int oscillatorOn = -1)
         : ParamControl (s, Rect (k.radius * 2 + 4, k.radius * 2 + 4).withCentre (k.centre), p), knob (k), scale (scaleToUse), power (oscillatorOn) {}
-    bool hitTest (int x, int y) override { return Point ((float) (x + getX()), (float) (y + getY())).getDistanceFrom (knob.centre) < knob.radius + 2.0f; }
+    bool hitTest (int x, int y) override { return at (Point ((float) x, (float) y)).getDistanceFrom (knob.centre) < knob.radius + 2.0f; }
     bool animate (double now, bool instantly) override;
 protected:
     void draw (Graphics&) override;
@@ -146,12 +167,14 @@ public:
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent& e) override { if (! menu) ParamControl::mouseDrag (e); }
     void mouseDoubleClick (const juce::MouseEvent&) override { if (! menu) typeValue (param, box); }
+    void refresh() override;
 protected:
     void draw (Graphics&) override;
     float travel (int p) const override;
     bool showsOwnValue() const override { return true; }
 private:
     Rect box; Align align; bool menu;
+    bool waiting = false, blink = false;      // Learn: esperando um controle MIDI
 };
 
 // Luz de selecao: liga uma opcao de um parametro de escolha, ou alterna um parametro liga/desliga.
@@ -255,6 +278,7 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void mouseDoubleClick (const juce::MouseEvent&) override;
     void refresh() override;
+    Rect tipArea (Point) const override { return getBounds().toFloat(); }
 protected:
     virtual Point toPanel (float x, float y) const = 0;
     virtual void fromPanel (Point, float& x, float& y) const = 0;
@@ -263,11 +287,16 @@ protected:
     int paramY() const { return es3::P::point (point(), fy); }
     void drawNode (Graphics&, Point) const;
     void drawHandle (Graphics&) const;
+    bool moving() const { return dragX >= 0; }                       // so entao os numeros aparecem, como no ES2
+    static void drawNumber (Graphics&, const String&, Point, Align);
 private:
     void move (const juce::MouseEvent&);
     int fx, fy, seenPoint = -1, dragX = -1, dragY = -1;
     float seenX = -9, seenY = -9;
 };
+
+std::array<String, 3> mixPercent (float x, float y);        // a parte de cada oscilador, como aparece no triangulo
+String padNumber (float);                                   // "-0.44", "0.84"
 
 class TrianglePad final : public PadControl
 {
@@ -307,6 +336,7 @@ public:
     void mouseUp (const juce::MouseEvent&) override;
     void refresh() override {}
     int tipAt (Point) const override;
+    Rect tipArea (Point) const override;
 protected:
     void draw (Graphics&) override;
 private:

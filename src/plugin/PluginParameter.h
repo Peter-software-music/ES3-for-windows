@@ -19,8 +19,9 @@ public:
     // Altera avisando o host (automacao); chamar no thread da interface.
     void setFromUi (float newPlainValue)
     {
-        const float n = es3::toNormalised (info, es3::constrain (info, newPlainValue));
+        const float v = es3::constrain (info, newPlainValue), n = es3::toNormalised (info, v);
         if (n != getValue()) setValueNotifyingHost (n);
+        if (n == getValue()) plain.store (v, std::memory_order_relaxed);      // a ida e volta pela posicao mudaria a ultima casa, e Desfazer nao devolveria o mesmo som
     }
 
     // Digiwaves: o texto depende do banco escolhido em cada oscilador. Definidos uma vez, na construcao do plugin.

@@ -81,6 +81,10 @@ public:
     // Com as Digiwaves do ES2 importadas, elas sao as ondas padrao: todo oscilador que ainda nao usa uma Digiwave parte delas.
     Waves withDefaultBank (const es3::Patch&, Waves);
 
+    // ---- side chain: o host liga a entrada; aqui se escolhe se ela e usada. Fica salvo no projeto.
+    bool sideChainWanted() const                               { return listenToSideChain.load (std::memory_order_relaxed); }
+    void setSideChainWanted (bool);
+
     // ---- qualidade do motor: vale para este plugin e fica salva no projeto, mas nao faz parte do som nem dos presets
     es3::Quality quality() const                               { return chosenQuality.load (std::memory_order_relaxed); }
     void setQuality (es3::Quality);
@@ -92,8 +96,26 @@ public:
     void compare();
     void markAsLoaded();
 
+    // ---- desfazer e refazer: um passo por gesto na interface, com o som e o nome do preset. O que o host automatiza nao
+    // cria passos. Um gesto que nao muda nada (um clique parado) tambem nao.
+    void aboutToChange (const juce::String& what, int joinWith = -1);         // antes de mudar; joinWith: giros seguidos da roda no mesmo parametro contam uma vez
+    struct ChangeGroup                                                        // varias mudancas, um passo so
+    {
+        ChangeGroup (ES3Processor& p, const juce::String& what) : owner (p) { owner.aboutToChange (what); ++owner.groupDepth; }
+        ~ChangeGroup() { --owner.groupDepth; }
+        ES3Processor& owner;
+        JUCE_DECLARE_NON_COPYABLE (ChangeGroup)
+    };
+    bool canUndo() const                                       { return nextUndo() >= 0; }
+    bool canRedo() const;
+    juce::String undoName() const;                             // o que sera desfeito
+    juce::String redoName() const                              { return canRedo() ? redoSteps.back().what : juce::String(); }
+    void undo();
+    void redo();
+    void forgetHistory()                                       { undoSteps.clear(); redoSteps.clear(); }
+
     // ---- estado da interface, salvo junto com o projeto
-    struct UiState { float scale = 0.0f; /* 0 = automatico */ bool routerPage = false; int rndGroup = 0; float rndAmount = 0.15f; };
+    struct UiState { float scale = 0.0f; /* 0 = automatico */ bool routerPage = false; int rndGroup = 0; float rndAmount = 0.15f; bool midiStrip = false, macroOnly = false; };
     UiState uiState() const;
     void setUiState (UiState);
 
@@ -120,6 +142,7 @@ private:
     es3::Engine engine;
     std::atomic<bool> loadingPatch { false };   // evita que o audio leia um preset pela metade
     std::atomic<es3::Quality> chosenQuality { es3::Quality::Default };
+    std::atomic<bool> listenToSideChain { true };
 
     struct DigiwaveSlot { es3::DigiwaveRef ref; int number = 1; bool missing = false; };
     juce::CriticalSection waveLock;             // protege os dados abaixo; nunca usada pelo audio
@@ -142,6 +165,22 @@ private:
     Sound loaded;                               // o preset como foi aberto; estes tres tambem sob waveLock
     std::unique_ptr<Sound> other;               // o som que nao esta sendo ouvido
     bool comparing = false;                     // ouvindo o original
+
+    struct Step                                 // tudo o que Desfazer devolve
+    {
+        Sound sound, loaded;
+        std::shared_ptr<const Sound> other;
+        bool comparing = false;
+        PresetInfo info;
+        juce::String what;
+    };
+    Step stepNow (const juce::String& what) const;
+    void restore (const Step&);
+    int nextUndo() const;                       // o ultimo passo diferente do som atual, ou -1
+    std::vector<Step> undoSteps, redoSteps;     // so no thread da interface
+    bool redoInDoubt = false;                   // um gesto comecou depois de desfazer: refazer vale enquanto ele nao mudar nada
+    int groupDepth = 0, joined = -1;
+    juce::uint32 joinedAt = 0;
 
     juce::CriticalSection infoLock;             // protege apenas os dados abaixo; nunca usada pelo audio
     PresetInfo currentPreset;

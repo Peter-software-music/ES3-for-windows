@@ -7,8 +7,11 @@
 #include "Dialog.h"
 #include "FilterDisc.h"
 #include "Header.h"
+#include "Help.h"
 #include "Look.h"
+#include "Strip.h"
 #include "VectorRouter.h"
+#include "plugin/UpdateNotice.h"
 #include "plugin/UserFolder.h"
 
 namespace ui
@@ -32,6 +35,11 @@ public:
     void refreshNow();                        // tudo em dia e parado na posicao final: ao abrir a janela e nos testes
     void tick (double seconds);               // um passo do relogio; devolve o controle logo
 
+    // "Macro only": so a barra superior e a faixa dos macros. A pagina avancada e as janelas pedem o painel inteiro de volta
+    // enquanto estao abertas. A altura e a do proprio componente; onLayout avisa quando ela muda.
+    std::function<void()> onLayout;
+    bool isCompact() const                    { return compact; }
+
     // ---- presets, soundbanks e Digiwaves arrastados para a janela
     bool isInterestedInFileDrag (const juce::StringArray& paths) override   { return Commands::accepts (paths); }
     void fileDragEnter (const juce::StringArray&, int, int) override        { dropHint.setVisible (true); dropHint.toFront (false); }
@@ -39,20 +47,26 @@ public:
     void filesDropped (const juce::StringArray&, int, int) override;
 
     // ---- Services
-    void showTag (Point anchor, const String&) override;
-    void hideTag() override;
+    void showValue (Rect control, std::vector<Reading>) override;
+    void hideValue (double afterSeconds) override;
     void typeText (Rect area, const String& initial, std::function<bool (const String&)> accept) override;
     void showMenu (juce::PopupMenu&, const juce::PopupMenu::Options&, std::function<void (int)> chosen) override;
+    int menuRows() const override;
     juce::PopupMenu hostMenu (int param) override;
     void message (const String& title, const String& text) override;
-    void requestScale (float s) override      { if (scaleRequest) scaleRequest (s); }
+    void showHelp (bool terms) override;
+    void requestScale (float s) override      { if (scaleRequest) scaleRequest (juce::jlimit (0.5f, 4.0f, s)); }
+    void stripChanged() override;
     Commands& commands() override             { return actions; }
     Dialog& dialog() override                 { return window; }
 
     juce::TextEditor* openTextEditor() const  { return editor.get(); }
     int tipShown() const                      { return tipView.key(); }
+    std::vector<Reading> valueShown() const   { return valueView.isVisible() ? valueView.readings() : std::vector<Reading>(); }
+    juce::Rectangle<int> valueBounds() const  { return valueView.getBounds(); }
     float filterAngle() const                 { return discAngle; }
     AdvancedPage& advancedPage()              { return *advanced; }
+    HelpPage& helpPage()                      { return help; }
     Header& topBar()                          { return *header; }
 
     // Usados pelos testes automaticos: o menu e entregue no lugar de aparecer, e cada aviso e contado.
@@ -67,18 +81,25 @@ private:
     bool animate (double seconds, bool instantly);
     void settingsChanged();
     void foldersChanged();
+    void arrange();                                             // o painel inteiro ou so a barra e a faixa dos macros
+    void learn();
+    void announceUpdate();
     void updateTip (double seconds);
+    const TipSource* tipSourceAt (Point) const;
     int tipKeyAt (Point) const;
     String tipValue (int key) const;
 
-    class TagView final : public juce::Component
+    class ValueView final : public juce::Component              // o nome e o valor do que esta sendo mexido
     {
     public:
-        TagView() { setInterceptsMouseClicks (false, false); setVisible (false); }
-        void show (Point anchor, const String&);
+        ValueView() { setInterceptsMouseClicks (false, false); setVisible (false); }
+        void show (Rect control, std::vector<Reading>);
+        const std::vector<Reading>& readings() const { return shown; }
         void paint (Graphics&) override;
     private:
-        String shown;
+        std::vector<Reading> shown;
+        Rect place;
+        float width = 0.0f;
     };
     class DropHint final : public juce::Component
     {
@@ -89,6 +110,7 @@ private:
 
     DrawingCache drawings;                                      // letras e pecas: ficam na memoria enquanto houver um painel aberto
     juce::SharedResourcePointer<FolderWatcher> watcher;
+    juce::SharedResourcePointer<UpdateNotice> updates;
     Look lookAndFeel;
     ScaleRequest scaleRequest;
     Commands actions { *this };
@@ -101,7 +123,12 @@ private:
     std::unique_ptr<RouterPage> router;
     std::unique_ptr<Header> header;
     std::unique_ptr<AdvancedPage> advanced;
-    TagView tagView;
+    HelpPage help { [this] { help.setVisible (false); arrange(); } };
+    StripPlate strip;
+    std::vector<Control*> macroControls, midiControls;          // o que a faixa de baixo mostra em cada modo
+    StripButtons* stripButtons = nullptr;
+    bool compact = false;
+    ValueView valueView;
     TipView tipView;
     Dialog window;
     DropHint dropHint;
@@ -111,10 +138,11 @@ private:
     float discAngle = 0.0f;
     int settingsSeen = 0, presetsSeen = 0, wavesSeen = 0;
     double clock = juce::Time::getMillisecondCounterHiRes() * 0.001;        // do ultimo passo
-    double tagUntil = 0.0;                                      // 0 = nao vai sumir sozinha
+    double valueUntil = 0.0;                                    // 0 = nao vai sumir sozinho
     Point mouseSeen { -1.0f, -1.0f };
     double mouseStill = 0.0;                                    // desde quando o mouse esta parado
-    bool tipDone = false;                                       // ja mostrou (ou nao deve mostrar) neste lugar
+    double tipWarm = 0.0;                                       // ate aqui, a dica do proximo controle aparece na hora
+    int tipRefused = tip::None;                                 // o controle em uso: quem ja esta mexendo nele nao precisa da dica
     int menusOpen = 0;
 };
 

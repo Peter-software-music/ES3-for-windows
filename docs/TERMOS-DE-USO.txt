@@ -1,0 +1,39 @@
+Termos de uso do ES3
+
+1. O que é o ES3
+O ES3 é um sintetizador gratuito, feito de forma independente e sem fins lucrativos. Ele não é um produto da Apple, não foi autorizado nem revisado por ela e não tem vínculo com ela. O ES3 não contém programas, ondas, presets nem imagens da Apple.
+
+2. Para que ele é instalado
+Ao aceitar estes termos, você declara que instala e usa o ES3 para fins pessoais, de estudo ou de criação musical, sempre dentro da lei. As músicas e os sons que você criar com ele são seus, e podem ser usados e publicados livremente por você.
+
+3. O ES2 original e os arquivos importados
+Você declara que tem o sintetizador original ES2, que faz parte do Logic Pro, da Apple, obtido por meios legais.
+Você declara que todos os arquivos que importar no ES3, como presets .pst, Digiwaves e ondas básicas, foram gerados por você, no seu Mac, ou pertencem a você, e que tem o direito de usá-los.
+Esses arquivos ficam apenas no seu computador. O ES3 não os envia a lugar nenhum. Não os distribua: eles podem pertencer à Apple ou a outras pessoas.
+
+4. O que não é permitido
+Usar o ES3 para plágio, fraude, falsificação ou qualquer outro ato ilegal.
+Apresentar o ES3 como produto da Apple, como o ES2 original ou como criação de outra pessoa.
+Vender o ES3, o instalador ou o acesso a eles, ou usar o nome, o símbolo e a aparência do ES3 em um produto pago. O ES3 é gratuito: se você pagou por ele, foi enganado.
+Distribuir, junto com o ES3 ou em nome dele, material da Apple ou de terceiros sem autorização.
+
+5. Sua responsabilidade
+Você é o único responsável pelo uso que fizer do ES3, devido ou indevido, e pelos arquivos que importar, criar ou compartilhar, de acordo com as leis gerais e as do seu país. Se um uso indevido seu causar uma reclamação, uma cobrança ou um processo contra os desenvolvedores, cabe a você responder por ele.
+
+6. Responsabilidade dos desenvolvedores
+O ES3 é oferecido como está, sem garantia de nenhum tipo. Até onde a lei permite, os desenvolvedores não respondem por uso indevido do programa, por violações de direitos cometidas por usuários, nem por perdas, danos ou interrupções ligados ao uso ou à impossibilidade de uso do ES3. Nada aqui retira direitos que a lei do seu país garante e que não podem ser renunciados.
+
+7. Licença do código
+O código-fonte do ES3 é aberto, sob a licença GNU AGPL versão 3, que acompanha o programa. Estes termos tratam do uso do programa distribuído pelos desenvolvedores e do nome ES3. No que diz respeito ao código, se houver diferença entre estes termos e a licença, vale a licença.
+
+8. Marcas
+Apple, Mac, Logic Pro e ES2 são marcas da Apple Inc. VST é marca da Steinberg Media Technologies GmbH. Elas são citadas apenas para explicar compatibilidade e inspiração.
+
+9. Privacidade
+O ES3 não coleta dados. Uma vez por dia, no máximo, ele consulta a página do projeto no GitHub para saber se há uma versão nova. Nenhum dado seu é enviado; como em qualquer acesso a um site, o GitHub vê apenas o endereço IP da conexão. A consulta pode ser desligada na tela Avançado.
+
+10. Direitos de terceiros
+Se você é titular de algum direito e acredita que algo no ES3 o desrespeita, escreva pela página do projeto no GitHub. O caso será analisado e, se for preciso, o conteúdo será retirado.
+
+11. Aceite
+Se você não concorda com estes termos, não instale nem use o ES3. Eles podem mudar em versões futuras; vale o texto que acompanha a versão instalada.

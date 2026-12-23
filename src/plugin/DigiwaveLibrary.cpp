@@ -59,6 +59,7 @@ void DigiwaveLibrary::findBasicWaves (const std::vector<Folder*>& all)
 {
     basic = {};
     hidden.clear();
+    recognised.clear();
     const bool inUse = settings->get().basicWaves;
     int most = 0;
     for (auto* f : all)
@@ -75,7 +76,11 @@ void DigiwaveLibrary::findBasicWaves (const std::vector<Folder*>& all)
         const bool withDigiwaves = es2Waves >= 10;
         if (found == 1 && here[sine] != nullptr && withDigiwaves) continue;
         for (size_t b = 0; b < here.size(); ++b)
-            if (here[b] != nullptr && (basic[b].name.isEmpty() || found > most)) basic[b] = *here[b];
+            if (here[b] != nullptr)
+            {
+                recognised.add (here[b]->file);
+                if (basic[b].name.isEmpty() || found > most) basic[b] = *here[b];
+            }
         most = juce::jmax (most, found);
         if (inUse)
             std::erase_if (f->waves, [&] (const Wave& w)
@@ -240,9 +245,28 @@ void DigiwaveLibrary::store (const juce::String& folder, const juce::String& nam
     if (! readSource (data.getData(), data.getSize(), name.toStdString(), ignored, error)) { result.failures.add (name + ": " + utf8 (error)); return; }
     const auto written = writeWithoutReplacing (userfolder::digiwaves().getChildFile (folder).getChildFile (name), data.getData(), data.getSize());
     if (written.outcome == SafeWrite::Outcome::Failed) { result.failures.add (name + ": " + say ("não foi possível gravar", "could not be written")); return; }
-    ++(written.outcome == SafeWrite::Outcome::Written ? result.waves : result.existing);
-    result.basic += es3::basicWaveNumber (name.toStdString()) >= 0 ? 1 : 0;
+    const bool fresh = written.outcome == SafeWrite::Outcome::Written;
     result.folders.addIfNotAlreadyThere (folder.upToFirstOccurrenceOf ("/", false, false));
+    if (es3::basicWaveNumber (name.toStdString()) >= 0) result.doubtful.push_back ({ written.file, fresh });
+    else ++(fresh ? result.waves : result.existing);
+}
+
+// Com a pasta lida, ja se sabe o que cada arquivo "sine", "saw"... e: onda basica, Digiwave ou as duas coisas.
+void DigiwaveLibrary::settle (ImportResult& result)
+{
+    const juce::ScopedLock l (lock);
+    auto shown = [] (auto&& self, const Folder& f, const juce::File& file) -> bool
+    {
+        for (const auto& w : f.waves) if (w.file == file) return true;
+        for (const auto& s : f.folders) if (self (self, s, file)) return true;
+        return false;
+    };
+    for (const auto& [file, fresh] : result.doubtful)
+    {
+        if (recognised.contains (file)) ++result.basic;
+        if (shown (shown, root, file)) ++(fresh ? result.waves : result.existing);
+    }
+    result.doubtful.clear();
 }
 
 void DigiwaveLibrary::importFrom (const ImportSource& source, ImportResult& result)
@@ -255,6 +279,7 @@ void DigiwaveLibrary::importFrom (const ImportSource& source, ImportResult& resu
         store (item.folder.isEmpty() ? source.title() : source.title() + "/" + item.folder, item.name, data, result);
     }
     rescan();
+    settle (result);
 }
 
 void DigiwaveLibrary::importFiles (const juce::Array<juce::File>& files, ImportResult& result)
@@ -266,4 +291,5 @@ void DigiwaveLibrary::importFiles (const juce::Array<juce::File>& files, ImportR
         store (userfolder::legalName (f.getParentDirectory().getFileName()), f.getFileName(), data, result);
     }
     rescan();
+    settle (result);
 }

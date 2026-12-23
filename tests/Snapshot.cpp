@@ -52,6 +52,18 @@ juce::Image picture (juce::Component& c, juce::Rectangle<int> area, float scale)
     return c.createComponentSnapshot (area, true, scale, juce::SoftwareImageType());
 }
 
+// Aperta e arrasta sem soltar: e assim que os valores ficam a mostra.
+void hold (ui::Panel& p, ui::Point from, ui::Point to)
+{
+    auto* c = p.getComponentAt (from.roundToInt());
+    if (c == nullptr) return;
+    const auto origin = p.getLocalPoint (c, ui::Point());
+    const auto now = juce::Time::getCurrentTime();
+    auto event = [&] (ui::Point at) { return juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), at - origin, juce::ModifierKeys::leftButtonModifier, 0, 0, 0, 0, 0, c, c, now, from - origin, now, 1, at != from); };
+    c->mouseDown (event (from));
+    c->mouseDrag (event (to));
+}
+
 // ==================================================================== icone e imagens do instalador
 juce::Image icon (int size)
 {
@@ -126,6 +138,7 @@ int main (int argc, char** argv)
     const auto own = juce::File::createTempFile ("es3-fotos");
     Settings::setFile (own.getChildFile ("Preferencias.xml"));
     userfolder::setRoot (own);
+    UpdateNotice::source() = [] { return juce::String(); };
     juce::SharedResourcePointer<Settings> settings;
     using V = Settings::Values;
     settings->change ([] (V& v) { v.language = Settings::LanguageChoice::Portuguese; });
@@ -145,7 +158,7 @@ int main (int argc, char** argv)
         editor.getPanel().setRouterPage (router);
         editor.getPanel().refreshNow();
         if (change) { change (editor.getPanel()); }
-        ok = savePng (picture (editor, editor.getLocalBounds(), scale), folder.getChildFile (juce::String (name) + ".png")) && ok;
+        ok = savePng (picture (editor, editor.getLocalBounds(), scale), folder.getChildFile (juce::String::fromUTF8 (name) + ".png")) && ok;
     };
     auto advanced = [] (ui::Panel& p) { p.setAdvancedVisible (true); };
     auto set = [&] (int p, float v) { processor.param (p).setFromUi (v); };
@@ -186,16 +199,37 @@ int main (int argc, char** argv)
     });
     set (P::FltSeries, 1); set (P::Osc2On, 1);
 
+    // ---- faixa de baixo, valores a mostra e o painel reduzido aos macros
+    auto strip = [&] (bool midi, bool only) { auto s = processor.uiState(); s.midiStrip = midi; s.macroOnly = only; processor.setUiState (s); };
+    strip (true, false);
+    shoot ("midi-200", false, 2.0f);
+    strip (false, true);
+    shoot ("so-macros-100", false, 1.0f);
+    shoot ("so-macros-200", false, 2.0f);
+    strip (false, false);
+    shoot ("valor-200", false, 2.0f, [] (ui::Panel& p) { hold (p, ui::macroKnob (2).centre, ui::macroKnob (2).centre.translated (0.0f, -40.0f)); });
+    shoot ("triangulo-200", false, 2.0f, [] (ui::Panel& p) { hold (p, { 250.0f, 162.0f }, { 243.0f, 172.0f }); });
+    shoot ("quadrado-200", false, 2.0f, [] (ui::Panel& p) { hold (p, { 650.0f, 166.0f }, { 664.0f, 186.0f }); });
+
     // ---- janelas
     shoot ("sobre-200", false, 2.0f, [] (ui::Panel& p) { p.commands().about(); });
-    shoot ("side-chain-200", false, 2.0f, [] (ui::Panel& p) { p.commands().sideChain(); });
+    shoot ("side-chain-200", false, 2.0f, [] (ui::Panel& p) { p.commands().toggleSideChain(); });
+    shoot ("versao-nova-200", false, 2.0f, [] (ui::Panel& p) { p.commands().newVersion ("9.9.9"); });
     shoot ("soundbank-200", false, 2.0f, [] (ui::Panel& p) { p.commands().createSoundbank(); });
-    shoot ("ajuda-200", true, 2.0f, [] (ui::Panel& p)
+    shoot ("dica-200", true, 2.0f, [] (ui::Panel& p)
     {
         p.mousePosition = [] { return ui::Point (361.0f, 112.0f); };
         const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
         p.tick (now); p.tick (now + 0.1); p.tick (now + 3.0);
     });
+
+    // ---- o manual, folha por folha
+    auto manual = [&] (const char* language)
+    {
+        for (int i = 0; i < (int) ui::helpTopics().size(); ++i)
+            shoot ((juce::String (language) + juce::String (i + 1).paddedLeft ('0', 2)).toRawUTF8(), false, 1.5f, [i] (ui::Panel& p) { p.showHelp (false); p.helpPage().choose (i); });
+    };
+    manual ("manual-pt-");
 
     // ---- barra moderna, skin escura e ingles
     settings->change ([] (V& v) { v.topBar = Settings::TopBar::Modern; });
@@ -210,8 +244,13 @@ int main (int argc, char** argv)
     shoot ("escura-sobre-200", false, 2.0f, [] (ui::Panel& p) { p.commands().about(); });
     settings->change ([] (V& v) { v.language = Settings::LanguageChoice::English; });
     shoot ("escura-advanced-200", false, 2.0f, advanced);
+    shoot ("escura-help-200", false, 2.0f, [] (ui::Panel& p) { p.showHelp (false); });
+    shoot ("escura-value-200", false, 2.0f, [] (ui::Panel& p) { hold (p, { 243.0f, 162.0f }, { 260.0f, 150.0f }); });
     settings->change ([] (V& v) { v.skin = Settings::Skin::Classic; });
     shoot ("advanced-200", false, 2.0f, advanced);
+    settings->change ([] (V& v) { v.topBar = Settings::TopBar::Modern; });
+    shoot ("modern-200", true, 2.0f);
+    manual ("manual-en-");
     own.deleteRecursively();
     return ok ? 0 : 1;
 }

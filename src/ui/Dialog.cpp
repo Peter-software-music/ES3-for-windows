@@ -61,6 +61,7 @@ void Dialog::layout()
     if (editor != nullptr)
         editor->setBounds (Rect (plate.getX() + kMargin, buttonArea (0).getY() - 32.0f, plate.getWidth() - 2 * kMargin, kFieldHeight).toNearestInt());
     setVisible (true);
+    if (onOpenOrClose) onOpenOrClose();
     toFront (true);
     repaint();
 }
@@ -69,7 +70,7 @@ float Dialog::textHeight() const
 {
     juce::Image dummy (juce::Image::ARGB, 1, 1, true);
     Graphics g (dummy);
-    return body.isEmpty() ? 0.0f : paragraph (g, body, Rect (plate.getX(), 0, width - 2 * kMargin, 0), kCap, kLine, {}, Face::Vector, false) + kLine;
+    return body.isEmpty() ? 0.0f : paragraph (g, body, Rect (plate.getX(), 0, width - 2 * kMargin, 0), kCap, kLine, {}, Face::Ui, false) + 5.0f;
 }
 
 void Dialog::message (const String& t, const String& b)
@@ -89,7 +90,7 @@ void Dialog::type (const String& t, const String& b, const String& initial, cons
     open (t, b, { { confirmCaption, {} }, { say ("Cancelar", "Cancel"), {} } }, 380.0f);
     accept = std::move (onAccept);
     editor = std::make_unique<juce::TextEditor>();
-    editor->setFont (font (Face::Vector, 6.8f));
+    editor->setFont (font (Face::Ui, 6.8f));
     editor->setIndents (6, 3);
     editor->setText (initial, false);
     editor->setSelectAllWhenFocused (true);
@@ -101,9 +102,9 @@ void Dialog::type (const String& t, const String& b, const String& initial, cons
     editor->grabKeyboardFocus();
 }
 
-void Dialog::about()
+void Dialog::about (std::vector<Choice> c)
 {
-    open ("ES3 " JucePlugin_VersionString, aboutText(), { { "OK", {} } }, 452.0f);
+    open ("ES3 " JucePlugin_VersionString, aboutText(), std::move (c), 452.0f);
     kind = Kind::About;
     layout();
 }
@@ -111,6 +112,7 @@ void Dialog::about()
 void Dialog::close()
 {
     setVisible (false);
+    if (onOpenOrClose) onOpenOrClose();
     // o campo pode ser quem chamou: so desaparece depois que o proprio evento termina
     juce::MessageManager::callAsync ([safe = juce::Component::SafePointer<Dialog> (this)] { if (safe != nullptr && ! safe->isVisible()) safe->editor.reset(); });
 }
@@ -186,7 +188,7 @@ void Dialog::paint (Graphics& g)
         g.fillRect (px (Rect (r.getX(), r.getY() + kTitleHeight - one, r.getWidth(), one)));
     }
     discLogo (g, { r.getX() + 15.0f, r.getY() + 0.5f * kTitleHeight }, 7.5f);
-    text (g, heading, { r.getX() + 29.0f, r.getY() + 0.5f * kTitleHeight }, 7.8f, Colour (0xff9be04a), Face::VectorBold, Align::Left, 0.0f, r.getWidth() - 40.0f);
+    text (g, heading, { r.getX() + 29.0f, r.getY() + 0.5f * kTitleHeight }, 7.8f, Colour (0xff9be04a), Face::UiBold, Align::Left, 0.0f, r.getWidth() - 40.0f);
 
     float y = r.getY() + kTitleHeight + 13.0f;
     if (kind == Kind::About)
@@ -194,10 +196,10 @@ void Dialog::paint (Graphics& g)
         const auto strong = ink (0xff10262f), soft = ink (0xff3c5661);
         discLogo (g, { plate.getX() + kMargin + 22.0f, y + 23.0f }, 22.0f);
         const float x = plate.getX() + kMargin + 58.0f;
-        text (g, "Peter Afton", { x, y + 12.0f }, 9.4f, strong, Face::VectorBold, Align::Left);
-        text (g, say ("criador geral", "creator"), { x + 104.0f, y + 12.6f }, 6.8f, soft, Face::Vector, Align::Left);
-        text (g, "Adriel Gibran", { x, y + 34.0f }, 9.4f, strong, Face::VectorBold, Align::Left);
-        text (g, say ("programador e co-criador", "programmer and co-creator"), { x + 104.0f, y + 34.6f }, 6.8f, soft, Face::Vector, Align::Left);
+        text (g, "Peter Afton", { x, y + 12.0f }, 9.4f, strong, Face::UiBold, Align::Left);
+        text (g, say ("criador geral", "creator"), { x + 104.0f, y + 12.6f }, 6.8f, soft, Face::Ui, Align::Left);
+        text (g, "Adriel Gibran", { x, y + 34.0f }, 9.4f, strong, Face::UiBold, Align::Left);
+        text (g, say ("programador e co-criador", "programmer and co-creator"), { x + 104.0f, y + 34.6f }, 6.8f, soft, Face::Ui, Align::Left);
         g.setColour (metal (0xff7598a4));
         g.fillRect (px (Rect (plate.getX() + kMargin, y + 52.0f, plate.getWidth() - 2 * kMargin, one)));
         y += kAboutTop;
@@ -208,7 +210,7 @@ void Dialog::paint (Graphics& g)
     {
         lcd (g, editor->getBounds().toFloat());
         if (warning.isNotEmpty())
-            text (g, warning, { plate.getX() + kMargin, editor->getBottom() + 8.0f }, 6.0f, darkSkin() ? Colour (0xffffa63d) : Colour (0xffa33a00), Face::VectorBold, Align::Left, 0.0f, plate.getWidth() - 2 * kMargin);
+            text (g, warning, { plate.getX() + kMargin, editor->getBottom() + 8.0f }, 6.0f, darkSkin() ? Colour (0xffffa63d) : Colour (0xffa33a00), Face::UiBold, Align::Left, 0.0f, plate.getWidth() - 2 * kMargin);
     }
     for (int i = 0; i < (int) choices.size(); ++i) bevelButton (g, buttonArea (i), choices[(size_t) i].caption, i == hover);
 }
