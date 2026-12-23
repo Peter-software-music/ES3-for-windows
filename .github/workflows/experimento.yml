@@ -8,13 +8,10 @@ jobs:
   icone:
     strategy:
       fail-fast: false
-      matrix: { sistema: [ windows-2022, windows-2025 ] }
-    runs-on: ${{ matrix.sistema }}
-    timeout-minutes: 15
+      matrix: { caso: [ nada, tudo64, tudo32, geral, imagem, item, pino, toque, abre ] }
+    runs-on: windows-2025
+    timeout-minutes: 12
     steps:
       - uses: actions/checkout@v7
       - shell: pwsh
-        run: ./experimento.ps1
-      - if: always()
-        shell: pwsh
-        run: ./tools/mostrar-fotos.ps1 reports/fotos
+        run: ./experimento.ps1 ${{ matrix.caso }}
