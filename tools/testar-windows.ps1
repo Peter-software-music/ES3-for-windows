@@ -1,7 +1,7 @@
 # Testa no Windows o que o usuario vai receber: o instalador, o programa independente e a remocao.
 # Cada verificacao vira um caso em um arquivo JUnit; nada aqui e escrito a mao.
 #
-#   tools\testar-windows.ps1 -Instalador dist\ES3-1.5.0-Instalador.exe -Anterior ES3-1.0.0-Instalador.exe
+#   tools\testar-windows.ps1 -Instalador dist\ES3-1.5.3-Instalador.exe -Anterior ES3-1.0.0-Instalador.exe
 #                            -Hospedeiro build\...\es3_host_test.exe -Saida reports
 #
 # Instala, substitui e remove o ES3 deste computador: foi feito para o servidor de testes.
@@ -21,7 +21,7 @@ $Saida = (Resolve-Path $Saida).Path
 $plugin    = "$env:ProgramFiles\Common Files\VST3\ES3.vst3"
 $programa  = "$env:ProgramFiles\ES3\ES3.exe"
 $atalho    = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\ES3.lnk"
-$ajustes   = "$env:APPDATA\ES3\ES3.settings", "$env:APPDATA\ES3\Preferencias.xml"
+$ajustes   = "ES3.settings", "Preferencias.xml", "Versao nova.xml", "Presets de fabrica.txt" | ForEach-Object { "$env:APPDATA\ES3\$_" }
 $presets   = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "ES3\Presets"
 $registro  = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{5F0C6D2E-8A53-4B0B-9C6E-E53A11F0E531}_is1"
 $vizinho   = "$env:ProgramFiles\Common Files\VST3\OutroPlugin.vst3"
@@ -95,6 +95,11 @@ public static class Tela
         }
         return IntPtr.Zero;
     }
+    public static bool Pode (IntPtr janela, string botao)
+    {
+        foreach (var f in Visiveis (janela)) if (IsWindowEnabled (f) && Regex.IsMatch (Texto (f), botao)) return true;
+        return false;
+    }
     public static bool Clicar (IntPtr janela, string botao)
     {
         foreach (var f in Visiveis (janela))
@@ -151,6 +156,13 @@ function Esperar ([string] $texto, [int] $limite = 60) {
     Fotografar "erro-nao-apareceu.png"
     throw "nao apareceu na tela: $texto"
 }
+# Verdadeiro quando o Windows mostra a figura que esta mesmo no arquivo, e nao uma guardada de quando ele era outro.
+function FiguraAtual ([string] $arquivo) {
+    $f = @(& pwsh -NoProfile -File "$PSScriptRoot\figura-do-windows.ps1" $arquivo)
+    Exigir ($f.Count -eq 2 -and $f -notcontains "nenhuma") "a figura de $arquivo nao pode ser lida: $f"
+    Write-Host "figura do Windows $($f[0]), do arquivo $($f[1])"
+    return $f[0] -eq $f[1]
+}
 function Clicar ([IntPtr] $janela, [string] $botao) { Exigir ([Tela]::Clicar($janela, $botao)) "nao ha um botao $botao" }
 function VersaoInstalada { return (Get-ItemProperty $registro -ErrorAction SilentlyContinue).DisplayVersion }
 function ExigirSemRestos {
@@ -168,6 +180,9 @@ New-Item -ItemType Directory -Force $presets | Out-Null
 Set-Content "$presets\Meu som.es3" "ES3 preset"
 New-Item -ItemType Directory -Force "$plugin\Contents\x86_64-win" | Out-Null      # copia manual antiga, em formato de pasta
 Set-Content "$plugin\Contents\x86_64-win\ES3.vst3" "versao antiga"
+New-Item -ItemType Directory -Force (Split-Path $programa) | Out-Null
+[IO.File]::Copy("$env:windir\System32\notepad.exe", $programa, $true)             # um ES3 antigo com outra figura, que o Windows ja mostrou
+$null = FiguraAtual $programa
 
 # ------------------------------------------------------------------ instalar
 Testar "Instalar em silencio, por cima de uma copia manual antiga" {
@@ -178,10 +193,16 @@ Testar "Os arquivos estao nas pastas certas" {
     Exigir (Test-Path $plugin -PathType Leaf) "faltou $plugin"
     Exigir (Test-Path $programa -PathType Leaf) "faltou $programa"
     Exigir (Test-Path $atalho) "faltou o atalho no menu Iniciar"
-    Exigir ((Test-Path "$env:ProgramFiles\ES3\LEIA-ME.txt") -and (Test-Path "$env:ProgramFiles\ES3\READ-ME.txt")) "faltaram as instrucoes"
-    Exigir (Test-Path "$env:ProgramFiles\ES3\Licencas\ES3-AGPL-3.0.txt") "faltaram as licencas"
+    foreach ($f in "LEIA-ME.txt", "READ-ME.txt", "TERMOS-DE-USO.txt", "TERMS-OF-USE.txt", "ES3.ico", "Licencas\ES3-AGPL-3.0.txt") {
+        Exigir (Test-Path "$env:ProgramFiles\ES3\$f") "faltou $f"
+    }
     "{0:N0} bytes  {1}" -f (Get-Item $plugin).Length, $plugin
     "{0:N0} bytes  {1}" -f (Get-Item $programa).Length, $programa
+}
+Testar "O disco aparece no lugar da figura antiga, no programa e no atalho" {
+    for ($i = 0; $i -lt 5 -and -not ($certa = FiguraAtual $programa); ++$i) { Start-Sleep -Seconds 1 }
+    Exigir $certa "o Windows continua mostrando a figura antiga do programa"
+    Exigir ((New-Object -ComObject WScript.Shell).CreateShortcut($atalho).IconLocation -like "*\ES3\ES3.ico*") "o atalho nao usa ES3.ico"
 }
 Testar "O ES3 aparece em Aplicativos instalados do Windows" {
     $item = Get-ItemProperty $registro
@@ -223,7 +244,7 @@ Testar "O programa independente abre, responde e fecha" {
     $p.Refresh()
     Exigir $p.Responding "a janela nao responde"
     Exigir ($p.MainWindowTitle -match "ES3") "titulo inesperado: $($p.MainWindowTitle)"
-    Fotografar "programa-independente.png"
+    Fotografar "programa-independente.png"                 # a tela inteira: mostra tambem a barra de tarefas
     $j = [Tela]::Medir($p.MainWindowHandle)
     $livre = [System.Windows.Forms.Screen]::PrimaryScreen.WorkingArea
     "janela de $($j.Direita - $j.Esquerda) x $($j.Base - $j.Topo) em uma area livre de $($livre.Width) x $($livre.Height)"
@@ -273,13 +294,19 @@ Testar "Quem tem o ES3 1.0.0 atualiza pelo assistente" {
     $null = Esperar "neste computador"
     Fotografar "instalador-2-ja-instalado.png" $j
     Clicar $j "^Avan"
+    $null = Esperar "^Termos de uso$"
+    Exigir (-not [Tela]::Clicar($j, "^Avan")) "da para continuar sem aceitar os termos"
+    Clicar $j "^Li os termos"
+    for ($i = 0; $i -lt 20 -and -not [Tela]::Pode($j, "^Avan"); ++$i) { Start-Sleep -Milliseconds 250 }
+    Fotografar "instalador-3-termos.png" $j
+    Clicar $j "^Avan"
     $null = Esperar "Selecionar Componentes"
-    Fotografar "instalador-3-componentes.png" $j
+    Fotografar "instalador-4-componentes.png" $j
     Clicar $j "^Avan"
     $null = Esperar "^Pronto p"
     Clicar $j "^Instalar$"
     $null = Esperar "ES3 est. instalado"
-    Fotografar "instalador-4-pronto.png" $j
+    Fotografar "instalador-5-pronto.png" $j
     Clicar $j "^Concluir"
     Exigir ($p.WaitForExit(30000)) "o assistente nao fechou"
     Start-Sleep -Seconds 2
@@ -300,11 +327,11 @@ Testar "Desinstalar pelo proprio instalador, guardando os presets" {
     $null = Esperar "neste computador"
     Exigir ([Tela]::MarcarSeguinte($j)) "a lista de opcoes nao apareceu"
     Start-Sleep -Milliseconds 500
-    Fotografar "instalador-5-desinstalar.png" $j
+    Fotografar "instalador-6-desinstalar.png" $j
     Clicar $j "^Avan"
     Clicar (Esperar "remover completamente") "^(Yes|Sim)$"
     $pergunta = Esperar "Digiwaves que voc. guardou"
-    Fotografar "instalador-6-guardar-presets.png" $pergunta
+    Fotografar "instalador-7-guardar-presets.png" $pergunta
     Clicar $pergunta "^(No|N.o)$"
     Clicar (Esperar "removido com sucesso") "^OK$"
     Exigir ($p.WaitForExit(30000)) "o assistente nao fechou depois da remocao"

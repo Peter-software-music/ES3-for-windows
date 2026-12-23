@@ -56,7 +56,7 @@ public:
     // voltam, a nao ser com restore = true, que tambem desfaz as alteracoes feitas neles.
     juce::Result installFactory (bool restore = false, int* written = nullptr);
 
-    // ---- preset padrao: o som com que cada ES3 novo comeca
+    // ---- preset padrao: o som com que cada ES3 novo comeca. Fica na pasta do usuario, como os outros sons dele
     juce::File defaultFile() const;
     juce::Result saveAsDefault();
 

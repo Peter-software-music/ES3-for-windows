@@ -223,7 +223,7 @@ juce::Result PresetManager::installFactory (bool restore, int* count)
 }
 
 // ==================================================================== preset padrao
-juce::File PresetManager::defaultFile() const { return Settings::file().getSiblingFile ("Preset padrao.es3"); }
+juce::File PresetManager::defaultFile() const { return userfolder::root().getChildFile ("Preset padrao.es3"); }
 
 juce::Result PresetManager::saveAsDefault()
 {

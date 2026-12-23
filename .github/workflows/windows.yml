@@ -1,7 +1,7 @@
-# Compila, testa e empacota o ES3 em um Windows do GitHub.
+# Compila, testa e empacota o ES3 em um Windows do GitHub, a cada envio de codigo.
 #
-# Publicar uma versao e uma decisao do dono do projeto, tomada pelo site: Actions > Windows > Run workflow, com a opcao
-# "Publicar" marcada. Enviar codigo nunca publica nada.
+# Publicar e automatico: quando o envio e no ramo principal, todos os testes passaram e o numero em CMakeLists.txt ainda nao esta na
+# pagina Releases, a versao e publicada. Com um numero que ja esta la, o envio so e testado; uma versao publicada nunca e trocada.
 name: Windows
 
 on:
@@ -9,11 +9,6 @@ on:
     branches: [ "**" ]
     paths-ignore: [ "docs/*.md", "README.md" ]
   workflow_dispatch:
-    inputs:
-      publicar:
-        description: "Publicar esta versao na pagina Releases"
-        type: boolean
-        default: false
 
 concurrency:
   group: windows-${{ github.ref }}
@@ -200,7 +195,7 @@ jobs:
   publicar:
     name: Publicar na pagina de versoes
     needs: build
-    if: github.event_name == 'workflow_dispatch' && inputs.publicar
+    if: github.ref_name == github.event.repository.default_branch
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -215,12 +210,12 @@ jobs:
           gh run download ${{ github.run_id }} --name registros-dos-testes --dir registros
           versao=$(ls dist | sed -n 's/^ES3-\(.*\)-Instalador\.exe$/\1/p')
           test -n "$versao"
-          # um rascunho antigo da mesma versao e refeito; uma versao ja publicada nunca e trocada
-          gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.tag_name == \"v$versao\") | \"\(.id) \(.draft)\"" | while read -r id rascunho; do
-            if [ "$rascunho" != true ]; then
-              echo "A versao $versao ja foi publicada. Aumente o numero em CMakeLists.txt para publicar outra." >&2
-              exit 1
-            fi
+          if gh api "repos/$GH_REPO/releases/tags/v$versao" --silent 2> /dev/null; then
+            echo "A versao $versao ja esta publicada, entao este envio so foi testado. Para publicar outra, aumente o numero em CMakeLists.txt." | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          # um rascunho da mesma versao, deixado por uma publicacao interrompida, e refeito
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.draft and .tag_name == \"v$versao\") | .id" | while read -r id; do
             gh api -X DELETE "repos/$GH_REPO/releases/$id"
           done
           docs="$GITHUB_SERVER_URL/$GH_REPO/blob/$GITHUB_SHA/docs"
@@ -235,7 +230,8 @@ jobs:
             echo "1. Baixe **\`ES3-$versao-Instalador.exe\`**, logo abaixo, em *Assets*."
             echo "2. Execute. Se aparecer *O Windows protegeu o computador*, clique em *Mais informações* e em *Executar assim mesmo*. O aviso existe porque o ES3 não tem assinatura digital paga."
             echo "3. Se já houver um ES3 no computador, escolha *Atualizar*: presets, Digiwaves e projetos continuam no lugar."
-            echo "4. No FL Studio: *Options* > *Manage plugins* > *Find installed plugins*."
+            echo "4. Leia os termos de uso e marque a caixa para aceitar."
+            echo "5. No FL Studio: *Options* > *Manage plugins* > *Find installed plugins*."
             echo
             echo "[Passo a passo completo e solução de problemas]($docs/INSTALACAO.md) · [Abrir presets do ES2 (.pst)]($docs/PRESETS.md) · [Usar as Digiwaves do ES2]($docs/DIGIWAVES.md) · [Limitações conhecidas]($docs/LIMITACOES.md)"
             echo

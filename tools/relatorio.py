@@ -1,6 +1,6 @@
 """Monta o relatorio de testes a partir dos arquivos gravados pelos proprios testes.
 
-    python tools/relatorio.py --testes build/relatorios reports --pacote dist --versao 1.5.0 --saida dist
+    python tools/relatorio.py --testes build/relatorios reports --pacote dist --versao 1.5.3 --saida dist
 
 Entrada: arquivos JUnit (*.xml) e registros (*.log) das pastas indicadas. Linhas "MEDIDA nome = valor" dos
 registros entram na tabela de medicoes. Saida: RELATORIO-DE-TESTES.html (para ler no navegador) e .md
@@ -20,7 +20,7 @@ import xml.etree.ElementTree as ET
 GRUPOS = {
     "motor": "Motor de áudio",
     "presets-de-fabrica": "Presets de fábrica",
-    "plugin": "Plugin visto pelo programa hospedeiro",
+    "plugin": "Plugin e programa independente, por dentro",
     "interface": "Interface operada com mouse simulado",
     "hospedeiro": "VST3 carregado por um hospedeiro de teste",
     "hospedeiro-instalado": "VST3 depois de instalado, no hospedeiro de teste",
