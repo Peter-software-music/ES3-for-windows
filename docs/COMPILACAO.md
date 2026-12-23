@@ -24,8 +24,8 @@ commit, as fotos da tela do Windows também aparecem no registro da execução.
 É preciso ter Windows 10 ou 11, Visual Studio 2022 com "Desenvolvimento para desktop com C++", CMake 3.22 ou mais novo e Git.
 
 ```
-git clone https://github.com/gibranssauro/Software-de-M-sica-PtA.git
-cd Software-de-M-sica-PtA
+git clone https://github.com/Peter-software-music/ES3-for-windows.git
+cd ES3-for-windows
 cmake -B build -A x64
 cmake --build build --config Release --parallel
 ctest --test-dir build -C Release --output-on-failure

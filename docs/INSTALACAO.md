@@ -4,7 +4,7 @@ Para Windows 10 ou 11 de 64 bits. O mesmo texto, em versão curta, acompanha o p
 
 ## 1. Baixar
 
-Abra a [página da versão mais recente](https://github.com/gibranssauro/Software-de-M-sica-PtA/releases/latest) e, em **Assets**, clique
+Abra a [página da versão mais recente](https://github.com/Peter-software-music/ES3-for-windows/releases/latest) e, em **Assets**, clique
 no arquivo que termina em **-Instalador.exe**. Não é preciso ter conta no GitHub.
 
 O ES3 é gratuito. Se alguém cobrou por ele, peça o dinheiro de volta.

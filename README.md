@@ -8,7 +8,7 @@ programas, e como **programa independente**.
 
 ## Baixar e instalar
 
-1. Abra a **[versão mais recente](https://github.com/gibranssauro/Software-de-M-sica-PtA/releases/latest)**.
+1. Abra a **[versão mais recente](https://github.com/Peter-software-music/ES3-for-windows/releases/latest)**.
 2. Em *Assets*, baixe o arquivo que termina em **-Instalador.exe** e execute. Se já houver um ES3 no computador, ele é atualizado.
 3. No FL Studio: *Options* > *Manage plugins* > *Find installed plugins*.
 
