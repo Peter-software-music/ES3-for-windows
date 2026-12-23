@@ -179,7 +179,7 @@ void AdvancedPage::drawBackdrop (Graphics& g)
     card (g, kSound, say ("Som", "Sound"));
     label (g, say ("Qualidade", "Quality"), 28, 88);
     label (g, "Aliasing", 28, 170);
-    text (g, say ("os agudos \"dobrados\" dos osciladores digitais", "the folded highs of the digital oscillators"), { 68, 170 }, 6.0f, ink (0xff4a626c), Face::Ui, Align::Left);
+    text (g, say ("os sons \"dobrados\" dos osciladores digitais", "the folded sounds of the digital oscillators"), { 68, 170 }, 6.0f, ink (0xff4a626c), Face::Ui, Align::Left);
     const auto groove = kTrack.expanded (7, 5);
     g.setColour (metal (0xfff4f8f9).withAlpha (0.8f)); g.fillRoundedRectangle (groove.translated (0.0f, one), 9);
     g.setColour (metal (0xff6d8892)); g.fillRoundedRectangle (groove, 9);

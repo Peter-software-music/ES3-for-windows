@@ -113,7 +113,10 @@ void shutters (Graphics&, Point centre, float radius, float notch, float closed)
 
 // Botao da barra classica, das janelas e da pagina avancada
 void bevelButton (Graphics&, Rect, const String& caption, bool lit = false, bool enabled = true);
+void popupBox (Graphics&, Rect, const String& value, bool lit = false, bool enabled = true);      // caixa que abre um menu
 void raisedPlate (Graphics&, Rect, float corner);                          // chapa com relevo
+constexpr float kTitleStrip = 26.0f;
+void windowPlate (Graphics&, Rect, const String& title);                   // janela sobre o painel, com a tarja do titulo; escurece o resto
 void card (Graphics&, Rect, const String& title);                          // quadro das paginas de ajustes e de ajuda
 void notePlate (Graphics&, Rect);                                          // quadro escuro das dicas e dos valores
 

@@ -1,8 +1,5 @@
 #include "Settings.h"
 
-#include <juce_events/juce_events.h>
-
-#include "ES3Assets.h"
 #include "params/Language.h"
 
 namespace
@@ -57,9 +54,6 @@ void Settings::apply()
     offline.store (values.hqOffline, std::memory_order_relaxed);
     es3::languageSetting() = values.language == LanguageChoice::Automatic ? systemLanguage()
                            : (values.language == LanguageChoice::English ? es3::Language::English : es3::Language::Portuguese);
-    if (juce::JUCEApplicationBase::isStandaloneApp())       // a janela de audio e MIDI do programa independente vem do JUCE, em ingles
-        juce::LocalisedStrings::setCurrentMappings (es3::english() ? nullptr
-            : new juce::LocalisedStrings (juce::String::fromUTF8 (ES3Assets::portugues_txt, ES3Assets::portugues_txtSize), false));
     counter.fetch_add (1, std::memory_order_release);
 }
 

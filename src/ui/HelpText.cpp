@@ -364,12 +364,16 @@ HelpTopic standalone()
     t.text ("O mesmo ES3, sem precisar de um programa de música. O botão Áudio e MIDI, no alto da janela, abre os ajustes do som.",
             "The same ES3, with no need for a music program. The Audio & MIDI button, at the top of the window, opens the sound settings.");
     t.head ("Áudio e MIDI", "Audio & MIDI")
-     .entry ("Tipo", "Type", "O caminho entre o ES3 e a placa de som. ASIO, se a sua placa tiver, dá o menor atraso. Windows Audio funciona em qualquer computador; o modo exclusivo tem menos atraso, mas silencia os outros programas.",
-             "The path between ES3 and the sound card. ASIO, if your card has it, gives the lowest delay. Windows Audio works on any computer; the exclusive mode has less delay, but silences other programs.")
+     .entry ("Sistema", "System", "O caminho entre o ES3 e a placa de som. Windows Audio funciona em qualquer computador; em baixa latência ele responde mais rápido, e no modo exclusivo os outros programas ficam sem som. ASIO, se a sua placa tiver, dá o menor atraso.",
+             "The path between ES3 and the sound card. Windows Audio works on any computer; with low latency it responds faster, and in the exclusive mode other programs have no sound. ASIO, if your card has it, gives the lowest delay.")
      .entry ("Saída", "Output", "A placa de som ou o fone por onde o ES3 toca.", "The sound card or headphones ES3 plays through.")
      .entry ("Taxa de amostragem", "Sample rate", "44.100 ou 48.000 Hz servem para quase tudo. Taxas maiores usam mais processador.", "44,100 or 48,000 Hz suit almost everything. Higher rates use more CPU.")
-     .entry ("Buffer", "Quanto som é preparado de cada vez. Pequeno: responde mais rápido ao teclado. Grande: evita falhas em computadores lentos.", "How much sound is prepared at a time. Small: responds faster to the keyboard. Large: avoids dropouts on slow computers.")
-     .entry ("Entradas MIDI", "MIDI inputs", "Marque os teclados que o ES3 deve ouvir.", "Tick the keyboards ES3 should listen to.");
+     .entry ("Tamanho do buffer", "Buffer size", "Quanto som é preparado de cada vez. Pequeno: responde mais rápido ao teclado. Grande: evita falhas em computadores lentos. Uma opção com outro sistema escrito ao lado também troca de sistema.",
+             "How much sound is prepared at a time. Small: responds faster to the keyboard. Large: avoids dropouts on slow computers. An option with another system written next to it also switches to that system.")
+     .entry ("Falhas no som", "Dropouts", "Quantas vezes o som não ficou pronto a tempo. Se o número sobe enquanto você toca, aumente o buffer.", "How many times the sound was not ready in time. If the number rises while you play, use a larger buffer.")
+     .entry ("Teclados MIDI", "MIDI keyboards", "Os teclados que o ES3 ouve ficam com a luz acesa. Clique em um para ligar ou desligar.", "The keyboards ES3 listens to have their light on. Click one to turn it on or off.")
+     .entry ("Testar o som", "Test the sound", "Toca um som curto pela saída escolhida.", "Plays a short sound through the chosen output.")
+     .entry ("Painel do driver", "Driver panel", "Os ajustes do próprio driver da placa. Só aparece com ASIO.", "The settings of the card's own driver. It only appears with ASIO.");
     return t.t;
 }
 
@@ -395,10 +399,10 @@ HelpTopic recipes()
 HelpTopic trouble()
 {
     Topic t (say ("Problemas comuns", "Troubleshooting"));
-    t.entry ("Não sai som", "No sound", "Confira se o Bypass está desligado, se há algum oscilador ligado, se o corte dos filtros não está fechado e se o Volume não está no mínimo. No programa independente, abra Áudio e MIDI e use o botão Testar.",
-             "Check that Bypass is off, that an oscillator is on, that the filter cutoff is not closed and that Volume is not at minimum. In the standalone program, open Audio & MIDI and use the Test button.")
+    t.entry ("Não sai som", "No sound", "Confira se o Bypass está desligado, se há algum oscilador ligado, se o corte dos filtros não está fechado e se o Volume não está no mínimo. No programa independente, abra Áudio e MIDI e use o botão Testar o som.",
+             "Check that Bypass is off, that an oscillator is on, that the filter cutoff is not closed and that Volume is not at minimum. In the standalone program, open Audio & MIDI and use the Test the sound button.")
      .entry ("O som falha ou estala", "The sound breaks up", "Aumente o buffer, escolha a qualidade Draft ou diminua Voices.", "Raise the buffer size, choose Draft quality or lower Voices.")
-     .entry ("Atraso ao tocar", "Delay when playing", "Diminua o buffer. No programa independente, prefira ASIO ou o modo exclusivo.", "Lower the buffer size. In the standalone program, prefer ASIO or the exclusive mode.")
+     .entry ("Atraso ao tocar", "Delay when playing", "Diminua o buffer. No programa independente, prefira ASIO ou o Windows Audio de baixa latência.", "Lower the buffer size. In the standalone program, prefer ASIO or the low latency Windows Audio.")
      .entry ("Uma nota ficou presa", "A note is stuck", "Avançado > Silenciar tudo.", "Advanced > All notes off.")
      .entry ("Um clique no começo da nota", "A click at the start of the note", "É o efeito de Osc Start. Em soft, o clique some.", "It comes from Osc Start. On soft, the click disappears.")
      .entry ("Digiwave em âmbar", "Digiwave in amber", "A onda que o preset pede não está importada neste computador, e uma parecida toca no lugar.", "The wave the preset asks for is not imported on this computer, and a similar one plays instead.")

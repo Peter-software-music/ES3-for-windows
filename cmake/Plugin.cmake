@@ -36,8 +36,7 @@ juce_add_binary_data(ES3Assets
         ${PROJECT_SOURCE_DIR}/resources/fonts/Inter-SemiBold.ttf
         ${PROJECT_SOURCE_DIR}/docs/TERMOS-DE-USO.txt
         ${PROJECT_SOURCE_DIR}/docs/TERMS-OF-USE.txt
-        ${PROJECT_SOURCE_DIR}/resources/presets/fabrica.es3bank
-        ${PROJECT_SOURCE_DIR}/resources/portugues.txt)
+        ${PROJECT_SOURCE_DIR}/resources/presets/fabrica.es3bank)
 set_target_properties(ES3Assets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
 target_sources(ES3 PRIVATE
@@ -75,6 +74,12 @@ target_sources(ES3 PRIVATE
     src/ui/Tips.h
     src/ui/VectorRouter.cpp
     src/ui/VectorRouter.h
+    src/standalone/AudioModes.cpp
+    src/standalone/AudioModes.h
+    src/standalone/AudioPage.cpp
+    src/standalone/AudioPage.h
+    src/standalone/Window.cpp
+    src/standalone/Window.h
     src/plugin/BankHandover.h
     src/plugin/DigiwaveLibrary.cpp
     src/plugin/DigiwaveLibrary.h
@@ -95,11 +100,15 @@ target_sources(ES3 PRIVATE
 
 target_include_directories(ES3 PUBLIC src)
 
+# O programa independente tem a propria janela (src/standalone) no lugar da do JUCE.
+target_sources(ES3_Standalone PRIVATE src/standalone/App.cpp)
+
 target_compile_definitions(ES3 PUBLIC
     JUCE_WEB_BROWSER=0
     JUCE_USE_CURL=0
     JUCE_VST3_CAN_REPLACE_VST2=0
     JUCE_REPORT_APP_USAGE=0
+    JUCE_USE_CUSTOM_PLUGIN_STANDALONE_APP=1
     # o ES3 nao abre nem grava arquivos de audio: sem estes formatos o plugin fica menor
     JUCE_USE_FLAC=0
     JUCE_USE_OGGVORBIS=0

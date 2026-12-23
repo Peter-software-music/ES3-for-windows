@@ -162,8 +162,8 @@ private:
 class Lcd final : public ParamControl
 {
 public:
-    Lcd (Services& s, int p, Rect area, Align a = Align::Centre, bool isMenu = false)
-        : ParamControl (s, area, p), box (area), align (a), menu (isMenu) {}
+    Lcd (Services& s, int p, Rect area, Align a = Align::Centre, bool isMenu = false)            // isMenu: a seta ao lado tambem abre a lista
+        : ParamControl (s, isMenu ? area.withLeft (area.getX() - 11.0f) : area, p), box (area), align (a), menu (isMenu) {}
     void mouseDown (const juce::MouseEvent&) override;
     void mouseDrag (const juce::MouseEvent& e) override { if (! menu) ParamControl::mouseDrag (e); }
     void mouseDoubleClick (const juce::MouseEvent&) override { if (! menu) typeValue (param, box); }

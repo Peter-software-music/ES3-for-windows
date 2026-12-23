@@ -563,6 +563,28 @@ TEST_CASE ("Lista de controladores MIDI: curta, com os mais usados a mao e todos
     for (int cc = 1; cc < 120; ++cc) { INFO (cc); CHECK ((cc == 32 || reachable.count (cc) == 1)); }
 }
 
+TEST_CASE ("Toda seta de menu desenhada no painel abre a lista dela", "[interface]")
+{
+    Window w;
+    auto opens = [&w] (Point arrow)
+    {
+        const int before = w.menus;
+        w.click (arrow);
+        INFO (arrow.x << ", " << arrow.y);
+        CHECK (w.menus == before + 1);
+    };
+    for (const auto& r : { place::cbdArrow, place::oscStartArrow, place::rndArrow, place::env1Arrow }) opens (r.getCentre());
+    w.strip (true);
+    for (int i = 0; i < es3::kNumCtrlSlots; ++i) opens (place::ctrlArrow (i).getCentre());
+    w.processor.setPatch (everythingVisible());
+    w.panel().setRouterPage (true);
+    w.panel().refreshNow();
+    for (int slot = 0; slot < es3::kNumRouters; ++slot)
+        for (int row = 0; row < 3; ++row) opens ({ 10.5f + 59.0f * (float) slot, 285.5f + 26.0f * (float) row });     // Target, via, Source
+    w.panel().setRouterPage (false);
+    for (const Point& p : { Point (52.5f, 340.5f), Point (166.5f, 340.5f), Point (604.5f, 283.5f), Point (604.5f, 324.5f), Point (656.5f, 331.5f) }) opens (p);      // ENV Mode, Loop Mode, X e Y Target, Vector Mode
+}
+
 TEST_CASE ("RND altera o som sem mexer no volume, no filtro ligado nem nos osciladores", "[interface]")
 {
     Window w;

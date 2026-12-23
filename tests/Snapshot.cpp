@@ -6,9 +6,9 @@
 // O estado usado nas fotos repete os ajustes visiveis na imagem de referencia, para comparacao lado a lado.
 #include <juce_audio_utils/juce_audio_utils.h>
 
-#include "plugin/PluginProcessor.h"
+#include "FakeAudio.h"
 #include "plugin/UserFolder.h"
-#include "ui/Editor.h"
+#include "standalone/Window.h"
 
 namespace
 {
@@ -223,6 +223,32 @@ int main (int argc, char** argv)
         p.tick (now); p.tick (now + 0.1); p.tick (now + 3.0);
     });
 
+    // ---- o programa independente, em um computador de mentira
+    auto program = [&] (const char* name, bool open, const std::function<void (standalone::AudioPage&, juce::AudioDeviceManager&)>& change = {})
+    {
+        standalone::keyboardSource() = []
+        {
+            juce::Array<juce::MidiDeviceInfo> all;
+            for (const char* k : { "Keystation 49 MK3", "LPK25 mk2", "USB MIDI Interface" }) all.add ({ k, k });
+            return all;
+        };
+        juce::PropertySet file;
+        juce::MemoryBlock sound;
+        processor.getStateInformation (sound);
+        file.setValue ("filterState", sound.toBase64Encoding());
+        auto devices = std::make_unique<es3::test::FakeDevices> (change != nullptr);
+        auto& manager = *devices;
+        standalone::Host host (&file, std::move (devices));
+        standalone::Window window (host);
+        if (open) window.openAudio();
+        if (change) change (window.audioPage(), manager);
+        ok = savePng (picture (window, window.getLocalBounds(), 1.5f), folder.getChildFile (juce::String (name) + ".png")) && ok;
+        standalone::keyboardSource() = {};
+    };
+    auto usual = [] (standalone::AudioPage&, juce::AudioDeviceManager&) {};
+    program ("programa-150", false, usual);
+    program ("programa-audio-150", true, usual);
+
     // ---- o manual, folha por folha
     auto manual = [&] (const char* language)
     {
@@ -235,6 +261,7 @@ int main (int argc, char** argv)
     settings->change ([] (V& v) { v.topBar = Settings::TopBar::Modern; });
     shoot ("moderna-100", false, 1.0f);
     shoot ("moderna-200", false, 2.0f);
+    program ("programa-moderna-150", false, usual);
     settings->change ([] (V& v) { v.skin = Settings::Skin::Dark; });
     shoot ("escura-moderna-200", false, 2.0f);
     settings->change ([] (V& v) { v.topBar = Settings::TopBar::Classic; });
@@ -246,6 +273,8 @@ int main (int argc, char** argv)
     shoot ("escura-advanced-200", false, 2.0f, advanced);
     shoot ("escura-help-200", false, 2.0f, [] (ui::Panel& p) { p.showHelp (false); });
     shoot ("escura-value-200", false, 2.0f, [] (ui::Panel& p) { hold (p, { 243.0f, 162.0f }, { 260.0f, 150.0f }); });
+    program ("programa-escura-asio-150", true, [] (standalone::AudioPage&, juce::AudioDeviceManager& m) { standalone::Choices (m).setType ("ASIO"); });
+    program ("programa-escura-sem-placa-150", true);
     settings->change ([] (V& v) { v.skin = Settings::Skin::Classic; });
     shoot ("advanced-200", false, 2.0f, advanced);
     settings->change ([] (V& v) { v.topBar = Settings::TopBar::Modern; });

@@ -529,7 +529,7 @@ void Commands::explainSideChain()
     services.message ("Side Chain", sideChainAvailable()
         ? say ("A entrada auxiliar está ligada. Escolha a fonte SideCh no Router para modular o som com o volume dela.",
                "The auxiliary input is connected. Choose the SideCh source in the Router to modulate the sound with its level.")
-        : juce::JUCEApplicationBase::isStandaloneApp()
+        : services.processor.wrapperType == juce::AudioProcessor::wrapperType_Standalone
         ? say ("O Side Chain só existe no plugin: o programa em que o ES3 está aberto envia o áudio de outra pista para ele. Aqui, no programa independente, não há essa entrada.",
                "The Side Chain only exists in the plugin: the program hosting ES3 sends it the audio of another track. This standalone program does not have that input.")
         : say ("Nenhum áudio está chegando à entrada auxiliar do ES3.\n\nEla é ligada no programa em que o ES3 está aberto, nas conexões de entrada do plugin. Depois, escolha a fonte SideCh no Router.",

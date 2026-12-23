@@ -1,14 +1,55 @@
 #include "Editor.h"
 
+namespace
+{
+using namespace ui;
+
+// O teclado do programa independente, com as cores e as letras do ES3.
+class Keys final : public juce::MidiKeyboardComponent
+{
+public:
+    explicit Keys (juce::MidiKeyboardState& s) : MidiKeyboardComponent (s, horizontalKeyboard) {}
+
+private:
+    void drawWhiteNote (int note, Graphics& g, Rect area, bool down, bool over, Colour, Colour) override
+    {
+        const Pixels px (g);
+        const auto r = px (area);
+        const float one = px.line (1.0f);
+        const auto tint = [&] (juce::uint32 c) { return Colour (c).interpolatedWith (look().value, down ? 0.55f : over ? 0.14f : 0.0f); };
+        g.setGradientFill (juce::ColourGradient (tint (0xffc4cdd1), 0, r.getY(), tint (0xfff4f7f8), 0, r.getY() + 14.0f, false));
+        g.fillRect (r);
+        g.setColour (tint (0xffaab6bb));
+        g.fillRect (r.withTop (px (r.getBottom() - 2.0f)));
+        g.setColour (Colour (0xff66767d));
+        g.fillRect (r.withWidth (one));
+        if (const auto name = getWhiteNoteText (note); name.isNotEmpty())
+            text (g, name, { r.getCentreX() + 0.5f * one, r.getBottom() - 8.0f }, 4.8f, Colour (0xff3c4d55), Face::UiBold);
+    }
+
+    void drawBlackNote (int, Graphics& g, Rect area, bool down, bool over, Colour) override
+    {
+        const Pixels px (g);
+        const auto r = px (area);
+        const auto tint = [&] (juce::uint32 c) { return Colour (c).interpolatedWith (look().value, down ? 0.6f : over ? 0.2f : 0.0f); };
+        g.setColour (Colour (0xff0b1114));
+        g.fillRect (r);
+        const auto top = px (r.reduced (1.2f, 0.0f).withTrimmedBottom (down ? 1.5f : 4.0f));
+        g.setGradientFill (juce::ColourGradient (tint (0xff1a2429), 0, top.getY(), tint (0xff3a4a52), 0, top.getBottom(), false));
+        g.fillRect (top);
+    }
+};
+}
+
 ES3Editor::ES3Editor (ES3Processor& p) : AudioProcessorEditor (p), processor (p)
 {
     setOpaque (true);
     panel = std::make_unique<ui::Panel> (p, [this] (float s) { applyScale (s); rememberScale(); });
     addAndMakeVisible (*panel);
 
-    if (juce::JUCEApplicationBase::isStandaloneApp())
+    if (p.wrapperType == juce::AudioProcessor::wrapperType_Standalone)
     {
-        keyboard = std::make_unique<juce::MidiKeyboardComponent> (keys, juce::MidiKeyboardComponent::horizontalKeyboard);
+        keyboard = std::make_unique<Keys> (keys);
         keyboard->setAvailableRange (24, 107);
         keyboard->setOctaveForMiddleC (3);                   // C3 = nota 60, como no Logic
         keyboard->setKeyWidth (700.0f / 49.0f);
@@ -51,20 +92,9 @@ ES3Editor::~ES3Editor()
     panel.reset();
 }
 
-// O botao "Options" da janela do programa independente pertence ao JUCE e nao passa pela traducao.
-void ES3Editor::translateOptions()
-{
-    if (keyboard == nullptr) return;
-    if (auto* window = getTopLevelComponent(); window != this)
-        for (auto* c : window->getChildren())
-            if (auto* b = dynamic_cast<juce::TextButton*> (c); b != nullptr && (b->getButtonText() == "Options" || b->getButtonText() == utf8 ("Opções")))
-                b->setButtonText (say ("Opções", "Options"));
-}
-
 void ES3Editor::paint (juce::Graphics& g)
 {
     g.fillAll (juce::Colour (0xff26343c));                   // so aparece na fracao de pixel que a escala pode deixar na borda
-    translateOptions();
 }
 
 void ES3Editor::layoutChanged()

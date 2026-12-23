@@ -93,7 +93,7 @@ Panel::Panel (ES3Processor& p, ScaleRequest onScale) : Services (p), scaleReques
     // ---- coluna da esquerda
     add<Lcd> (P::Tune, tune);
     add<RingKnobControl> (P::Analog, RingKnob { analog });
-    add<Lcd> (P::Cbd, cbdArrow.getUnion (cbd).withTrimmedLeft (cbd.getX() - cbdArrow.getX()), Align::Centre, true);
+    add<Lcd> (P::Cbd, cbd, Align::Centre, true);
     add<RingKnobControl> (P::Glide, RingKnob { glide });
     add<Lcd> (P::BendUp, bendUp);
     add<Lcd> (P::BendDown, bendDown);
@@ -316,7 +316,7 @@ void Panel::stripChanged()
 
 void Panel::arrange()
 {
-    const bool small = processor.uiState().macroOnly && ! advancedVisible() && ! help.isVisible() && ! window.isOpen();
+    const bool small = processor.uiState().macroOnly && ! advancedVisible() && ! help.isVisible() && ! covered();
     if (small != compact)
     {
         compact = small;
@@ -332,6 +332,14 @@ void Panel::arrange()
     }
     window.setBounds (getLocalBounds());
     dropHint.setBounds (getLocalBounds());
+    if (overlay != nullptr) overlay->setBounds (0, 0, kWidth, kHeight);
+}
+
+void Panel::setOverlay (std::unique_ptr<juce::Component> page)
+{
+    overlay = std::move (page);
+    if (overlay != nullptr) addChildComponent (*overlay, getIndexOfChildComponent (&window));
+    arrange();
 }
 
 void Panel::setAdvancedVisible (bool b)
@@ -381,14 +389,14 @@ void Panel::showHelp (bool terms)
 
 void Panel::announceUpdate()
 {
-    if (! updates->waiting() || window.isOpen() || menusOpen > 0 || editor != nullptr || juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) return;
+    if (! updates->waiting() || covered() || menusOpen > 0 || editor != nullptr || juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) return;
     if (const auto version = updates->take(); version.isNotEmpty()) actions.newVersion (version);
 }
 
 // ==================================================================== janela de ajuda
 const TipSource* Panel::tipSourceAt (Point p) const
 {
-    if (window.isOpen()) return nullptr;
+    if (covered()) return nullptr;
     for (auto* c = const_cast<Panel*> (this)->getComponentAt (p); c != nullptr && c != this; c = c->getParentComponent())
         if (const auto* source = dynamic_cast<const TipSource*> (c)) return source;
     return nullptr;
@@ -419,7 +427,7 @@ void Panel::updateTip (double seconds)
         if (under == nullptr || (under != this && ! isParentOf (under))) source = nullptr;
     }
     const int key = source != nullptr ? source->tipAt (mouse) : (int) tip::None;
-    if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown() || menusOpen > 0 || editor != nullptr || window.isOpen() || valueView.isVisible() || compact)
+    if (juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown() || menusOpen > 0 || editor != nullptr || covered() || valueView.isVisible() || compact)
     {
         tipView.setVisible (false);
         tipRefused = key;

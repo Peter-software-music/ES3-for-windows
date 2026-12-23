@@ -40,6 +40,9 @@ public:
     std::function<void()> onLayout;
     bool isCompact() const                    { return compact; }
 
+    // Uma pagina por cima do painel, so do programa independente: a de audio e MIDI
+    void setOverlay (std::unique_ptr<juce::Component>);
+
     // ---- presets, soundbanks e Digiwaves arrastados para a janela
     bool isInterestedInFileDrag (const juce::StringArray& paths) override   { return Commands::accepts (paths); }
     void fileDragEnter (const juce::StringArray&, int, int) override        { dropHint.setVisible (true); dropHint.toFront (false); }
@@ -84,6 +87,7 @@ private:
     void arrange();                                             // o painel inteiro ou so a barra e a faixa dos macros
     void learn();
     void announceUpdate();
+    bool covered() const                      { return window.isOpen() || (overlay != nullptr && overlay->isVisible()); }
     void updateTip (double seconds);
     const TipSource* tipSourceAt (Point) const;
     int tipKeyAt (Point) const;
@@ -130,6 +134,7 @@ private:
     bool compact = false;
     ValueView valueView;
     TipView tipView;
+    std::unique_ptr<juce::Component> overlay;
     Dialog window;
     DropHint dropHint;
     std::unique_ptr<juce::TextEditor> editor;

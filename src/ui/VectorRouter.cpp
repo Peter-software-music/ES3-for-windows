@@ -646,8 +646,8 @@ void TargetBox::mouseDoubleClick (const juce::MouseEvent& e)
 
 void TargetBox::draw (Graphics& g)
 {
-    targetHalf (g, kX, "X Target", textOf (P::VecXTarget), String (value (P::VecXInt), 2), false);
-    targetHalf (g, kY, "Y Target", textOf (P::VecYTarget), String (value (P::VecYInt), 2), false);
+    targetHalf (g, kX, "X Target", textOf (P::VecXTarget), padNumber (value (P::VecXInt)), false);
+    targetHalf (g, kY, "Y Target", textOf (P::VecYTarget), padNumber (value (P::VecYInt)), false);
 }
 
 // ==================================================================== PageButtons

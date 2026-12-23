@@ -375,7 +375,14 @@ const char* ccName (int cc)
 // ================================================================= texto
 namespace
 {
-std::string fmt (const char* f, double x) { char b[64]; std::snprintf (b, sizeof b, f, x); return b; }
+std::string fmt (const char* f, double x)
+{
+    char b[64];
+    std::snprintf (b, sizeof b, f, x);
+    std::string s (b);
+    if (x < 0.0 && s.find_first_of ("123456789") == std::string::npos) s.erase (s.find ('-'), 1);          // "-0.00" e zero
+    return s;
+}
 
 std::string msText (float ms)
 {

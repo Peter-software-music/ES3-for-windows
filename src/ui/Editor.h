@@ -15,7 +15,7 @@ public:
     void paint (juce::Graphics&) override;
     void resized() override;
     void moved() override                   { place(); }
-    void parentHierarchyChanged() override  { place(); translateOptions(); }
+    void parentHierarchyChanged() override  { place(); }
 
     ui::Panel& getPanel() { return *panel; }
 
@@ -26,7 +26,6 @@ private:
     void layoutChanged();
     void rememberScale();
     void place();
-    void translateOptions();
     int baseHeight() const { return panel->getHeight() + (keyboard != nullptr ? kKeyboardHeight : 0); }        // "Macro only" encolhe o painel
 
     static constexpr int kKeyboardHeight = 52;

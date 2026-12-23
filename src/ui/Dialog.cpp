@@ -5,7 +5,7 @@ namespace ui
 
 namespace
 {
-constexpr float kMargin = 20.0f, kTitleHeight = 26.0f, kCap = 6.6f, kLine = 12.6f, kButtonHeight = 18.0f, kFieldHeight = 18.0f, kAboutTop = 62.0f;
+constexpr float kMargin = 20.0f, kCap = 6.6f, kLine = 12.6f, kButtonHeight = 18.0f, kFieldHeight = 18.0f, kAboutTop = 62.0f;
 
 String aboutText()
 {
@@ -55,7 +55,7 @@ void Dialog::open (const String& t, const String& b, std::vector<Choice> c, floa
 void Dialog::layout()
 {
     const float extra = (kind == Kind::About ? kAboutTop : 0.0f) + (editor != nullptr ? kFieldHeight + 18.0f : 0.0f);
-    const float height = kTitleHeight + 15.0f + extra + textHeight() + 16.0f + kButtonHeight + 13.0f;
+    const float height = kTitleStrip + 15.0f + extra + textHeight() + 16.0f + kButtonHeight + 13.0f;
     plate = Rect (std::round (width), std::round (juce::jmin (height, (float) kHeight - 16.0f)));
     plate = plate.withPosition (std::round (0.5f * ((float) kWidth - plate.getWidth())), std::round (0.5f * ((float) kHeight - plate.getHeight())));
     if (editor != nullptr)
@@ -173,24 +173,8 @@ void Dialog::paint (Graphics& g)
 {
     const Pixels px (g);
     const float one = px.line (1.0f);
-    g.fillAll (juce::Colours::black.withAlpha (darkSkin() ? 0.55f : 0.42f));
-    raisedPlate (g, plate, 7.0f);
-
-    // ---- tarja do titulo, da cor dos mostradores
-    const auto r = px (plate).reduced (2.0f * one);
-    {
-        Graphics::ScopedSaveState state (g);
-        juce::Path shape;
-        shape.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), kTitleHeight, 5.0f, 5.0f, true, true, false, false);
-        g.setGradientFill (juce::ColourGradient (Colour (0xff021b27), 0, r.getY(), Colour (0xff043044), 0, r.getY() + kTitleHeight, false));
-        g.fillPath (shape);
-        g.setColour (Colour (0xff1c7f9a));
-        g.fillRect (px (Rect (r.getX(), r.getY() + kTitleHeight - one, r.getWidth(), one)));
-    }
-    discLogo (g, { r.getX() + 15.0f, r.getY() + 0.5f * kTitleHeight }, 7.5f);
-    text (g, heading, { r.getX() + 29.0f, r.getY() + 0.5f * kTitleHeight }, 7.8f, Colour (0xff9be04a), Face::UiBold, Align::Left, 0.0f, r.getWidth() - 40.0f);
-
-    float y = r.getY() + kTitleHeight + 13.0f;
+    windowPlate (g, plate, heading);
+    float y = px (plate).getY() + 2.0f * one + kTitleStrip + 13.0f;
     if (kind == Kind::About)
     {
         const auto strong = ink (0xff10262f), soft = ink (0xff3c5661);

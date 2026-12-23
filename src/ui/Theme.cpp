@@ -696,6 +696,43 @@ void bevelButton (Graphics& g, Rect area, const String& caption, bool lit, bool 
     text (g, caption, r.getCentre(), 6.0f, colour.withMultipliedAlpha (enabled ? 1.0f : 0.38f), Face::UiBold, Align::Centre, 0.0f, r.getWidth() - 6.0f);
 }
 
+void popupBox (Graphics& g, Rect r, const String& value, bool lit, bool enabled)
+{
+    bevelButton (g, r, {}, lit, enabled);
+    const auto colour = (lit ? Colour (0xff10181c) : ink (0xff0f171b)).withMultipliedAlpha (enabled ? 1.0f : 0.38f);
+    text (g, value, { r.getX() + 7.0f, r.getCentreY() }, 6.0f, colour, Face::UiBold, Align::Left, 0.0f, r.getWidth() - 22.0f);
+    for (float side : { -1.0f, 1.0f })
+    {
+        juce::Path p;
+        const float x = r.getRight() - 8.5f, y = r.getCentreY() + 2.9f * side;
+        p.addTriangle (x - 2.6f, y - 1.4f * side, x + 2.6f, y - 1.4f * side, x, y + 2.0f * side);
+        g.setColour (colour);
+        g.fillPath (p);
+    }
+}
+
+void windowPlate (Graphics& g, Rect area, const String& title)
+{
+    const Pixels px (g);
+    const float one = px.line (1.0f);
+    g.fillAll (juce::Colours::black.withAlpha (darkSkin() ? 0.55f : 0.42f));
+    raisedPlate (g, area, 7.0f);
+
+    // a tarja tem a cor dos mostradores
+    const auto r = px (area).reduced (2.0f * one);
+    {
+        Graphics::ScopedSaveState state (g);
+        juce::Path shape;
+        shape.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), kTitleStrip, 5.0f, 5.0f, true, true, false, false);
+        g.setGradientFill (ColourGradient (Colour (0xff021b27), 0, r.getY(), Colour (0xff043044), 0, r.getY() + kTitleStrip, false));
+        g.fillPath (shape);
+        g.setColour (Colour (0xff1c7f9a));
+        g.fillRect (px (Rect (r.getX(), r.getY() + kTitleStrip - one, r.getWidth(), one)));
+    }
+    discLogo (g, { r.getX() + 15.0f, r.getY() + 0.5f * kTitleStrip }, 7.5f);
+    text (g, title, { r.getX() + 29.0f, r.getY() + 0.5f * kTitleStrip }, 7.8f, Colour (0xff9be04a), Face::UiBold, Align::Left, 0.0f, r.getWidth() - 40.0f);
+}
+
 void raisedPlate (Graphics& g, Rect area, float corner)
 {
     const Pixels px (g);
