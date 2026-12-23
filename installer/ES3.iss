@@ -1,4 +1,4 @@
-; Instalador do ES3 para Windows 10 e 11 de 64 bits. Feito com o Inno Setup 6.
+﻿; Instalador do ES3 para Windows 10 e 11 de 64 bits. Feito com o Inno Setup 6.
 ;
 ;   ISCC /DVersao=1.5.3 /DOrigem=..\build\ES3_artefacts\Release /DPreparo=..\dist\preparo /O..\dist installer\ES3.iss
 ;
