@@ -78,12 +78,14 @@ private:
 
     static bool usesRing (Wave w) { return w != Wave::Off && w != Wave::Digi && w != Wave::Sine && w != Wave::Noise; }
     double startPhase (OscStart, int index, const OscTargets&, Random&, const WaveTables&) const;
-    float valueAt (const Osc&, int index, double phase, const OscTargets&) const;
+    float shapeAt (const Osc&, int index, double phase, const OscTargets&) const;       // a forma do ES3
+    float valueAt (const Osc&, int index, double phase, const OscTargets&) const;       // com a onda importada, se houver
     void findBasic (int index, const OscTargets&);
-    float imported (int index, double phase) const      // o que a onda importada acrescenta a do ES3
+    bool replaced (int index) const { return tables.basic != nullptr && osc_[(size_t) index].basic >= 0; }
+    float imported (int index, double phase) const      // o que a onda importada acrescenta a do ES3 (so vale com replaced())
     {
         const auto& o = osc_[(size_t) index];
-        return tables.basic == nullptr || o.basic < 0 ? 0.0f : o.share * tables.basic->difference ((BasicWave) o.basic, basicMip[index], phase);
+        return o.share * tables.basic->difference ((BasicWave) o.basic, basicMip[index], phase);
     }
     static void advanceSaw (Osc&, const BlepKernel&, double inc, int s, double t0, double t1);
     static void advancePulse (Osc&, const BlepKernel&, double inc, double width, int s, double t0, double t1);
@@ -91,7 +93,7 @@ private:
     static void smoothJump (Osc&, float* out, int n);
     void setHighPass();
 
-    void pulse (Osc&, int index, const BlepKernel&, double inc, int s, double restart);
+    void pulse (Osc&, int index, const BlepKernel&, double inc, int s, double restart, bool other);
     void runMaster (const BlepKernel&, int n, float* out, double* heard, double* wrapAt);
     void runSlave (int index, const BlepKernel&, int n, float* out, const double* wrapAt);
     void runSine (const BlepKernel&, int n, const double* heard, float* carrier, float* modulator, float* twice, float* rough);
@@ -106,7 +108,8 @@ private:
     int position = 0;                   // amostras ja geradas desde setTargets()
     double lag = (double) BlepRing::kDelay;   // atraso da saida em relacao as fases, em amostras
     int mip[kNumOscs] {}, basicMip[kNumOscs] {};
-    double steps[kNumOscs] { 64.0, 64.0, 64.0 };        // pontos da tabela curta da senoide (veja stepsFor)
+    double steps[kNumOscs] { 64.0, 64.0, 64.0 };        // pontos da tabela curta da senoide (veja sineSteps)
+    double stepSize[kNumOscs] { 1.0 / 64.0, 1.0 / 64.0, 1.0 / 64.0 };
     float noiseCoef = 0.0f;
     bool coloured = false;
     double fmOffset = 0.0;              // diferenca acumulada entre a fase modulada e a fase pura do oscilador 1

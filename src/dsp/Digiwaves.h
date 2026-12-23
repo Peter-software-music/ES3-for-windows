@@ -60,7 +60,7 @@ public:
     }
 
     float peakPhase (int wave) const { return peaks[(size_t) wave]; }   // fase do ponto mais alto
-    bool isSine (int wave) const     { return sines[(size_t) wave]; }   // so o fundamental: nada dobraria com o Aliasing
+    bool isSine (int wave) const     { return sines[(size_t) wave] != 0; }   // so o fundamental: nada dobraria com o Aliasing
 
 private:
     struct Mip { size_t offset = 0; int size = 0, harmonics = 0; };
@@ -68,7 +68,7 @@ private:
     std::array<Mip, (size_t) kNumMips> mips;
     size_t stride = 0;
     std::vector<float> data, peaks;
-    std::vector<bool> sines;
+    std::vector<char> sines;                // verdadeiro ou falso, sem o acesso bit a bit de vector<bool>
     std::vector<std::string> names;
 };
 

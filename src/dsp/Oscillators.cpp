@@ -22,13 +22,15 @@ static const auto sineTable = []
     return t;
 }();
 
-float fastSine (double phase)
+static ES3_INLINE float sineAt (double phase)              // fase ja entre 0 e 1
 {
-    const double x = wrap01 (phase) * kSineSize;
+    const double x = phase * kSineSize;
     const int i = std::min ((int) x, kSineSize - 1);
     const float f = (float) (x - i);
     return sineTable[(size_t) i] + (sineTable[(size_t) i + 1] - sineTable[(size_t) i]) * f;
 }
+
+float fastSine (double phase) { return sineAt (wrap01 (phase)); }
 
 double sineSteps (double inc)
 {
@@ -37,8 +39,8 @@ double sineSteps (double inc)
     return n;
 }
 
-// Meio do degrau em que a fase cai quando a tabela tem so "steps" pontos e nenhuma interpolacao.
-static ES3_INLINE double stepped (double phase, double steps) { return ((double) (std::int64_t) (wrap01 (phase) * steps) + 0.5) / steps; }
+// Meio do degrau em que a fase (0 a 1) cai quando a tabela tem so "steps" pontos e nenhuma interpolacao.
+static ES3_INLINE double stepped (double phase, double steps, double stepSize) { return ((double) (int) (phase * steps) + 0.5) * stepSize; }
 
 OscillatorBank::Wave OscillatorBank::waveFor (int osc, float v)
 {
@@ -73,17 +75,22 @@ void OscillatorBank::prepare (std::uint32_t seed)
     lastModulator = noiseLow = 0.0f;
 }
 
-// Valor "ideal" da forma, usado para corrigir saltos de fase.
-float OscillatorBank::valueAt (const Osc& o, int i, double p, const OscTargets& t) const
+// Valor "ideal" da forma, usado tambem para corrigir saltos de fase.
+float OscillatorBank::shapeAt (const Osc& o, int i, double p, const OscTargets& t) const
 {
     switch (o.wave)
     {
-        case Wave::Saw: case Wave::SyncSaw: return (float) (1.0 - 2.0 * p) + imported (i, p);
+        case Wave::Saw: case Wave::SyncSaw: return (float) (1.0 - 2.0 * p);
         case Wave::Pulse: case Wave::SyncPulse: case Wave::Ring:
-            return (p < t.width[i] ? 1.0f : -1.0f) - (2.0f * t.width[i] - 1.0f) + imported (i, p);      // sem nivel continuo
-        case Wave::Triangle: return (float) (p < 0.25 ? 4.0 * p : (p < 0.75 ? 2.0 - 4.0 * p : 4.0 * p - 4.0)) + imported (i, p);
+            return (p < t.width[i] ? 1.0f : -1.0f) - (2.0f * t.width[i] - 1.0f);        // sem nivel continuo
+        case Wave::Triangle: return (float) (p < 0.25 ? 4.0 * p : (p < 0.75 ? 2.0 - 4.0 * p : 4.0 * p - 4.0));
         default: return 0.0f;
     }
+}
+
+float OscillatorBank::valueAt (const Osc& o, int i, double p, const OscTargets& t) const
+{
+    return shapeAt (o, i, p, t) + (usesRing (o.wave) && replaced (i) ? imported (i, p) : 0.0f);
 }
 
 // Qual onda basica importada corresponde a forma atual. A do pulso so vale na largura em que foi gravada.
@@ -248,6 +255,7 @@ void OscillatorBank::setTargets (const OscTargets& next, int length, float digiL
         mip[i] = DigiwaveBank::mipFor (goal.inc[i], digiLimit);
         basicMip[i] = BasicWaves::mipFor (goal.inc[i], digiLimit);
         steps[i] = sineSteps (goal.inc[i]);
+        stepSize[i] = 1.0 / steps[i];
         findBasic (i, goal);
     }
     delta.fmDepth = (goal.fmDepth - cur.fmDepth) * r;
@@ -269,7 +277,7 @@ float OscillatorBank::digiwave (int i, double phase, float where, float digital)
     auto read = [&] (int wave)
     {
         const float v = bank.sample (wave, mip[i], phase);
-        return digital > 0.0f && bank.isSine (wave) ? lerp (v, bank.sample (wave, mip[i], stepped (phase, steps[i])), digital) : v;
+        return digital > 0.0f && bank.isSine (wave) ? lerp (v, bank.sample (wave, mip[i], stepped (phase, steps[i], stepSize[i])), digital) : v;
     };
     const int last = bank.count() - 1;
     const float pos = std::min (std::max (where, 0.0f), (float) last);
@@ -301,6 +309,7 @@ void OscillatorBank::smoothJump (Osc& o, float* out, int n)
 void OscillatorBank::runMaster (const BlepKernel& kernel, int n, float* out, double* heard, double* wrapAt)
 {
     auto& o = osc_[0];
+    const bool other = replaced (0);
     for (int s = 0; s < n; ++s)
     {
         const double inc = now (cur.inc[0], delta.inc[0], s), before = o.phase;
@@ -308,14 +317,14 @@ void OscillatorBank::runMaster (const BlepKernel& kernel, int n, float* out, dou
         switch (o.wave)
         {
             case Wave::Triangle:
-                o.ring.add (s, valueAt (o, 0, before, cur));
+                o.ring.add (s, shapeAt (o, 0, before, cur) + (other ? imported (0, before) : 0.0f));
                 advanceTriangle (o, kernel, inc, s);
                 break;
             case Wave::Pulse:
-                pulse (o, 0, kernel, inc, s, -1.0);
+                pulse (o, 0, kernel, inc, s, -1.0, other);
                 break;
             case Wave::Saw:
-                o.ring.add (s, (float) (1.0 - 2.0 * before) + imported (0, before));
+                o.ring.add (s, (float) (1.0 - 2.0 * before) + (other ? imported (0, before) : 0.0f));
                 advanceSaw (o, kernel, inc, s, 0.0, 1.0);
                 break;
             default:        // senoide, Digiwave e desligado: so a fase corre
@@ -329,17 +338,17 @@ void OscillatorBank::runMaster (const BlepKernel& kernel, int n, float* out, dou
     if (usesRing (o.wave)) o.ring.read (out, n, o.highPass);
 }
 
-// Uma amostra de pulso; restart >= 0 e o instante em que o sync recomeca o ciclo.
-void OscillatorBank::pulse (Osc& o, int i, const BlepKernel& kernel, double inc, int s, double restart)
+// Uma amostra de pulso; restart >= 0 e o instante em que o sync recomeca o ciclo; other: ha uma onda importada.
+void OscillatorBank::pulse (Osc& o, int i, const BlepKernel& kernel, double inc, int s, double restart, bool other)
 {
     const float w = now (cur.width[i], delta.width[i], s);
     const bool high = o.phase < w;
     if (high != o.high) o.ring.stepNow (kernel, high ? 2.0f : -2.0f, s);          // a largura mudou
-    o.ring.add (s, (high ? 1.0f : -1.0f) - (2.0f * w - 1.0f) + imported (i, o.phase));
+    o.ring.add (s, (high ? 1.0f : -1.0f) - (2.0f * w - 1.0f) + (other ? imported (i, o.phase) : 0.0f));
     if (restart >= 0.0)
     {
         advancePulse (o, kernel, inc, w, s, 0.0, restart);
-        const float height = (o.phase >= w ? 2.0f : 0.0f) + imported (i, 0.0) - imported (i, o.phase);
+        const float height = (o.phase >= w ? 2.0f : 0.0f) + (other ? imported (i, 0.0) - imported (i, o.phase) : 0.0f);
         if (height != 0.0f) o.ring.step (kernel, height, s, (float) restart);
         o.phase = 0.0;
         advancePulse (o, kernel, inc, w, s, restart, 1.0);
@@ -351,22 +360,24 @@ void OscillatorBank::pulse (Osc& o, int i, const BlepKernel& kernel, double inc,
 void OscillatorBank::runSlave (int i, const BlepKernel& kernel, int n, float* out, const double* wrapAt)
 {
     auto& o = osc_[(size_t) i];
+    const bool other = replaced (i);
     for (int s = 0; s < n; ++s)
     {
         const double inc = now (cur.inc[i], delta.inc[i], s);
         switch (o.wave)
         {
             case Wave::Triangle:
-                o.ring.add (s, valueAt (o, i, o.phase, cur));
+                o.ring.add (s, shapeAt (o, i, o.phase, cur) + (other ? imported (i, o.phase) : 0.0f));
                 advanceTriangle (o, kernel, inc, s);
                 break;
             case Wave::Saw:
             case Wave::SyncSaw:
-                o.ring.add (s, (float) (1.0 - 2.0 * o.phase) + imported (i, o.phase));
+                o.ring.add (s, (float) (1.0 - 2.0 * o.phase) + (other ? imported (i, o.phase) : 0.0f));
                 if (o.wave == Wave::SyncSaw && wrapAt[s] >= 0.0)
                 {
                     advanceSaw (o, kernel, inc, s, 0.0, wrapAt[s]);
-                    o.ring.step (kernel, (float) (2.0 * o.phase) + imported (i, 0.0) - imported (i, o.phase), s, (float) wrapAt[s]);      // do valor atual para o do inicio
+                    const float back = other ? imported (i, 0.0) - imported (i, o.phase) : 0.0f;        // do valor atual para o do inicio
+                    o.ring.step (kernel, (float) (2.0 * o.phase) + back, s, (float) wrapAt[s]);
                     o.phase = 0.0;
                     advanceSaw (o, kernel, inc, s, wrapAt[s], 1.0);
                 }
@@ -374,10 +385,10 @@ void OscillatorBank::runSlave (int i, const BlepKernel& kernel, int n, float* ou
                 break;
             case Wave::Pulse:
             case Wave::Ring:
-                pulse (o, i, kernel, inc, s, -1.0);
+                pulse (o, i, kernel, inc, s, -1.0, other);
                 break;
             case Wave::SyncPulse:
-                pulse (o, i, kernel, inc, s, wrapAt[s]);
+                pulse (o, i, kernel, inc, s, wrapAt[s], other);
                 break;
             case Wave::Noise:
             {
@@ -406,14 +417,15 @@ void OscillatorBank::runSlave (int i, const BlepKernel& kernel, int n, float* ou
 void OscillatorBank::runSine (const BlepKernel& kernel, int n, const double* heard, float* carrier, float* modulator, float* twice, float* rough)
 {
     const bool ring = osc_[1].wave == Wave::Ring, fm = cur.fmDepth > 0.0f || goal.fmDepth > 0.0f;
-    const bool other = tables.basic != nullptr && osc_[0].basic >= 0;                 // senoide importada
+    const bool other = replaced (0);                                                  // senoide importada
     const float digital = kSineLevel * kernel.digital();
-    auto sine = [this, other] (double phase) { return kSineLevel * (other ? fastSine (phase) + imported (0, wrap01 (phase)) : fastSine (phase)); };
+    const double grid = steps[0], cell = stepSize[0];
     if (! fm) fmOffset = wrap01 (fmOffset);
     for (int s = 0; s < n; ++s)
     {
-        const double inc = now (cur.inc[0], delta.inc[0], s), phase = heard[s] + fmOffset;
-        const float v = sine (phase), extra = digital > 0.0f ? digital * (fastSine (stepped (phase, steps[0])) - fastSine (phase)) : 0.0f;
+        const double inc = now (cur.inc[0], delta.inc[0], s), phase = wrap01 (heard[s] + fmOffset);
+        const float pure = sineAt (phase), v = kSineLevel * (other ? pure + imported (0, phase) : pure);
+        const float extra = digital > 0.0f ? digital * (sineAt (stepped (phase, grid, cell)) - pure) : 0.0f;
         carrier[s] = v + (twice == nullptr ? extra : 0.0f);
         rough[s] = extra;
         if (ring) modulator[s] *= v + extra;
@@ -423,7 +435,8 @@ void OscillatorBank::runSine (const BlepKernel& kernel, int n, const double* hea
         {
             // entre duas amostras, o modulador e uma reta: a fase do meio sai da integral exata
             twice[2 * s] = v;
-            twice[2 * s + 1] = sine (phase + 0.5 * inc + depth * (0.375 * lastModulator + 0.125 * m));
+            const double between = wrap01 (phase + 0.5 * inc + depth * (0.375 * lastModulator + 0.125 * m));
+            twice[2 * s + 1] = kSineLevel * (other ? sineAt (between) + imported (0, between) : sineAt (between));
             fmOffset += depth * 0.5 * (lastModulator + m);
         }
         else fmOffset += depth * m;

@@ -107,10 +107,12 @@ void FilterSection::processGroup (FilterSection* const* voices, int count, int n
 
     const auto& mode = voices[0]->mode;
     F4 now[kNumValues], step[kNumValues];
+    size_t moving[kNumValues], numMoving = 0;           // em geral, quase todos os valores estao parados
     for (size_t i = 0; i < (size_t) kNumValues; ++i)
     {
         now[i] = gather ([i] (const FilterSection& f) { return f.cur[i]; });
         step[i] = gather ([i] (const FilterSection& f) { return f.delta[i]; });
+        if (lanes[0] != 0.0f || lanes[1] != 0.0f || lanes[2] != 0.0f || lanes[3] != 0.0f) moving[numMoving++] = i;
     }
     Filter1 f1;
     Filter2 f2;
@@ -151,7 +153,7 @@ void FilterSection::processGroup (FilterSection* const* voices, int count, int n
 
         for (size_t s = 0; s < (size_t) length; ++s)
         {
-            for (size_t p = 0; p < (size_t) kNumValues; ++p) now[p] += step[p];
+            for (size_t p = 0; p < numMoving; ++p) now[moving[p]] += step[moving[p]];
             F4 g2 = now[G2];
             if (fm)      // a senoide pura do oscilador 1 desloca o corte do filtro 2 em ate +-5 oitavas
                 g2 = whereAbove (useFm, 0.5f, warp (now[Cut2] + F4 (0.5f) * now[Fm] * sn[s], invRate, F4 (0.47f)), g2);

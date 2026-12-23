@@ -114,11 +114,15 @@ void measureAll()
 
     auto p = plainPatch();
     p[P::Osc1Wave] = 5;
-    report ("impureza da senoide pura (la 440 Hz, ate 18 kHz)", "%.1f dB", [&] {
+    auto residue = [&p] (float amount)
+    {
+        p[P::Aliasing] = amount;
         const auto s = powerSpectrum (playNote (p, 69, 1.0).left, 4800, 32768);
         double tone = 0, other = 0;
         for (size_t i = 4; i < s.size(); ++i) { const double f = (double) i * 48000 / 32768; if (std::fabs (f - 440) < 8) tone += s[i]; else if (f < 18000) other += s[i]; }
-        return 10 * std::log10 (other / tone); }());
+        return 10 * std::log10 (other / tone);
+    };
+    report ("tudo o que nao e a nota na senoide, la 440 Hz, ate 18 kHz (Aliasing em 0 / 50 / 100%)", "%.1f / %.1f / %.1f dB", residue (0.0f), residue (0.5f), residue (1.0f));
 
     for (const double fs : { 44100.0, 48000.0, 96000.0 })
         for (const int note : { 60, 84, 108 })
