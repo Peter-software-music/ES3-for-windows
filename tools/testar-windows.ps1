@@ -156,12 +156,48 @@ function Esperar ([string] $texto, [int] $limite = 60) {
     Fotografar "erro-nao-apareceu.png"
     throw "nao apareceu na tela: $texto"
 }
-# Verdadeiro quando o Windows mostra a figura que esta mesmo no arquivo, e nao uma guardada de quando ele era outro.
-function FiguraAtual ([string] $arquivo) {
-    $f = @(& pwsh -NoProfile -File "$PSScriptRoot\figura-do-windows.ps1" $arquivo)
-    Exigir ($f.Count -eq 2 -and $f -notcontains "nenhuma") "a figura de $arquivo nao pode ser lida: $f"
-    Write-Host "figura do Windows $($f[0]), do arquivo $($f[1])"
-    return $f[0] -eq $f[1]
+# Fixa o ES3 na barra de tarefas, como tanta gente faz, pela politica de layout do Windows: e o unico caminho sem o mouse.
+$politicas = "HKLM:\Software\Policies\Microsoft\Windows\Explorer", "HKCU:\Software\Policies\Microsoft\Windows\Explorer"
+function RecomecarExplorador {
+    Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue
+    for ($i = 0; $i -lt 20 -and -not (Get-Process explorer -ErrorAction SilentlyContinue); ++$i) { Start-Sleep -Milliseconds 500 }
+    if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer }
+}
+function FixarNaBarra {
+    $layout = "$env:ProgramData\es3-barra.xml"
+    Set-Content $layout @'
+<?xml version="1.0" encoding="utf-8"?>
+<LayoutModificationTemplate xmlns="http://schemas.microsoft.com/Start/2014/LayoutModification" xmlns:defaultlayout="http://schemas.microsoft.com/Start/2014/FullDefaultLayout" xmlns:start="http://schemas.microsoft.com/Start/2014/StartLayout" xmlns:taskbar="http://schemas.microsoft.com/Start/2014/TaskbarLayout" Version="1">
+  <CustomTaskbarLayoutCollection PinListPlacement="Replace">
+    <defaultlayout:TaskbarLayout><taskbar:TaskbarPinList>
+      <taskbar:DesktopApp DesktopApplicationLinkPath="%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\ES3.lnk" />
+    </taskbar:TaskbarPinList></defaultlayout:TaskbarLayout>
+  </CustomTaskbarLayoutCollection>
+</LayoutModificationTemplate>
+'@
+    foreach ($p in $politicas) {
+        New-Item $p -Force | Out-Null
+        Set-ItemProperty $p LockedStartLayout 1 -Type DWord
+        Set-ItemProperty $p StartLayoutFile $layout -Type ExpandString
+    }
+    RecomecarExplorador
+}
+# Pontos vermelhos na barra de tarefas (a figura do ES3 antigo destes testes e um quadrado vermelho de 24 x 24). A ponta direita
+# fica de fora: o Windows mostra ali um sinal vermelho quando nao ha som ou rede.
+function VermelhoNaBarra {
+    $tela = [System.Windows.Forms.Screen]::PrimaryScreen.Bounds
+    $faixa = [System.Drawing.Bitmap]::new([int] ($tela.Width * 0.78), 48)
+    $g = [System.Drawing.Graphics]::FromImage($faixa)
+    $g.CopyFromScreen($tela.Left, $tela.Bottom - 48, 0, 0, $faixa.Size)
+    $n = 0
+    for ($y = 0; $y -lt 48; ++$y) { for ($x = 0; $x -lt $faixa.Width; ++$x) { $c = $faixa.GetPixel($x, $y); if ($c.R -gt 200 -and $c.G -lt 60 -and $c.B -lt 60) { ++$n } } }
+    $g.Dispose(); $faixa.Dispose()
+    return $n
+}
+function EsperarNaBarra ([scriptblock] $certo, [int] $limite = 20) {
+    for ($i = 0; $i -lt $limite; ++$i) { $n = VermelhoNaBarra; if (& $certo $n) { return $true }; Start-Sleep -Seconds 1 }
+    Write-Host "pontos vermelhos na barra: $n"
+    return $false
 }
 function Clicar ([IntPtr] $janela, [string] $botao) { Exigir ([Tela]::Clicar($janela, $botao)) "nao ha um botao $botao" }
 function VersaoInstalada { return (Get-ItemProperty $registro -ErrorAction SilentlyContinue).DisplayVersion }
@@ -180,9 +216,6 @@ New-Item -ItemType Directory -Force $presets | Out-Null
 Set-Content "$presets\Meu som.es3" "ES3 preset"
 New-Item -ItemType Directory -Force "$plugin\Contents\x86_64-win" | Out-Null      # copia manual antiga, em formato de pasta
 Set-Content "$plugin\Contents\x86_64-win\ES3.vst3" "versao antiga"
-New-Item -ItemType Directory -Force (Split-Path $programa) | Out-Null
-[IO.File]::Copy("$env:windir\System32\notepad.exe", $programa, $true)             # um ES3 antigo com outra figura, que o Windows ja mostrou
-$null = FiguraAtual $programa
 
 # ------------------------------------------------------------------ instalar
 Testar "Instalar em silencio, por cima de uma copia manual antiga" {
@@ -199,9 +232,7 @@ Testar "Os arquivos estao nas pastas certas" {
     "{0:N0} bytes  {1}" -f (Get-Item $plugin).Length, $plugin
     "{0:N0} bytes  {1}" -f (Get-Item $programa).Length, $programa
 }
-Testar "O disco aparece no lugar da figura antiga, no programa e no atalho" {
-    for ($i = 0; $i -lt 5 -and -not ($certa = FiguraAtual $programa); ++$i) { Start-Sleep -Seconds 1 }
-    Exigir $certa "o Windows continua mostrando a figura antiga do programa"
+Testar "O atalho usa a figura do disco" {
     Exigir ((New-Object -ComObject WScript.Shell).CreateShortcut($atalho).IconLocation -like "*\ES3\ES3.ico*") "o atalho nao usa ES3.ico"
 }
 Testar "O ES3 aparece em Aplicativos instalados do Windows" {
@@ -285,6 +316,9 @@ Testar "Quem tem o ES3 1.0.0 atualiza pelo assistente" {
     Exigir ((VersaoInstalada) -eq "1.0.0") "a 1.0.0 nao foi reconhecida: $(VersaoInstalada)"
     $velho = (Get-FileHash $plugin).Hash
     $blocos = @(Get-Process notepad* -ErrorAction SilentlyContinue).Id
+    FixarNaBarra
+    Exigir (EsperarNaBarra { param ($n) $n -gt 300 } 40) "o ES3 antigo nao apareceu na barra de tarefas"
+    Fotografar "barra-1-antes.png"
 
     $p = Start-Process $Instalador -ArgumentList "/LANG=ptbr" -PassThru
     $null = $p.Handle
@@ -318,6 +352,12 @@ Testar "Quem tem o ES3 1.0.0 atualiza pelo assistente" {
     Exigir ($itens.Count -eq 1) "ha $($itens.Count) instalacoes do ES3 no Windows"
     Exigir (Test-Path "$presets\Meu som.es3") "os presets do usuario foram apagados"
     "1.0.0 -> $(VersaoInstalada)"
+}
+Testar "O ES3 fixado na barra de tarefas troca a figura antiga pelo disco" {
+    $trocou = EsperarNaBarra { param ($n) $n -lt 50 }
+    Fotografar "barra-2-depois.png"
+    foreach ($p in $politicas) { Remove-ItemProperty $p LockedStartLayout, StartLayoutFile -ErrorAction SilentlyContinue }
+    Exigir $trocou "a barra de tarefas continua mostrando a figura da versao antiga"
 }
 Testar "Desinstalar pelo proprio instalador, guardando os presets" {
     $p = Start-Process $Instalador -ArgumentList "/LANG=ptbr" -PassThru

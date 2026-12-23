@@ -13,18 +13,23 @@ namespace standalone
 {
 
 // O Windows guarda a figura de cada programa pelo caminho do arquivo e nao percebe que ela mudou em uma versao nova: a barra de tarefas e o
-// Gerenciador de Tarefas continuariam com a antiga. Na primeira vez de cada versao, o ES3 pede que ela seja lida de novo.
+// Gerenciador de Tarefas continuariam com a antiga. Na primeira vez de cada versao, o ES3 pede que ela seja lida de novo. A ordem importa: o
+// aviso geral vem por ultimo, porque a barra do Windows 11 so busca as figuras quando ele chega. O instalador faz o mesmo (installer/ES3.iss).
 void renewIcon (juce::PropertySet* settings)
 {
     if (settings == nullptr || settings->getValue ("iconOf") == JucePlugin_VersionString) return;
     settings->setValue ("iconOf", JucePlugin_VersionString);
    #if JUCE_WINDOWS
-    const auto path = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName();
-    SHFILEINFOW info {};
-    if (SHGetFileInfoW (path.toWideCharPointer(), 0, &info, sizeof (info), SHGFI_SYSICONINDEX) != 0)
-        SHUpdateImageW (path.toWideCharPointer(), 0, 0, info.iIcon);
-    SHChangeNotify (SHCNE_UPDATEITEM, SHCNF_PATHW, path.toWideCharPointer(), nullptr);
-    SHChangeNotify (SHCNE_ASSOCCHANGED, SHCNF_IDLIST, nullptr, nullptr);
+    juce::Thread::launch ([path = juce::File::getSpecialLocation (juce::File::currentExecutableFile).getFullPathName()]      // sem atrasar a abertura
+    {
+        const bool com = SUCCEEDED (CoInitializeEx (nullptr, COINIT_APARTMENTTHREADED));
+        SHFILEINFOW info {};
+        if (SHGetFileInfoW (path.toWideCharPointer(), 0, &info, sizeof (info), SHGFI_SYSICONINDEX) != 0)
+            SHUpdateImageW (path.toWideCharPointer(), 0, 0, info.iIcon);
+        SHChangeNotify (SHCNE_UPDATEITEM, SHCNF_PATHW | SHCNF_FLUSH, path.toWideCharPointer(), nullptr);
+        SHChangeNotify (SHCNE_ASSOCCHANGED, SHCNF_IDLIST | SHCNF_FLUSH, nullptr, nullptr);
+        if (com) CoUninitialize();
+    });
    #endif
 }
 

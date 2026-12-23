@@ -132,16 +132,8 @@ jobs:
       - name: Montar o instalador e o pacote portatil
         run: ./tools/empacotar.ps1
 
-      # O mesmo roteiro que gerou o instalador da 1.0.0, com arquivos de mentira dentro
       - name: Montar o instalador da versao anterior
-        run: |
-          git fetch --depth 1 origin $env:ANTERIOR_COMMIT
-          cmd /c "git show ${env:ANTERIOR_COMMIT}:installer/ES3.iss > installer\anterior.iss"
-          New-Item -ItemType Directory -Force anterior/VST3/ES3.vst3/Contents/x86_64-win, anterior/Standalone | Out-Null
-          Set-Content anterior/VST3/ES3.vst3/Contents/x86_64-win/ES3.vst3 "plugin da versao 1.0.0"
-          Set-Content anterior/Standalone/ES3.exe "programa da versao 1.0.0"
-          & $env:ES3_ISCC /Qp /DVersao=1.0.0 "/DOrigem=$PWD\anterior" "/O$PWD\anterior" installer\anterior.iss | Out-Host
-          exit $LASTEXITCODE
+        run: ./tools/montar-anterior.ps1 -Commit $env:ANTERIOR_COMMIT -Compilador $env:ES3_ISCC -Saida anterior
 
       - name: Validar o VST3 com o pluginval (rigor 10)
         run: |
