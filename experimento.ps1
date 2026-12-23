@@ -14,6 +14,7 @@ function Foto ($nome) {
     $foto.Save("$PWD\fotos\$nome.png")
 }
 function Rodar ($nome) {
+    "figura: $(& pwsh -NoProfile -File tools/figura-do-windows.ps1 $programa)"
     $p = Start-Process $programa -PassThru
     for ($i = 0; $i -lt 40 -and $p.MainWindowHandle -eq 0; ++$i) { Start-Sleep -Milliseconds 250; $p.Refresh() }
     [J]::MoveWindow($p.MainWindowHandle, 0, 0, 700, 600, $true) | Out-Null
@@ -41,6 +42,8 @@ Set-Content velho.cs 'using System.Windows.Forms; [assembly: System.Reflection.A
 Set-Content antigo/VST3/ES3.vst3/Contents/x86_64-win/ES3.vst3 "velho"
 git fetch -q --depth 1 origin c8a19540fbb3dc6e07e320be1728e521a704776f
 cmd /c "git show c8a19540fbb3dc6e07e320be1728e521a704776f:installer/ES3.iss > installer\anterior.iss"
+Get-CimInstance Win32_OperatingSystem | Format-List Caption, Version | Out-Host
+Get-Process explorer -ErrorAction SilentlyContinue | Format-Table Id, SessionId | Out-Host
 $iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
 "compilador: $iscc $((Get-Item $iscc -ErrorAction SilentlyContinue).VersionInfo.ProductVersion)"
 & $iscc /Qp /DVersao=1.0.0 "/DOrigem=$PWD\antigo" "/O$PWD\antigo" installer\anterior.iss
@@ -53,4 +56,7 @@ Invoke-WebRequest "$base/ES3-1.5.0-Instalador.exe" -OutFile i150.exe
 
 "==== antigo"; Instalar (Get-Item antigo/ES3-1.0.0-Instalador.exe).FullName; Rodar "1-antigo"
 "==== 1.5.0 por cima"; Instalar (Get-Item i150.exe).FullName; Rodar "2-150"
+Stop-Process -Name explorer -Force -ErrorAction SilentlyContinue; Start-Sleep -Seconds 6      # como quem reinicia o computador entre um e outro
+if (-not (Get-Process explorer -ErrorAction SilentlyContinue)) { Start-Process explorer; Start-Sleep -Seconds 6 }
+"==== 1.5.0 depois de reiniciar o Explorador"; Rodar "2b-150"
 "==== 1.5.3 por cima"; Instalar (Get-Item dist/ES3-1.5.3-Instalador.exe).FullName; Rodar "3-153"
