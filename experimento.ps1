@@ -5,12 +5,27 @@ $Saida = (Resolve-Path reports).Path
 $sistema = (Get-CimInstance Win32_OperatingSystem).Caption -replace '.*(\d{4}).*', '$1'
 # ---- um programa minusculo que so avisa que a figura mudou
 Set-Content C:/aviso/aviso.cs @'
-using System; using System.Runtime.InteropServices;
+using System; using System.Runtime.InteropServices; using System.Threading;
 class Aviso
 {
-    [DllImport ("shell32.dll", CharSet = CharSet.Unicode)] static extern void SHChangeNotify (int evento, uint opcoes, IntPtr a, IntPtr b);
+    [DllImport ("shell32.dll", CharSet = CharSet.Unicode)] static extern void SHChangeNotify (int evento, uint opcoes, string a, IntPtr b);
     [DllImport ("shell32.dll", CharSet = CharSet.Unicode)] static extern void SHUpdateImage (string arquivo, int indice, uint opcoes, int figura);
-    [STAThread] static void Main (string[] a) { SHUpdateImage (a[0], 0, 0, 0); if (a.Length > 1) SHChangeNotify (0x08000000, 0x1000, IntPtr.Zero, IntPtr.Zero); }
+    [StructLayout (LayoutKind.Sequential, CharSet = CharSet.Unicode)] struct Dados { public IntPtr Icone; public int Indice; public uint Atributos;
+      [MarshalAs (UnmanagedType.ByValTStr, SizeConst = 260)] public string Nome; [MarshalAs (UnmanagedType.ByValTStr, SizeConst = 80)] public string Tipo; }
+    [DllImport ("shell32.dll", CharSet = CharSet.Unicode)] static extern IntPtr SHGetFileInfo (string arquivo, uint atributos, ref Dados d, uint tamanho, uint opcoes);
+    static void Tudo (string f)
+    {
+        var d = new Dados(); SHGetFileInfo (f, 0, ref d, (uint) Marshal.SizeOf (d), 0x4000);
+        SHUpdateImage (f, 0, 0, d.Indice); SHChangeNotify (0x2000, 0x1005, f, IntPtr.Zero); SHChangeNotify (0x08000000, 0x1000, null, IntPtr.Zero);
+    }
+    [STAThread] static void Main (string[] a)
+    {
+        var modo = a[1];
+        if (modo == "imagem") SHUpdateImage (a[0], 0, 0, 0);
+        if (modo == "curto")  { SHUpdateImage (a[0], 0, 0, 0); SHChangeNotify (0x08000000, 0x1000, null, IntPtr.Zero); }
+        if (modo == "tudo")   Tudo (a[0]);
+        if (modo == "fica")   { var t = new Thread (() => Tudo (a[0])); t.SetApartmentState (ApartmentState.STA); t.Start(); t.Join(); Thread.Sleep (3000); }
+    }
 }
 '@
 & "$env:windir\Microsoft.NET\Framework64\v4.0.30319\csc.exe" /nologo /target:winexe /out:C:\aviso\aviso.exe C:\aviso\aviso.cs
@@ -20,34 +35,9 @@ $t = [IO.File]::ReadAllText($iss)
 function Trocar ([string] $de, [string] $para) { if (-not $script:t.Contains($de)) { throw "nao achei: $de" }; $script:t = $script:t.Replace($de, $para) }
 $linhaIe = 'Filename: "{sys}\ie4uinit.exe"; Parameters: "-show"; Flags: runhidden nowait runasoriginaluser skipifdoesntexist'
 $chamada = "if CurStep = ssPostInstall then RenovarFigura();"
-$corpo = $t.Substring($t.IndexOf("procedure RenovarFigura();")); $corpo = $corpo.Substring(0, $corpo.IndexOf("procedure CurStepChanged"))
-$so = "procedure RenovarFigura();`r`nbegin`r`n  Log('FIGURA aviso'); SHUpdateImage(Programa(), 0, 0, 0);`r`nend;`r`n`r`n"
-switch ($Caso) {
-    "logo"       { Trocar $linhaIe ""; Trocar $chamada "" }
-    "nada"       { Trocar $linhaIe ""; Trocar $chamada "" }
-    "durante"    { Trocar $chamada ""; Trocar $linhaIe 'Filename: "C:\aviso\aviso.exe"; Parameters: """{app}\ES3.exe"""; Flags: runhidden runasoriginaluser' }
-    "durante-tudo" { Trocar $chamada ""; Trocar $linhaIe 'Filename: "C:\aviso\aviso.exe"; Parameters: """{app}\ES3.exe"" tudo"; Flags: runhidden runasoriginaluser' }
-    "inno12"     { Trocar $linhaIe ""; Trocar $chamada "if CurStep = ssPostInstall then begin Sleep(12000); RenovarFigura(); end;" }
-    "inno-so"    { Trocar $linhaIe ""; Trocar $corpo $so }
-    "inno12-so"  { Trocar $linhaIe ""; Trocar $corpo $so; Trocar $chamada "if CurStep = ssPostInstall then begin Sleep(12000); RenovarFigura(); end;" }
-    "inno-atalho" { Trocar $linhaIe ""; Trocar $corpo @'
-procedure RenovarFigura();
-var
-  Shell, Atalho: Variant;
-  Pino: String;
-begin
-  Pino := ExpandConstant('{userappdata}\Microsoft\Internet Explorer\Quick Launch\User Pinned\TaskBar\ES3.lnk');
-  Shell := CreateOleObject('WScript.Shell');
-  Atalho := Shell.CreateShortcut(Pino);
-  Atalho.IconLocation := ExpandConstant('{app}\ES3.ico,0');
-  Atalho.Save;
-  Log('FIGURA atalho');
-  MudouArquivo($2000, $1005, Pino, 0);
-end;
-
-
-'@ }
-}
+$so, $modo, $vez = $Caso.Split(":")
+Trocar $chamada ""
+Trocar $linhaIe ('Filename: "C:\aviso\aviso.exe"; Parameters: """{app}\ES3.exe"" ' + $modo + '"; Flags: runhidden runasoriginaluser')
 [IO.File]::WriteAllText($iss, $t)
 $base = "https://github.com/Peter-software-music/software-de-m-sica-pta/releases/download/v1.5.0"
 Invoke-WebRequest "$base/ES3-1.5.0-Portatil.zip" -OutFile p.zip; Expand-Archive p.zip x
@@ -59,6 +49,19 @@ $programa = "$env:ProgramFiles\ES3\ES3.exe"
 . ./funcoes.ps1
 $calado = @("/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART")
 "antigo: $(Executar (Get-Item anterior/ES3-1.0.0-Instalador.exe).FullName $calado)"
+if ($so -eq "varios") {
+    # outros programas fixados antes do ES3, como em um computador de verdade
+    $w = New-Object -ComObject WScript.Shell; $linhas = ""
+    foreach ($nome in "charmap", "taskmgr", "msinfo32", "regedit", "resmon", "winver") {
+        $alvo = "$env:windir\System32\$nome.exe"; if (-not (Test-Path $alvo)) { $alvo = "$env:windir\$nome.exe" }; if (-not (Test-Path $alvo)) { continue }
+        $l = $w.CreateShortcut("$env:ProgramData\Microsoft\Windows\Start Menu\Programs\Prova $nome.lnk"); $l.TargetPath = $alvo; $l.Save()
+        $linhas += "<taskbar:DesktopApp DesktopApplicationLinkPath=`"%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\Prova $nome.lnk`" />`n"
+    }
+    $corpo = (Get-Item function:FixarNaBarra).ScriptBlock.ToString()
+    $alvoXml = '<taskbar:DesktopApp DesktopApplicationLinkPath="%ALLUSERSPROFILE%\Microsoft\Windows\Start Menu\Programs\ES3.lnk" />'
+    if (-not $corpo.Contains($alvoXml)) { throw "layout mudou" }
+    Set-Item function:FixarNaBarra ([scriptblock]::Create($corpo.Replace($alvoXml, $linhas + $alvoXml)))
+}
 FixarNaBarra
 "apareceu: $(EsperarNaBarra { param ($n) $n -gt 300 } 40)"
 Start-Sleep -Seconds 5
@@ -67,14 +70,14 @@ $relogio = [Diagnostics.Stopwatch]::StartNew()
 "o instalador terminou em $($relogio.Elapsed.TotalSeconds.ToString('0.0')) s; o programa foi gravado em $((Get-Date) - (Get-Item $programa).CreationTime)"
 Get-Content "$Saida\log.txt" | Select-String "FIGURA|aviso.exe|Dest filename: .*ES3.exe|exit code" | ForEach-Object { "LOG $Caso $($_.Line)" }
 $relogio.Restart()
-$alvo = @('"' + $programa + '"')
-if ($Caso -eq "logo") { "aviso: $(Executar C:/aviso/aviso.exe $alvo)" }
 $antes = -1
-while ($relogio.Elapsed.TotalSeconds -lt 40) {
+while ($relogio.Elapsed.TotalSeconds -lt 20) {
     $n = VermelhoNaBarra
     if ($n -ne $antes) { "RESULTADO $sistema $Caso | aos $($relogio.Elapsed.TotalSeconds.ToString('0.0')) s: $n"; $antes = $n }
     Start-Sleep -Milliseconds 400
 }
+Fotografar "barra-$sistema-$($Caso -replace ':', '-').png"
 if ($n -gt 50) {
-    foreach ($i in 1..5) { $null = Executar C:/aviso/aviso.exe $alvo; Start-Sleep -Seconds 3; $n = VermelhoNaBarra; "RESULTADO $sistema $Caso | mais o aviso $($i): $n"; if ($n -lt 50) { break } }
+    foreach ($i in 1..3) { $null = Executar C:/aviso/aviso.exe @(('"' + $programa + '"'), "tudo"); Start-Sleep -Seconds 3; $n = VermelhoNaBarra; "RESULTADO $sistema $Caso | mais tudo $($i): $n"; if ($n -lt 50) { break } }
 }
+./tools/mostrar-fotos.ps1 -Pasta "$Saida/fotos"
