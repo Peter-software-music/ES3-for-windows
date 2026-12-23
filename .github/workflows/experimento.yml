@@ -1,0 +1,17 @@
+name: Experimento
+on:
+  push:
+    branches: [ "claude/es3-experimento-icone" ]
+permissions:
+  contents: read
+jobs:
+  icone:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - shell: pwsh
+        run: ./experimento.ps1
+      - if: always()
+        shell: pwsh
+        run: ./tools/mostrar-fotos.ps1 fotos
