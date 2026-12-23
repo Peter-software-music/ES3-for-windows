@@ -44,7 +44,7 @@ SetupIconFile=..\resources\icons\es3.ico
 SetupMutex=ES3Instalador
 UninstallDisplayIcon={app}\ES3.ico
 UninstallDisplayName=ES3
-; O Windows guarda a figura de cada arquivo pelo caminho e nao percebe que ela mudou. Isto pede que tudo seja lido de novo; ver tambem AvisarFigura.
+; O Windows guarda a figura de cada arquivo pelo caminho e nao percebe que ela mudou. Isto pede que tudo seja lido de novo; ver tambem RenovarFigura.
 ChangesAssociations=yes
 ; Nunca fecha programas sozinho: o FL Studio poderia ter um projeto sem salvar. Ver PrepareToInstall.
 CloseApplications=no
@@ -311,12 +311,34 @@ begin
   if not Liberado() then Result := CustomMessage('NadaMudou');
 end;
 
-// Avisa o Windows de que a figura deste arquivo mudou: a barra de tarefas e o Gerenciador de Tarefas a buscam pelo caminho.
-procedure SHChangeNotify(Evento: Integer; Opcoes: Cardinal; Arquivo: String; Nada: Cardinal); external 'SHChangeNotify@shell32.dll stdcall';
+// Avisa o Windows de que a figura do programa mudou. A barra de tarefas e o Gerenciador de Tarefas a buscam pelo caminho e, sem isto, um ES3
+// fixado na barra continua com a figura da versao antiga. O programa faz o mesmo na primeira vez que abre (src/standalone/App.cpp).
+type
+  TDadosDaFigura = record
+    Icone: LongWord;
+    Indice: Integer;
+    Atributos: LongWord;
+    Nome: array[0..259] of Char;
+    Tipo: array[0..79] of Char;
+  end;
+
+function SHGetFileInfo(Arquivo: String; Atributos: LongWord; var Dados: TDadosDaFigura; Tamanho, Opcoes: LongWord): LongWord;
+  external 'SHGetFileInfoW@shell32.dll stdcall';
+procedure SHUpdateImage(Arquivo: String; Indice: Integer; Opcoes: LongWord; Figura: Integer); external 'SHUpdateImageW@shell32.dll stdcall';
+procedure SHChangeNotify(Evento: Integer; Opcoes: LongWord; Arquivo: String; Nada: LongWord); external 'SHChangeNotify@shell32.dll stdcall';
+
+procedure RenovarFigura();
+var
+  Dados: TDadosDaFigura;
+begin
+  if not FileExists(Programa()) then Exit;
+  if SHGetFileInfo(Programa(), 0, Dados, SizeOf(Dados), $4000 {SHGFI_SYSICONINDEX}) <> 0 then SHUpdateImage(Programa(), 0, 0, Dados.Indice);
+  SHChangeNotify($2000 {SHCNE_UPDATEITEM}, $1005 {SHCNF_PATHW e SHCNF_FLUSH}, Programa(), 0);
+end;
 
 procedure CurStepChanged(CurStep: TSetupStep);
 begin
-  if CurStep = ssPostInstall then SHChangeNotify($2000 {SHCNE_UPDATEITEM}, 5 {SHCNF_PATHW}, Programa(), 0);
+  if CurStep = ssPostInstall then RenovarFigura();
   // Uma copia manual anterior pode ter deixado o ES3 no formato de pasta, que impediria gravar o arquivo.
   if (CurStep = ssInstall) and DirExists(Plugin()) then DelTree(Plugin(), True, True, True);
 end;

@@ -17,4 +17,4 @@ jobs:
         run: ./experimento.ps1
       - if: always()
         shell: pwsh
-        run: ./tools/mostrar-fotos.ps1 fotos
+        run: ./tools/mostrar-fotos.ps1 reports/fotos
