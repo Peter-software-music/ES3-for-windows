@@ -5,12 +5,14 @@
 #include "Advanced.h"
 #include "Commands.h"
 #include "Dialog.h"
+#include "Faces.h"
 #include "FilterDisc.h"
 #include "Header.h"
 #include "Help.h"
 #include "Look.h"
 #include "Strip.h"
 #include "VectorRouter.h"
+#include "Welcome.h"
 #include "plugin/UpdateNotice.h"
 #include "plugin/UserFolder.h"
 
@@ -70,12 +72,15 @@ public:
     float filterAngle() const                 { return discAngle; }
     AdvancedPage& advancedPage()              { return *advanced; }
     HelpPage& helpPage()                      { return help; }
+    WelcomePage& welcomePage()                { return welcome; }
+    FacePanel& facePanel()                    { return face; }
     Header& topBar()                          { return *header; }
 
     // Usados pelos testes automaticos: o menu e entregue no lugar de aparecer, e cada aviso e contado.
     std::function<void (const juce::PopupMenu&, std::function<void (int)>)> onMenu;
     std::function<void (const String&, const String&)> onMessage;
     std::function<Point()> mousePosition;                       // no lugar do mouse de verdade
+    std::function<bool (int)> keyDown;                          // no lugar do teclado do computador
 
 private:
     template <typename T, typename... Args> T* add (Args&&... args);
@@ -87,7 +92,11 @@ private:
     void arrange();                                             // o painel inteiro ou so a barra e a faixa dos macros
     void learn();
     void announceUpdate();
-    bool covered() const                      { return window.isOpen() || (overlay != nullptr && overlay->isVisible()); }
+    void leaveWelcome (WelcomePage::Next);
+    void listen (double seconds);                               // nomes digitados no teclado do computador
+    void chooseFace();
+    Header::Extra extra() const;
+    bool covered() const                      { return window.isOpen() || welcome.isVisible() || (overlay != nullptr && overlay->isVisible()); }
     void updateTip (double seconds);
     const TipSource* tipSourceAt (Point) const;
     int tipKeyAt (Point) const;
@@ -128,6 +137,8 @@ private:
     std::unique_ptr<Header> header;
     std::unique_ptr<AdvancedPage> advanced;
     HelpPage help { [this] { help.setVisible (false); arrange(); } };
+    WelcomePage welcome { *this, [this] (WelcomePage::Next next) { leaveWelcome (next); } };
+    FacePanel face { *this };
     StripPlate strip;
     std::vector<Control*> macroControls, midiControls;          // o que a faixa de baixo mostra em cada modo
     StripButtons* stripButtons = nullptr;
@@ -149,6 +160,13 @@ private:
     double tipWarm = 0.0;                                       // ate aqui, a dica do proximo controle aparece na hora
     int tipRefused = tip::None;                                 // o controle em uso: quem ja esta mexendo nele nao precisa da dica
     int menusOpen = 0;
+
+    String typed;                                               // as ultimas letras
+    double typedAt = 0.0;
+    std::array<bool, 8> pressed {};
+    bool editing = false;                                       // o painel do ES3 no lugar do alternativo, para editar
+    es3::Synth called = es3::Synth::Es3;                        // o que foi chamado pelo nome
+    String faceOf;                                              // o preset para o qual a escolha foi feita
 };
 
 } // namespace ui

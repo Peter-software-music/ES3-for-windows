@@ -188,12 +188,22 @@ Panel::Panel (ES3Processor& p, ScaleRequest onScale) : Services (p), scaleReques
     for (int i = 0; i < es3::kNumCtrlSlots; ++i) midiControls.push_back (add<Lcd> (P::CtrlA + i, ctrl (i), Align::Centre, true));
 
     // ---- o que fica por cima
+    addChildComponent (face);
+    face.setBounds (0, kHeader, kWidth, kHeight - kHeader);
     advanced = std::make_unique<AdvancedPage> (*this);
     addChildComponent (*advanced);
     addChildComponent (help);
     help.setBounds (getLocalBounds());
     header = std::make_unique<Header> (*this, [this] { setAdvancedVisible (! advancedVisible()); });
     addAndMakeVisible (*header);
+    header->onExtra = [this] (Header::Button b)
+    {
+        if (b == Header::Edit) editing = ! editing;
+        else settings->change ([] (Settings::Values& v) { v.panelsAwake = false; });
+        refreshNow();
+    };
+    addChildComponent (welcome);
+    welcome.setBounds (getLocalBounds());
     for (auto* c : std::initializer_list<juce::Component*> { &valueView, &tipView, &window, &dropHint }) addChildComponent (c);
     window.onOpenOrClose = [this] { arrange(); };
     stripChanged();
@@ -204,6 +214,7 @@ Panel::Panel (ES3Processor& p, ScaleRequest onScale) : Services (p), scaleReques
     presetsSeen = watcher->presetsRevision();
     wavesSeen = watcher->digiwavesRevision();
     foldersChanged();                                            // algo pode ter mudado enquanto a janela estava fechada
+    if (prefs.welcomed != Settings::installation()) { welcome.open(); arrange(); }
     refreshNow();
     updates->look();
     startTimerHz (30);
@@ -239,7 +250,8 @@ void Panel::refreshNow()
     vector->refresh();
     router->refresh();
     advanced->refresh();
-    header->refresh (advancedVisible());
+    chooseFace();
+    header->refresh (advancedVisible(), extra());
     animate (clock, true);
     plate.settle (true);
 }
@@ -258,7 +270,9 @@ void Panel::tick (double seconds)
     vector->refresh();
     router->refresh();
     advanced->refresh();
-    header->refresh (advancedVisible());
+    listen (seconds);
+    chooseFace();
+    header->refresh (advancedVisible(), extra());
     learn();
     announceUpdate();
     arrange();
@@ -284,6 +298,8 @@ void Panel::settingsChanged()
     header->redraw();
     advanced->redraw();
     help.redraw();
+    welcome.redraw();
+    face.redraw();
     tipView.setVisible (false);
     repaint();
     if (auto* parent = getParentComponent()) parent->repaint();
@@ -317,7 +333,7 @@ void Panel::stripChanged()
 
 void Panel::arrange()
 {
-    const bool small = processor.uiState().macroOnly && ! advancedVisible() && ! help.isVisible() && ! covered();
+    const bool small = processor.uiState().macroOnly && ! face.isVisible() && ! advancedVisible() && ! help.isVisible() && ! covered();
     if (small != compact)
     {
         compact = small;
@@ -351,7 +367,7 @@ void Panel::setAdvancedVisible (bool b)
     editor.reset();
     tipView.setVisible (false);
     advanced->refresh();
-    header->refresh (b);
+    header->refresh (b, extra());
 }
 
 // ==================================================================== arquivos arrastados
@@ -386,6 +402,85 @@ void Panel::showHelp (bool terms)
     valueView.setVisible (false);
     help.open (terms);
     arrange();
+}
+
+// So depois de fechadas as boas-vindas contam como vistas nesta instalacao.
+void Panel::leaveWelcome (WelcomePage::Next next)
+{
+    welcome.setVisible (false);
+    settings->change ([] (Settings::Values& v) { v.welcomed = Settings::installation(); });
+    arrange();
+    if (next == WelcomePage::Next::Help) showHelp (false);
+    if (next == WelcomePage::Next::Import) setAdvancedVisible (true);
+    if (next == WelcomePage::Next::Presets) header->click (Header::Name);
+}
+
+// ==================================================================== paineis alternativos
+Header::Extra Panel::extra() const { return face.isVisible() ? Header::Extra::Shown : editing ? Header::Extra::Editing : Header::Extra::None; }
+
+void Panel::chooseFace()
+{
+    const auto info = processor.presetInfo();
+    const auto origin = info.synth();
+    if (const auto now = info.location + "/" + info.name + "/" + info.origin; now != faceOf) { faceOf = now; editing = false; }
+    if (! prefs.panelsAwake) called = es3::Synth::Es3;
+    else if (prefs.followSynth) called = origin;
+    else if (called != es3::Synth::Es3 && called != origin)                     // sem acompanhar os presets, outro sintetizador encerra
+    {
+        called = es3::Synth::Es3;
+        settings->change ([] (Settings::Values& v) { v.panelsAwake = false; });
+    }
+    const bool available = called == origin && ! es3::familyControls (origin).empty() && processor.digiwaveLibrary().hasWavesOf (origin);
+    if (! available) editing = false;
+    face.show (available && ! editing ? origin : es3::Synth::Es3);
+    face.refresh();
+}
+
+// So consulta o estado das teclas, sem pedir o teclado para si: as notas e os atalhos do programa de musica continuam funcionando.
+void Panel::listen (double seconds)
+{
+    static const char* letters = "ESMPF123";
+    const bool here = keyDown != nullptr || (isShowing() && editor == nullptr && menusOpen == 0 && ! covered() && (isMouseOver (true) || hasKeyboardFocus (true)));
+    if (typed.isNotEmpty() && seconds - typedAt > 2.0) typed = {};
+    String now;
+    for (size_t i = 0; i < pressed.size(); ++i)
+    {
+        const int code = letters[i];
+        auto down = [this] (int key) { return keyDown != nullptr ? keyDown (key) : juce::KeyPress::isKeyCurrentlyDown (key); };
+        const bool d = here && (down (code) || (code < 'A' && down (juce::KeyPress::numberPad0 + (code - '0'))));
+        if (d && ! pressed[i]) now << String::charToString ((juce::juce_wchar) code);
+        pressed[i] = d;
+    }
+    if (now.isEmpty()) return;
+    typedAt = seconds;
+
+    // teclas apertadas quase juntas chegam no mesmo passo do relogio: vale a ordem que continua um nome
+    auto name = [] (es3::Synth s) { return String (es3::synthInfo (s).name).removeCharacters (" "); };
+    auto continues = [&] (const String& text)
+    {
+        for (int length = juce::jmin (4, text.length()); length > 0; --length)
+            for (int s = 0; s < es3::kNumSynths; ++s) if (name ((es3::Synth) s).startsWith (text.getLastCharacters (length))) return length;
+        return 0;
+    };
+    while (now.isNotEmpty())
+    {
+        int best = 0;
+        for (int i = 1; i < now.length(); ++i)
+            if (continues (typed + now.substring (i, i + 1)) > continues (typed + now.substring (best, best + 1))) best = i;
+        typed = (typed + now.substring (best, best + 1)).getLastCharacters (8);
+        now = now.substring (0, best) + now.substring (best + 1);
+        const auto origin = processor.presetInfo().synth();
+        if (typed.endsWith (name (es3::Synth::Es3))) { typed = {}; settings->change ([] (Settings::Values& v) { v.panelsAwake = false; }); }
+        else if (typed.endsWith (name (origin)) && ! es3::familyControls (origin).empty() && processor.digiwaveLibrary().hasWavesOf (origin))
+        {
+            typed = {};
+            editing = false;
+            settings->change ([] (Settings::Values& v) { v.panelsAwake = true; });
+            prefs = settings->get();
+            called = origin;
+        }
+    }
+    if (settings->revision() != settingsSeen) settingsChanged();
 }
 
 void Panel::announceUpdate()

@@ -141,7 +141,7 @@ int main (int argc, char** argv)
     UpdateNotice::source() = [] { return juce::String(); };
     juce::SharedResourcePointer<Settings> settings;
     using V = Settings::Values;
-    settings->change ([] (V& v) { v.language = Settings::LanguageChoice::Portuguese; });
+    settings->change ([] (V& v) { v.language = Settings::LanguageChoice::Portuguese; v.welcomed = Settings::installation(); });
 
     ES3Processor processor;
     auto state = processor.uiState();
@@ -211,7 +211,8 @@ int main (int argc, char** argv)
     shoot ("triangulo-200", false, 2.0f, [] (ui::Panel& p) { hold (p, { 250.0f, 162.0f }, { 243.0f, 172.0f }); });
     shoot ("quadrado-200", false, 2.0f, [] (ui::Panel& p) { hold (p, { 650.0f, 166.0f }, { 664.0f, 186.0f }); });
 
-    // ---- janelas
+    // ---- boas-vindas e janelas
+    shoot ("boas-vindas-200", false, 2.0f, [] (ui::Panel& p) { p.welcomePage().open(); });
     shoot ("sobre-200", false, 2.0f, [] (ui::Panel& p) { p.commands().about(); });
     shoot ("side-chain-200", false, 2.0f, [] (ui::Panel& p) { p.commands().toggleSideChain(); });
     shoot ("versao-nova-200", false, 2.0f, [] (ui::Panel& p) { p.commands().newVersion ("9.9.9"); });
@@ -270,6 +271,7 @@ int main (int argc, char** argv)
     shoot ("escura-vector-200", false, 2.0f);
     shoot ("escura-sobre-200", false, 2.0f, [] (ui::Panel& p) { p.commands().about(); });
     settings->change ([] (V& v) { v.language = Settings::LanguageChoice::English; });
+    shoot ("escura-welcome-200", false, 2.0f, [] (ui::Panel& p) { p.welcomePage().open(); });
     shoot ("escura-advanced-200", false, 2.0f, advanced);
     shoot ("escura-help-200", false, 2.0f, [] (ui::Panel& p) { p.showHelp (false); });
     shoot ("escura-value-200", false, 2.0f, [] (ui::Panel& p) { hold (p, { 243.0f, 162.0f }, { 260.0f, 150.0f }); });

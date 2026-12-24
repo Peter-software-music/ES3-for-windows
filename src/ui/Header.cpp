@@ -49,6 +49,8 @@ Rect Header::areaOf (Button b) const
             case Menu:     return { 62, 21, 16, 14 };
             case Name:     return { 82, 21, 150, 14 };
             case Side:     return { 607, 12, 82, 14 };
+            case Back:     return now.extra != Extra::None ? Rect (238, 21, 52, 14) : Rect();
+            case Edit:     return now.extra != Extra::None ? Rect (294, 21, 96, 14) : Rect();
             default:       return {};
         }
     switch (b)
@@ -66,6 +68,8 @@ Rect Header::areaOf (Button b) const
         case Advanced: return { 332, 4, 103, 15 };
         case Side:     return { 575, 4, 108, 15 };
         case View:     return { 575, 22, 62, 14 };
+        case Back:     return now.extra != Extra::None ? Rect (443, 4, 74, 15) : Rect();
+        case Edit:     return now.extra != Extra::None ? Rect (443, 22, 74, 14) : Rect();
         default:       return {};
     }
 }
@@ -109,7 +113,7 @@ int Header::tipAt (Point p) const
     }
 }
 
-void Header::refresh (bool advancedOpen)
+void Header::refresh (bool advancedOpen, Extra extra)
 {
     auto& processor = services.processor;
     State s;
@@ -127,6 +131,7 @@ void Header::refresh (bool advancedOpen)
     s.canUndo = processor.canUndo();
     s.canRedo = processor.canRedo();
     s.size = services.commands().currentSize();
+    s.extra = extra;
     if (s == now) return;
     if (s.modern != now.modern || s.dark != now.dark) backdrop.redraw();
     now = s;
@@ -162,10 +167,11 @@ void Header::click (Button b, int arrow)
         case Redo:     processor.redo(); break;
         case Side:     if (arrow != 0) commands.toggleSideChain(); else commands.sideChainMenu (options (areaOf (Side))); break;
         case View:     if (arrow != 0) services.requestScale (0.01f * (float) (commands.currentSize() + arrow)); else commands.sizeMenu (options (areaOf (View))); break;
+        case Back: case Edit: if (onExtra) onExtra (b); return;
         case Advanced: toggleAdvanced(); return;                         // o painel cuida de atualizar
         default: break;
     }
-    refresh (now.advanced);
+    refresh (now.advanced, now.extra);
 }
 
 void Header::mouseDown (const juce::MouseEvent& e)
@@ -194,7 +200,7 @@ void Header::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDe
     if (std::fabs (wheel) < 1.0f) return;
     services.processor.presets().step (wheel > 0 ? -1 : 1);
     wheel = 0.0f;
-    refresh (now.advanced);
+    refresh (now.advanced, now.extra);
 }
 
 // ==================================================================== desenho
@@ -234,6 +240,11 @@ void Header::paintClassic (Graphics& g)
     bevelButton (g, areaOf (Menu), {});     triangle (g, areaOf (Menu).getCentre(), 3.6f, 0.0f, arrowInk);
     bevelButton (g, areaOf (Name), now.name);
     bevelButton (g, areaOf (Advanced), say ("Avançado", "Advanced"), now.advanced);
+    if (now.extra != Extra::None)
+    {
+        bevelButton (g, areaOf (Back), say ("Voltar", "Back"));
+        bevelButton (g, areaOf (Edit), say ("Edição avançada", "Advanced edit"), now.extra == Extra::Editing);
+    }
 
     const auto side = areaOf (Side);
     text (g, "Side Chain:", { side.getX() - 5.0f, side.getCentreY() }, 6.0f, ink (0xff10191d), Face::UiBold, Align::Right);
@@ -314,6 +325,15 @@ void Header::paintModern (Graphics& g)
     caption (Redo, say ("Refazer", "Redo"), now.canRedo ? kModernText : kModernDim);
     modernBox (g, areaOf (Advanced), now.advanced ? Colour (0xff243c6e) : fill (Advanced), 2.6f, now.advanced);
     caption (Advanced, say ("Avançado", "Advanced"), now.advanced ? Colour (0xffc9dcff) : kModernText);
+
+    if (now.extra != Extra::None)
+    {
+        const bool editing = now.extra == Extra::Editing;
+        modernBox (g, areaOf (Back), fill (Back), 2.6f);
+        caption (Back, say ("Voltar", "Back"), kModernText);
+        modernBox (g, areaOf (Edit), editing ? Colour (0xff243c6e) : fill (Edit), 2.6f, editing);
+        caption (Edit, say ("Edição avançada", "Advanced edit"), editing ? Colour (0xffc9dcff) : kModernText);
+    }
 
     // ---- lado direito
     auto labelled = [&] (Button b, const String& label, const String& value)

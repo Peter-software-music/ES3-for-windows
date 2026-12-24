@@ -36,7 +36,7 @@ int main (int argc, char* argv[])
     UpdateNotice::source() = [] { return juce::String(); };          // nenhum teste usa a internet
     int result = 0;
     {
-        const WithSettings inPortuguese ([] (Settings::Values& v) { v.language = Settings::LanguageChoice::Portuguese; });
+        const WithSettings inPortuguese ([] (Settings::Values& v) { v.language = Settings::LanguageChoice::Portuguese; v.welcomed = Settings::installation(); });
         result = Catch::Session().run (argc, argv);
     }
     own.deleteRecursively();

@@ -659,6 +659,114 @@ TEST_CASE ("Ondas basicas importadas trocam as do ES3, ficam fora do menu e pode
     CHECK (library.basicWaves() == nullptr);
 }
 
+TEST_CASE ("Digiwaves nativas como arquivos: o que o usuario muda na pasta vale, e so voltam se ele pedir", "[plugin][digiwaves][nativas]")
+{
+    OwnFolder own;
+    const WithSettings keep;
+    ES3Processor p;
+    auto& library = p.digiwaveLibrary();
+    int written = 0;
+    REQUIRE (library.installNative (false, &written).wasOk());
+    CHECK (written == es3::kNumDigiwaves);
+    const auto folder = userfolder::digiwaves().findChildFiles (File::findDirectories, false)[0];
+    CHECK (folder.getNumberOfChildFiles (File::findFiles) == es3::kNumDigiwaves);
+    CHECK ((int) library.native().waves.size() == es3::kNumDigiwaves);
+    CHECK (library.tree().folders.empty());
+    CHECK (library.nativeTables() == nullptr);                                              // intactas: o motor usa as de dentro do programa
+    CHECK_FALSE (library.hasEs2());
+
+    auto named = [&] (int i) { return folder.getChildFile (utf8 (es3::digiwaveNames()[(size_t) i]) + ".wav"); };
+    auto update = [&] { library.rescan(); deliverMessages(); p.updateDigiwaves(); };
+    p.param (P::Osc1Wave).setFromUi (0.0f);
+    p.setDigiwave (0, { {}, es3::digiwaveNames()[4] });
+    const int original = harmonicHeard (p);
+
+    // ---- substituir: o som muda na hora
+    put (named (4), singleCycle (7));
+    update();
+    CHECK (harmonicHeard (p) == 7);
+    CHECK (library.nativeTables() != nullptr);
+
+    // ---- apagar: sai do menu, e os presets que a usam continuam tocando
+    named (4).deleteFile();
+    named (9).deleteFile();
+    update();
+    CHECK ((int) library.native().waves.size() == es3::kNumDigiwaves - 2);
+    CHECK (harmonicHeard (p) == original);
+
+    // ---- renomear e por uma onda a mais: aparecem ao lado das outras e podem ser escolhidas
+    named (12).moveFileTo (folder.getChildFile ("minha preferida.wav"));
+    put (folder.getChildFile ("nova.wav"), singleCycle (5));
+    update();
+    const auto native = library.native();
+    CHECK ((int) native.waves.size() == es3::kNumDigiwaves - 2 + 1);
+    const auto added = std::find_if (native.waves.begin(), native.waves.end(), [] (const DigiwaveLibrary::Wave& x) { return x.name == "nova"; });
+    REQUIRE (added != native.waves.end());
+    p.setDigiwave (0, added->ref);
+    CHECK (harmonicHeard (p) == 5);
+
+    // ---- mover para outra pasta: vira uma pasta comum
+    const auto mine = userfolder::digiwaves().getChildFile ("Separadas");
+    mine.createDirectory();
+    named (20).moveFileTo (mine.getChildFile (named (20).getFileName()));
+    update();
+    REQUIRE (library.tree().folders.size() == 1);
+    CHECK (library.tree().folders[0].waves.size() == 1);
+
+    // ---- abrir de novo nao devolve nada; restaurar devolve as que faltam sem tocar no que e do usuario
+    written = 0;
+    REQUIRE (library.installNative (false, &written).wasOk());
+    CHECK (written == 0);
+    REQUIRE (library.installNative (true, &written).wasOk());
+    CHECK (written == 4);
+    update();
+    CHECK (folder.getChildFile ("nova.wav").existsAsFile());
+    CHECK (folder.getChildFile ("minha preferida.wav").existsAsFile());
+    CHECK (named (20).existsAsFile());
+    p.setDigiwave (0, { {}, es3::digiwaveNames()[4] });
+    CHECK (harmonicHeard (p) == original);
+}
+
+TEST_CASE ("Ondas dos osciladores por sintetizador: disponiveis so depois de importadas, e escolhidas pelo preset", "[plugin][digiwaves][ondas]")
+{
+    OwnFolder own;
+    const WithSettings keep;
+    ES3Processor p;
+    auto& library = p.digiwaveLibrary();
+    ES3Processor::PresetInfo info;
+    info.name = "Som";
+    for (int i = 1; i < es3::kNumSynths; ++i) CHECK_FALSE (library.hasWavesOf ((es3::Synth) i));
+    for (int i = 2; i < es3::kNumSynths; ++i)
+        put (userfolder::digiwaves().getChildFile (es3::synthInfo ((es3::Synth) i).name).getChildFile ("saw.wav"), singleCycle (3 + 2 * i));
+    library.rescan();
+    deliverMessages();
+    for (int i = 2; i < es3::kNumSynths; ++i)
+    {
+        const auto s = (es3::Synth) i;
+        INFO (es3::synthInfo (s).name);
+        CHECK (library.hasWavesOf (s));
+        CHECK (library.basicNames (s).size() == 1);
+        info.origin = es3::synthInfo (s).key;
+        p.setPresetInfo (info);
+        p.updateDigiwaves();
+        CHECK (harmonicHeard (p, 2.0f) == 3 + 2 * i);                                       // automatico: as do sintetizador do preset
+    }
+    keep.settings->change ([] (Settings::Values& v) { v.waves = Settings::Waves::EsM; });  // as mesmas para tudo
+    library.rescan();
+    p.updateDigiwaves();
+    CHECK (harmonicHeard (p, 2.0f) == 3 + 2 * (int) es3::Synth::EsM);
+    keep.settings->change ([] (Settings::Values& v) { v.waves = Settings::Waves::Es3; });
+    library.rescan();
+    p.updateDigiwaves();
+    CHECK (harmonicHeard (p, 2.0f) == 1);
+
+    juce::MemoryBlock state;                                                                // a origem acompanha o projeto
+    p.getStateInformation (state);
+    ES3Processor q;
+    q.setStateInformation (state.getData(), (int) state.getSize());
+    CHECK (q.presetInfo().synth() == es3::Synth::Efm1);
+}
+
 TEST_CASE ("Projeto com uma onda que falta neste computador: o nome fica guardado e volta com a onda", "[plugin][digiwaves][estado]")
 {
     OwnFolder own;

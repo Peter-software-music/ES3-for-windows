@@ -31,7 +31,7 @@ struct Counter final : juce::AudioIODeviceCallback
 struct Program
 {
     OwnFolder folder;
-    WithSettings settings { [] (Settings::Values& v) { v = {}; v.language = Settings::LanguageChoice::Portuguese; v.scale = 1.0f; } };
+    WithSettings settings { [] (Settings::Values& v) { v = {}; v.language = Settings::LanguageChoice::Portuguese; v.scale = 1.0f; v.welcomed = Settings::installation(); } };
     juce::PropertiesFile::Options options = [] { juce::PropertiesFile::Options o; o.millisecondsBeforeSaving = -1; return o; }();
     juce::PropertiesFile file { folder.outside.getChildFile ("ES3.settings"), options };
     FakeDevices* devices = nullptr;

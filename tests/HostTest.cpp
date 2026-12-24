@@ -216,7 +216,7 @@ TEST_CASE ("Hospedeiro: automacao de parametros altera o som", "[vst3][automacao
     h.record (0.2);
     const double closed = brightness (h.record (0.8), 44100.0);
     CHECK (closed < open * 0.6);
-    CHECK (h.param ("Filter 2 Cutoff").getValue() == Approx (std::log2 (10.0) / 10.0).margin (0.001));
+    CHECK (es3::cutoffHz (es3::classicCut (h.param ("Filter 2 Cutoff").getValue())) == Approx (200.0).margin (1.0));      // o botao segue a curva do ES2
 
     for (int i = 0; i < 200; ++i)                                                    // automacao continua, bloco a bloco
     {

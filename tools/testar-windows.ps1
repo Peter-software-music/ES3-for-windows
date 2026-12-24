@@ -21,7 +21,7 @@ $Saida = (Resolve-Path $Saida).Path
 $plugin    = "$env:ProgramFiles\Common Files\VST3\ES3.vst3"
 $programa  = "$env:ProgramFiles\ES3\ES3.exe"
 $atalho    = "$env:ProgramData\Microsoft\Windows\Start Menu\Programs\ES3.lnk"
-$ajustes   = "ES3.settings", "Preferencias.xml", "Versao nova.xml", "Presets de fabrica.txt" | ForEach-Object { "$env:APPDATA\ES3\$_" }
+$ajustes   = "ES3.settings", "Preferencias.xml", "Versao nova.xml", "Presets de fabrica.txt", "Digiwaves de fabrica.txt" | ForEach-Object { "$env:APPDATA\ES3\$_" }
 $presets   = Join-Path ([Environment]::GetFolderPath("MyDocuments")) "ES3\Presets"
 $registro  = "HKLM:\Software\Microsoft\Windows\CurrentVersion\Uninstall\{5F0C6D2E-8A53-4B0B-9C6E-E53A11F0E531}_is1"
 $vizinho   = "$env:ProgramFiles\Common Files\VST3\OutroPlugin.vst3"
@@ -226,6 +226,7 @@ Testar "Os arquivos estao nas pastas certas" {
     Exigir (Test-Path $plugin -PathType Leaf) "faltou $plugin"
     Exigir (Test-Path $programa -PathType Leaf) "faltou $programa"
     Exigir (Test-Path $atalho) "faltou o atalho no menu Iniciar"
+    Exigir ((Get-Content "$env:ProgramFiles\ES3\ES3-instalado.txt" -Raw) -match '^\d{14}') "faltou o carimbo da instalacao"
     foreach ($f in "LEIA-ME.txt", "READ-ME.txt", "TERMOS-DE-USO.txt", "TERMS-OF-USE.txt", "ES3.ico", "Licencas\ES3-AGPL-3.0.txt") {
         Exigir (Test-Path "$env:ProgramFiles\ES3\$f") "faltou $f"
     }
@@ -295,9 +296,11 @@ Testar "Com o plugin em uso, a atualizacao para sem estragar nada" {
     "recusou com o codigo $codigo"
 }
 Testar "Atualizar por cima da versao instalada" {
+    $carimbo = Get-Content "$env:ProgramFiles\ES3\ES3-instalado.txt" -Raw
     $codigo = Instalar "atualizacao.log"
     Exigir ($codigo -eq 0) "o instalador terminou com o codigo $codigo"
     Exigir (Test-Path $plugin -PathType Leaf) "o plugin sumiu"
+    Exigir ((Get-Content "$env:ProgramFiles\ES3\ES3-instalado.txt" -Raw) -ne $carimbo) "as boas-vindas nao voltariam depois de instalar de novo"
 }
 
 # ------------------------------------------------------------------ remover

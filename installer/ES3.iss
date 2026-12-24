@@ -1,6 +1,6 @@
 ﻿; Instalador do ES3 para Windows 10 e 11 de 64 bits. Feito com o Inno Setup 6.
 ;
-;   ISCC /DVersao=1.5.3 /DOrigem=..\build\ES3_artefacts\Release /DPreparo=..\dist\preparo /O..\dist installer\ES3.iss
+;   ISCC /DVersao=1.5.4 /DOrigem=..\build\ES3_artefacts\Release /DPreparo=..\dist\preparo /O..\dist installer\ES3.iss
 ;
 ; tools\empacotar.ps1 chama este arquivo depois de encher a pasta "preparo": as imagens de resources\installer em .bmp, os termos de uso de
 ; docs\ em .rtf e a traducao do proprio Inno Setup, corrigida.
@@ -11,7 +11,7 @@
 ; Atualizacoes: AppId nunca muda. E ele que faz cada instalador novo reconhecer o ES3 ja instalado e se sobrepor a ele.
 
 #ifndef Versao
-  #define Versao "1.5.3"
+  #define Versao "1.5.4"
 #endif
 #ifndef Origem
   #define Origem "..\build\ES3_artefacts\Release"
@@ -143,11 +143,13 @@ Filename: "{app}\{cm:Instrucoes}"; Description: "{cm:LerInstrucoes}"; Flags: pos
 Filename: "{app}\ES3.exe"; Description: "{cm:AbrirPrograma}"; Flags: postinstall nowait skipifsilent unchecked; Components: programa
 
 [UninstallDelete]
-; preferencias, ajustes de som e MIDI do programa independente, aviso de versao nova e a lista dos presets de fabrica ja entregues
+; preferencias, ajustes de som e MIDI do programa independente, aviso de versao nova e as listas dos presets e das Digiwaves de fabrica ja entregues
 Type: files; Name: "{userappdata}\ES3\Preferencias.xml"
 Type: files; Name: "{userappdata}\ES3\ES3.settings"
 Type: files; Name: "{userappdata}\ES3\Versao nova.xml"
 Type: files; Name: "{userappdata}\ES3\Presets de fabrica.txt"
+Type: files; Name: "{userappdata}\ES3\Digiwaves de fabrica.txt"
+Type: files; Name: "{app}\ES3-instalado.txt"
 Type: dirifempty; Name: "{userappdata}\ES3"
 Type: dirifempty; Name: "{app}"
 
@@ -315,6 +317,8 @@ procedure CurStepChanged(CurStep: TSetupStep);
 begin
   // Uma copia manual anterior pode ter deixado o ES3 no formato de pasta, que impediria gravar o arquivo.
   if (CurStep = ssInstall) and DirExists(Plugin()) then DelTree(Plugin(), True, True, True);
+  // O carimbo desta instalacao: cada vez que ele muda, o ES3 mostra as boas-vindas de novo.
+  if CurStep = ssPostInstall then SaveStringToFile(ExpandConstant('{app}\ES3-instalado.txt'), GetDateTimeString('yyyymmddhhnnss', #0, #0), False);
 end;
 
 // ---- desinstalar

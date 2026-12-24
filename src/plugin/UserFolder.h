@@ -36,5 +36,6 @@ public:
 
 private:
     void run() override;
+    juce::uint64 lastPresets, lastWaves;
     std::atomic<int> presets { 0 }, digiwaves { 0 };
 };

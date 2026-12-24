@@ -32,7 +32,9 @@ juce::String Settings::installation()
     const auto program = juce::File::getSpecialLocation (juce::File::currentApplicationFile);
     for (auto folder = program.isDirectory() ? program : program.getParentDirectory(), last = juce::File(); folder != last; last = folder, folder = folder.getParentDirectory())
         if (const auto stamp = folder.getChildFile ("ES3-instalado.txt"); stamp.existsAsFile()) return stamp.loadFileAsString().trim();
-    return "portatil";
+    // o plugin fica longe da pasta do programa, onde o instalador grava o carimbo
+    const auto stamp = juce::File::getSpecialLocation (juce::File::globalApplicationsDirectory).getChildFile ("ES3").getChildFile ("ES3-instalado.txt");
+    return stamp.existsAsFile() ? stamp.loadFileAsString().trim() : juce::String ("portatil");
 }
 
 Settings::Settings() { read(); apply(); }

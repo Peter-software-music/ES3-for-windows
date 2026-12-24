@@ -68,12 +68,16 @@ Listing list (const juce::File& folder)
 }
 
 // ==================================================================== vigia
-FolderWatcher::FolderWatcher() : Thread ("ES3 pastas") { startThread (juce::Thread::Priority::low); }
+// O ponto de partida e lido aqui, e nao no thread: com o computador ocupado ele demora a comecar, e o que mudasse antes disso passaria em branco.
+FolderWatcher::FolderWatcher()
+    : Thread ("ES3 pastas"), lastPresets (userfolder::fingerprint (userfolder::presets())), lastWaves (userfolder::fingerprint (userfolder::digiwaves()))
+{
+    startThread (juce::Thread::Priority::low);
+}
 FolderWatcher::~FolderWatcher() { stopThread (5000); }
 
 void FolderWatcher::run()
 {
-    auto lastPresets = userfolder::fingerprint (userfolder::presets()), lastWaves = userfolder::fingerprint (userfolder::digiwaves());
     juce::uint32 before = 0;
     while (! threadShouldExit())
     {

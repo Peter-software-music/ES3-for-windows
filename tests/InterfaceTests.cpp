@@ -1681,3 +1681,277 @@ TEST_CASE ("Abrir e fechar a interface enquanto o som toca", "[interface][estabi
     CHECK (bad == 0);
     CHECK (blocks > 10);
 }
+
+// ==================================================================== boas-vindas
+TEST_CASE ("Boas-vindas: uma vez por instalacao, com as primeiras escolhas a mao", "[interface][boas-vindas][idioma]")
+{
+    OwnFolder own;
+    const WithSettings keep ([] (Settings::Values& v) { v.welcomed = {}; });
+    Window w;
+    auto& page = w.panel().welcomePage();
+    REQUIRE (page.isVisible());
+    CHECK (w.under ({ 300, 20 }) == &page);                                                             // cobre tudo, ate a barra
+
+    for (size_t i = 4; i < page.all().size(); ++i)
+    {
+        const auto& o = page.all()[i];
+        INFO (o.caption());
+        w.click (o.area.getCentre());
+        w.panel().tick (0.1 * (double) i);
+        CHECK (o.lit());
+        for (const auto& other : page.all()) CHECK (ui::textWidth (other.caption(), 6.6f, ui::Face::UiBold) <= other.area.getWidth() - 4.0f);
+        CHECK (page.isVisible());
+    }
+    CHECK (Settings().get().skin == Settings::Skin::Dark);
+    CHECK (Settings().get().language == Settings::LanguageChoice::English);
+    CHECK (Settings().get().topBar == Settings::TopBar::Modern);
+
+    w.click (page.all()[2].area.getCentre());                                                           // abrir a ajuda
+    CHECK_FALSE (page.isVisible());
+    CHECK (w.panel().helpPage().isVisible());
+    CHECK (keep.settings->get().welcomed == Settings::installation());
+    w.open();
+    CHECK_FALSE (w.panel().welcomePage().isVisible());
+
+    keep.settings->change ([] (Settings::Values& v) { v.welcomed = "outra instalacao"; });              // o programa foi instalado de novo
+    w.open();
+    REQUIRE (w.panel().welcomePage().isVisible());
+    CHECK (w.panel().welcomePage().keyPressed (juce::KeyPress (juce::KeyPress::escapeKey)));
+    CHECK_FALSE (w.panel().welcomePage().isVisible());
+
+    keep.settings->change ([] (Settings::Values& v) { v.welcomed = {}; });
+    w.open();
+    w.click (w.panel().welcomePage().all()[1].area.getCentre());                                        // ver os presets
+    deliverMessages (20);
+    CHECK (w.menus == 1);
+}
+
+TEST_CASE ("Valores padrao do usuario: salvos na pagina avancada, usados no duplo clique e no som inicial", "[interface][ajustes]")
+{
+    OwnFolder own;
+    const WithSettings keep;
+    Window w;
+    w.panel().setAdvancedVisible (true);
+    auto press = [&w] (const char* caption)
+    {
+        for (const auto& o : w.panel().advancedPage().all()) if (o.caption() == caption) { w.click (o.area.getCentre()); w.panel().refreshNow(); w.dialog().close(); return; }
+        FAIL (caption);
+    };
+    w.processor.param (P::Aliasing).setFromUi (0.2f);
+    w.processor.param (P::VelVolume).setFromUi (0.35f);
+    press ("Salvar como padrão");
+    CHECK (*Settings().get().defaults[0] == Approx (0.2f).margin (0.001));
+    w.processor.param (P::Aliasing).setFromUi (0.9f);
+    w.doubleClick ({ 180, 182 });
+    CHECK (w.value (P::Aliasing) == Approx (0.2f).margin (0.001));
+    ES3Processor fresh;
+    CHECK (fresh.param (P::Aliasing).get() == Approx (0.2f).margin (0.001));
+    CHECK (fresh.param (P::VelVolume).get() == Approx (0.35f).margin (0.001));
+    press ("Voltar aos de fábrica");
+    CHECK_FALSE (Settings().get().defaults[0].has_value());
+    ES3Processor again;
+    CHECK (again.param (P::Aliasing).get() == Approx (0.5f));
+}
+
+// ==================================================================== paineis alternativos
+namespace
+{
+void giveWave (Window& w, es3::Synth s)
+{
+    put (userfolder::digiwaves().getChildFile (es3::synthInfo (s).name).getChildFile ("sine.wav"), singleCycle (1));
+    w.processor.digiwaveLibrary().rescan();
+}
+void load (Window& w, es3::Synth s, const char* name = "Som")
+{
+    w.processor.setPatch (es3::familyControls (s).empty() ? es3::Patch() : es3::familyStart (s));
+    ES3Processor::PresetInfo info;
+    info.name = name;
+    if (s != es3::Synth::Es3) info.origin = es3::synthInfo (s).key;
+    w.processor.setPresetInfo (info);
+}
+struct Keys
+{
+    Window& w;
+    std::set<int> down;
+    double now = 1.0;
+    explicit Keys (Window& x) : w (x) { w.panel().keyDown = [this] (int k) { return down.count (k) > 0; }; }
+    void step()                             { w.panel().tick (now += 0.03); }
+    void word (es3::Synth s)
+    {
+        for (const char c : juce::String (es3::synthInfo (s).name).removeCharacters (" ").toStdString()) { down = { (int) c }; step(); down.clear(); step(); }
+    }
+};
+}
+
+TEST_CASE ("Paineis: todos os controles respondem ao mouse, sem textos cortados", "[interface][paineis]")
+{
+    OwnFolder own;
+    const WithSettings keep;
+    Window w;
+    Keys keys (w);
+    for (int i = 2; i < es3::kNumSynths; ++i)
+    {
+        const auto s = (es3::Synth) i;
+        INFO ("painel " << i);
+        giveWave (w, s);
+        load (w, s);
+        keep.settings->change ([] (Settings::Values& v) { v.panelsAwake = true; });
+        keys.step();
+        auto& face = w.panel().facePanel();
+        REQUIRE (face.shown() == s);
+        const auto origin = face.getPosition().toFloat();
+        size_t used = 0;
+        for (const auto& spot : face.spots())
+        {
+            if (spot.control == nullptr) continue;
+            const auto& c = *spot.control;
+            INFO (c.name);
+            CHECK (Rect (0, 0, (float) face.getWidth(), (float) face.getHeight()).contains (spot.area));
+            used += spot.second != nullptr ? 2 : 1;
+            load (w, s);
+            keys.step();
+            const float before = c.get (w.processor.getPatch());
+            const auto r = spot.area.translated (origin.x, origin.y);
+            w.answer = [] (const juce::PopupMenu&) { return 0; };
+            using K = ui::FacePanel::Kind;
+            switch (spot.kind)
+            {
+                case K::List: case K::Row:
+                {
+                    std::set<int> heard;
+                    for (float t = 0.02f; t < 1.0f; t += 0.04f)
+                    {
+                        w.click (spot.kind == K::Row ? Point (r.getX() + r.getWidth() * t, r.getCentreY()) : Point (r.getCentreX(), r.getY() + r.getHeight() * t));
+                        heard.insert (juce::roundToInt (c.get (w.processor.getPatch())));
+                    }
+                    CHECK (heard.size() == c.choices.size());
+                    break;
+                }
+                case K::Lamp: w.click (r.getCentre()); CHECK (c.get (w.processor.getPatch()) != before); break;
+                case K::Span:
+                {
+                    const float other = spot.second->get (w.processor.getPatch());
+                    w.drag ({ r.getCentreX() - 5, r.getBottom() - 8 }, { r.getCentreX() - 5, r.getY() + 8 });
+                    CHECK ((c.get (w.processor.getPatch()) != before || spot.second->get (w.processor.getPatch()) != other));
+                    break;
+                }
+                case K::Fader: w.drag (r.getCentre(), { r.getX() + 4, r.getCentreY() }); { const float low = c.get (w.processor.getPatch()); w.drag (r.getCentre(), { r.getRight() - 4, r.getCentreY() }); CHECK (c.get (w.processor.getPatch()) != low); } break;
+                default:
+                {
+                    if (spot.kind == K::Screen && ! c.choices.empty())
+                    {
+                        w.answer = [] (const juce::PopupMenu& m) { std::vector<MenuItem> items; list (m, items); for (const auto& x : items) if (! x.ticked) return x.id; return 0; };
+                        w.click (r.getCentre());
+                        CHECK (c.get (w.processor.getPatch()) != before);
+                        break;
+                    }
+                    w.drag (r.getCentre(), r.getCentre().translated (0, 60));
+                    const float low = c.get (w.processor.getPatch());
+                    w.drag (r.getCentre(), r.getCentre().translated (0, -90));
+                    CHECK (c.get (w.processor.getPatch()) != low);
+                }
+            }
+            if (spot.kind != K::List && spot.kind != K::Row) { w.doubleClick (r.getCentre()); }
+            w.wheel (r.getCentre(), 0.2f);
+        }
+        CHECK (used >= es3::familyControls (s).size() - 4);
+        for (bool dark : { false, true })
+        {
+            keep.settings->change ([dark] (Settings::Values& v) { v.skin = dark ? Settings::Skin::Dark : Settings::Skin::Classic; v.topBar = dark ? Settings::TopBar::Modern : Settings::TopBar::Classic; });
+            keys.step();
+            const auto image = w.picture();
+            keys.step();
+            CHECK (same (image, w.picture()));
+        }
+    }
+    CHECK (w.processor.canUndo());
+}
+
+TEST_CASE ("Paineis: quando mudam e quando voltam", "[interface][paineis]")
+{
+    using es3::Synth;
+    OwnFolder own;
+    const WithSettings keep;
+    Window w;
+    Keys keys (w);
+    const auto a = Synth::EsP, b = Synth::EsE;
+    auto shown = [&] { return w.panel().facePanel().shown(); };
+    load (w, a);
+    keys.word (a);
+    CHECK (shown() == Synth::Es3);                                                                      // sem ondas dele, nada acontece
+    giveWave (w, a);
+    keys.step();
+    CHECK (shown() == Synth::Es3);
+    CHECK (w.panel().topBar().areaOf (Bar::Back).isEmpty());
+    keys.word (b);
+    CHECK (shown() == Synth::Es3);                                                                      // o preset em uso nao e deste
+    keys.word (a);
+    CHECK (shown() == a);
+    load (w, a, "Outro");
+    keys.step();
+    CHECK (shown() == a);
+
+    load (w, b);
+    keys.step();
+    CHECK (shown() == Synth::Es3);                                                                      // faltam as ondas deste
+    giveWave (w, b);
+    keys.step();
+    CHECK (shown() == b);
+    load (w, Synth::Es2);
+    keys.step();
+    CHECK (shown() == Synth::Es3);
+    load (w, a);
+    keys.step();
+    CHECK (shown() == a);
+
+    // editar com o painel do ES3, so neste preset
+    w.click (Bar::Edit);
+    CHECK (shown() == Synth::Es3);
+    CHECK_FALSE (w.panel().topBar().areaOf (Bar::Back).isEmpty());
+    w.click (Bar::Edit);
+    CHECK (shown() == a);
+    w.click (Bar::Edit);
+    load (w, b);
+    keys.step();
+    CHECK (shown() == b);
+
+    // voltar encerra tudo, ate o nome ser digitado de novo
+    w.click (Bar::Back);
+    CHECK (shown() == Synth::Es3);
+    CHECK (w.panel().topBar().areaOf (Bar::Edit).isEmpty());
+    load (w, a);
+    keys.step();
+    CHECK (shown() == Synth::Es3);
+    keys.word (a);
+    CHECK (shown() == a);
+    keys.word (Synth::Es3);
+    CHECK (shown() == Synth::Es3);
+    CHECK_FALSE (keep.settings->get().panelsAwake);
+
+    // sem acompanhar os presets, so vale para o sintetizador chamado
+    keep.settings->change ([] (Settings::Values& v) { v.followSynth = false; });
+    keys.word (a);
+    CHECK (shown() == a);
+    load (w, a, "Mais um");
+    keys.step();
+    CHECK (shown() == a);
+    load (w, b);
+    keys.step();
+    CHECK (shown() == Synth::Es3);
+    load (w, a);
+    keys.step();
+    CHECK (shown() == Synth::Es3);
+
+    // letras apertadas quase juntas; uma pausa longa recomeca
+    keys.down = { 'E' }; keys.step();
+    keys.down = { 'E', 'S', 'P' }; keys.step();
+    CHECK (shown() == a);
+    keys.down.clear(); keys.step();
+    w.click (Bar::Back);
+    keys.down = { 'E' }; keys.step(); keys.down.clear(); keys.step();
+    keys.now += 5.0;
+    keys.down = { 'S' }; keys.step(); keys.down.clear(); keys.step();
+    keys.down = { 'P' }; keys.step(); keys.down.clear(); keys.step();
+    CHECK (shown() == Synth::Es3);
+    w.panel().keyDown = nullptr;
+}

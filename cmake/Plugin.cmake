@@ -57,6 +57,8 @@ target_sources(ES3 PRIVATE
     src/ui/FilterDisc.h
     src/ui/Glyphs.cpp
     src/ui/Glyphs.h
+    src/ui/Faces.cpp
+    src/ui/Faces.h
     src/ui/Header.cpp
     src/ui/Header.h
     src/ui/Help.cpp
@@ -75,6 +77,8 @@ target_sources(ES3 PRIVATE
     src/ui/Tips.h
     src/ui/VectorRouter.cpp
     src/ui/VectorRouter.h
+    src/ui/Welcome.cpp
+    src/ui/Welcome.h
     src/standalone/AudioModes.cpp
     src/standalone/AudioModes.h
     src/standalone/AudioPage.cpp

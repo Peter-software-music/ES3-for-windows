@@ -13,12 +13,16 @@ class Header final : public juce::Component,
 public:
     Header (Services&, std::function<void()> onAdvanced);
 
-    void refresh (bool advancedOpen);                                   // chamada pelo relogio do painel
+    // Os dois botoes a mais que aparecem com um painel alternativo em uso: voltar e editar com o painel do ES3
+    enum class Extra { None, Shown, Editing };
+
+    void refresh (bool advancedOpen, Extra = Extra::None);                                   // chamada pelo relogio do painel
     void redraw() { backdrop.redraw(); repaint(); }                     // mudou a skin, a barra ou o idioma
     int tipAt (Point) const override;
     Rect tipArea (Point p) const override                               { const int b = buttonAt (p); return b >= 0 ? areaOf ((Button) b) : Rect(); }
 
-    enum Button { Bypass, Previous, Next, Menu, Name, Compare, Copy, Paste, Undo, Redo, Side, View, Advanced, kButtons };
+    enum Button { Bypass, Previous, Next, Menu, Name, Compare, Copy, Paste, Undo, Redo, Side, View, Advanced, Back, Edit, kButtons };
+    std::function<void (Button)> onExtra;                               // Back e Edit
     Rect areaOf (Button) const;                                         // vazia quando a barra em uso nao tem o botao
     void click (Button, int arrow = 0);                                 // arrow: 1 = seta de cima, -1 = seta de baixo (Side Chain e View)
     Rect arrowOf (Button, int arrow) const;
@@ -45,6 +49,7 @@ private:
         String name;
         bool modern = false, dark = false, english = false, bypassed = false, side = false, advanced = false, edited = false, comparing = false, canPaste = false, canUndo = false, canRedo = false;
         int size = 100;
+        Extra extra = Extra::None;
         bool operator== (const State&) const = default;
     };
     State now;
