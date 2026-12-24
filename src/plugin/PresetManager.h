@@ -4,6 +4,8 @@
 // Os presets de fabrica vem dentro do programa e sao gravados uma vez nessa pasta, como arquivos comuns: podem ser
 // editados, renomeados, movidos e apagados, e nada volta sozinho. Se a pasta nao puder ser gravada, o menu usa os de dentro.
 //
+// Sao duas colecoes, cada uma com a sua pasta: os exemplos de cada recurso e os sons para musica pop e dance.
+//
 // Um "soundbank" e uma pasta de presets. Exportado, vira um unico arquivo .es3bank; importado, volta a ser uma pasta.
 #pragma once
 
@@ -39,7 +41,8 @@ public:
 
     void rescan();
     const std::vector<Entry>& entries() const { return list; }           // na ordem do menu: e a ordem das setas
-    const Folder& factory() const             { return factoryRoot; }    // vazia se o usuario apagou, moveu ou renomeou tudo
+    static constexpr int kFactorySets = 2;
+    const Folder& factory (int set = 0) const { return factoryRoots[(size_t) set]; }     // vazia se o usuario apagou, moveu ou renomeou tudo
     const Folder& user() const                { return userRoot; }
     int currentIndex() const;                 // -1 se o som atual nao veio da lista
     juce::String currentName() const;         // no idioma atual
@@ -92,6 +95,8 @@ private:
     void start();                                                          // preset padrao ou som inicial
     const es3::Preset* originalOf (const juce::String& location) const;
     void scanFactory (const juce::File&, const juce::String& path, Folder&);
+    int setOf (size_t factoryPreset) const                                 { return factoryPreset < firstOfSet[1] ? 0 : 1; }
+    void startWith (es3::Preset, const juce::String& name, const juce::String& category, bool factory, const juce::String& location);
     void add (const ImportSource&, const ImportSource::Item&, const juce::String& folder, ImportSummary&);
     void addPresets (const juce::MemoryBlock&, const juce::String& what, const juce::String& folder, const juce::String& stem, bool isBank, ImportSummary&);
     void addPst (const juce::MemoryBlock&, const juce::String& what, const juce::String& folder, const juce::String& stem, ImportSummary&);
@@ -103,10 +108,12 @@ private:
     std::map<juce::String, juce::String> delivered() const;                // o que esta pasta ja recebeu: nome -> resumo do conteudo
 
     ES3Processor& processor;
-    std::vector<es3::Preset> factoryPresets;
-    std::map<juce::String, int> originals;                                 // "categoria/nome", nos dois idiomas -> posicao em factoryPresets
+    std::vector<es3::Preset> factoryPresets;                               // as duas colecoes, uma depois da outra
+    std::array<size_t, kFactorySets> firstOfSet {};
+    std::array<std::map<juce::String, int>, kFactorySets> originals;       // "categoria/nome", nos dois idiomas -> posicao em factoryPresets
     std::vector<Entry> list;
-    Folder factoryRoot, userRoot;
+    std::array<Folder, kFactorySets> factoryRoots;
+    Folder userRoot;
     struct BankFile { juce::File file; juce::Time time; juce::int64 size = 0; std::vector<es3::Preset> presets; };
     std::vector<BankFile> bankFiles;                                       // .es3bank ja lidos
 };

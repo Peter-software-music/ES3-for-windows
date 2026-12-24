@@ -207,6 +207,8 @@ void Voice::makeTargets (const Shared& s)
             oscTarget.width[i] = std::min (std::max (0.5f - 0.49f * w, 0.01f), 0.99f);
         }
     }
+    for (int l = 0; l < kNumLayers; ++l) oscTarget.layer[l] = s[P::LayerTriangle + l];
+    oscTarget.bright = s.classic;
     oscTarget.noiseColour = std::min (std::max (mod (Target::OscWaves) + mod (Target::Osc3Wave), -1.0f), 1.0f);
 
     // ------------------------------------------------------------------ triangulo de mistura
@@ -222,20 +224,22 @@ void Voice::makeTargets (const Shared& s)
     f.on = s.on (P::FltOn);
     f.series = s.on (P::FltSeries);
     f.fat = s.on (P::Flt2Fat);
+    f.classic = s.classic;
     f.mode1 = (Filter1Mode) s.integer (P::Flt1Mode);
     f.slope2 = s.integer (P::Flt2Slope);
     f.blend = std::min (std::max (s[P::FltBlend] + mod (Target::FltBlend), -1.0f), 1.0f);
     f.drive = s[P::FltDrive];
-    f.cut1 = s[P::Flt1Cut] + drift + mod (Target::Cutoff1) + mod (Target::Cut12) + mod (Target::Cut1Inv2);
-    f.cut2 = s[P::Flt2Cut] + drift + mod (Target::Cutoff2) + mod (Target::Cut12) - mod (Target::Cut1Inv2);
+    f.cut1 = s.cut[0] + drift + mod (Target::Cutoff1) + mod (Target::Cut12) + mod (Target::Cut1Inv2);
+    f.cut2 = s.cut[1] + drift + mod (Target::Cutoff2) + mod (Target::Cut12) - mod (Target::Cut1Inv2);
     f.res1 = clamp01 (s[P::Flt1Res] + mod (Target::Reso1));
     f.res2 = clamp01 (s[P::Flt2Res] + mod (Target::Reso2));
     f.fm = clamp01 (s[P::Flt2Fm] + mod (Target::LpfFm));
 
     // ------------------------------------------------------------------ estagio dinamico
     ampTarget.sine = clamp01 (s[P::SineLevel] + mod (Target::SineLev1));
-    const float gain = tuning::voiceGain * source[(size_t) Source::Env3] * std::min (std::max (1.0f + mod (Target::Amp), 0.0f), 4.0f);
-    const float pan = std::min (std::max (tuning::unisonPan * info.pan + mod (Target::Pan), -1.0f), 1.0f);
+    const float gain = tuning::voiceGain * source[(size_t) Source::Env3] * std::min (std::max (1.0f + mod (Target::Amp), 0.0f), 4.0f)
+                     * (1.0f - s[P::VelVolume] * (1.0f - velocity * velocity));
+    const float pan = std::min (std::max (tuning::unisonPan * info.pan + mod (Target::Pan) + s[P::VelPan] * (2.0f * velocity - 1.0f), -1.0f), 1.0f);
     ampTarget.left = gain * std::min (1.0f, 1.0f - pan);
     ampTarget.right = gain * std::min (1.0f, 1.0f + pan);
 }

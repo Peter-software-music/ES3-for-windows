@@ -91,8 +91,8 @@ String parameterText (int p)
     if (p >= P::CtrlA && p <= P::CtrlF)
         return say ("Controle MIDI ligado a esta letra, usada como fonte no Router. Clique, escolha Learn e mova um botão, fader ou roda do seu teclado.",
                     "MIDI controller assigned to this letter, a source in the Router. Click, choose Learn and move a knob, fader or wheel on your keyboard.");
-    if (p >= P::MacroDetune) return macro (p);
-    if (p >= P::Point0)
+    if (p >= P::MacroDetune && p <= P::MacroRelease) return macro (p);
+    if (p >= P::Point0 && p < P::point (es3::kMaxVectorPoints, 0))
         return say ("Tempo entre os dois pontos. Arraste para mudar, duplo clique para digitar. Shift + clique cria um ponto; Alt + clique apaga.",
                     "Time between the two points. Drag to change, double-click to type. Shift + click adds a point; Alt + click deletes it.");
     switch (p)
@@ -176,6 +176,15 @@ String parameterText (int p)
         case P::Transpose:     return say ("Desloca todas as notas recebidas, em semitons.", "Shifts every incoming note, in semitones.");
         case P::Aliasing:      return say ("Quanto dos sons \"dobrados\" dos osciladores digitais fica no timbre, também na senoide. 0%: o mais limpo possível. 30%: como nas ondas medidas do ES2. 50%: o padrão. Acima disso, mais áspero.",
                                            "How much of the digital oscillators' folded sound stays in the timbre, on the sine too. 0%: as clean as possible. 30%: as in the measured ES2 waves. 50%: the default. Above that, harsher.");
+        case P::Character:     return say ("Clássico: drive, ressonância, corte e agudos mais próximos do ES2. ES3 1.5.3: o som exato daquela versão, usado pelos presets e projetos antigos.",
+                                           "Classic: drive, resonance, cutoff and highs closer to the ES2. ES3 1.5.3: the exact sound of that version, used by older presets and projects.");
+        case P::VelVolume:     return say ("Quanto a força da tecla (o Velocity do piano roll) muda o volume da nota. Soma-se ao Vel da ENV 3. Trocar de preset não altera este ajuste.",
+                                           "How much key velocity (the piano roll's Velocity) changes the level of the note. Adds to Vel of ENV 3. Changing presets does not alter this setting.");
+        case P::VelPan:        return say ("Leva a nota para um lado conforme a força da tecla: fraca de um lado, forte do outro, 64 no centro. Trocar de preset não altera este ajuste.",
+                                           "Moves the note to one side according to key velocity: soft on one side, hard on the other, 64 in the centre. Changing presets does not alter this setting.");
+        case P::LayerTriangle: case P::LayerSaw: case P::LayerSquare: case P::LayerSub1: case P::LayerSub2:
+                               return say ("Soma mais uma onda ao oscilador 1: triângulo, serra, quadrada e quadradas uma e duas oitavas abaixo. Com todas em zero, ele toca só a própria onda.",
+                                           "Adds one more wave to oscillator 1: triangle, saw, square, and squares one and two octaves down. With all of them at zero, it plays only its own wave.");
         default: break;
     }
     return {};
@@ -240,7 +249,9 @@ Tip tipFor (int key)
         case tip::Panic:           return { say ("Silenciar tudo", "All notes off"), say ("Interrompe qualquer nota presa.", "Stops any stuck note.") };
         case tip::Presets:         return { say ("Pasta de presets", "Preset folder"), say ("Cada pasta que você criar ali vira uma aba do menu. O que mudar no Explorador muda no ES3.", "Every folder you create there becomes a tab in the menu. Changes in Explorer show up in ES3.") };
         case tip::Digiwaves:       return { "Digiwaves", say ("As ondas importadas ficam em uma pasta sua. As do ES2, se importadas, passam a ser as Digiwaves padrão.", "Imported waves live in a folder of yours. The ES2 ones, once imported, become the default Digiwaves.") };
-        case tip::BasicWaves:      return { say ("Ondas básicas", "Basic waves"), say ("Se você importar arquivos chamados sine, triangle, saw, square ou pulse, eles tomam o lugar das ondas básicas do ES3. Desligue para voltar às do ES3.", "If you import files called sine, triangle, saw, square or pulse, they take the place of ES3's basic waves. Turn it off to go back to ES3's.") };
+        case tip::OscWaves:        return { say ("Ondas dos osciladores", "Oscillator waves"), say ("De quem são a senoide, o triângulo, a serra, a quadrada e o pulso. Automático usa as do sintetizador de onde veio o preset. Cada opção aparece quando as ondas dele são importadas.", "Whose sine, triangle, saw, square and pulse play. Automatic uses those of the synthesizer the preset came from. Each option appears once its waves are imported.") };
+        case tip::SaveDefaults:    return { say ("Valores padrão", "Default values"), say ("Escolhe com que valores desta página cada ES3 novo, o Init e o duplo clique começam.", "Chooses which values of this page every new ES3, Init and a double-click start from.") };
+        case tip::FollowPreset:    return { "UI", say ("Deixa a aparência acompanhar o preset em uso, quando houver motivo.", "Lets the appearance follow the preset in use, when there is a reason to.") };
         case tip::Updates:         return { say ("Aviso de versão nova", "New version notice"), say ("Uma vez por dia, no máximo, o ES3 consulta a página do projeto no GitHub e avisa quando há uma versão nova. Nenhum dado seu é enviado.", "Once a day at most, ES3 asks the project page on GitHub and tells you when there is a new version. None of your data is sent.") };
         default: break;
     }

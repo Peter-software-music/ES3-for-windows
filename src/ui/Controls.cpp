@@ -71,7 +71,7 @@ void Control::paramMenu (int p, Rect area)
     auto& parameter = services.processor.param (p);
     m.addItem (1, String (s.name) + "  =  " + textOf (p), false);
     m.addSeparator();
-    m.addItem (2, say ("Restaurar valor padrão  (", "Reset to default  (") + parameter.text (s.def) + ")");
+    m.addItem (2, say ("Restaurar valor padrão  (", "Reset to default  (") + parameter.text (services.prefs.defaultOf (p)) + ")");
     if (s.kind != es3::ParamKind::Toggle) m.addItem (3, say ("Digitar valor…", "Type a value…"));
     m.addItem (4, say ("Copiar valor", "Copy value"));
     float pasted = 0.0f;
@@ -89,7 +89,7 @@ void Control::paramMenu (int p, Rect area)
     services.showMenu (m, menuOptions (area), [this, p, area, pasted, safe = juce::Component::SafePointer<Control> (this)] (int choice)
     {
         if (safe == nullptr) return;
-        if (choice == 2) setOnce (p, spec (p).def);
+        if (choice == 2) setOnce (p, services.prefs.defaultOf (p));
         if (choice == 3) typeValue (p, area);
         if (choice == 4) juce::SystemClipboard::copyTextToClipboard (textOf (p));
         if (choice == 5) setOnce (p, pasted);
@@ -204,7 +204,7 @@ void ParamControl::mouseUp (const juce::MouseEvent&)
 
 void ParamControl::mouseDoubleClick (const juce::MouseEvent& e)
 {
-    if (const int p = paramAt (at (e)); p >= 0 && ! e.mods.isPopupMenu()) setOnce (p, spec (p).def);
+    if (const int p = paramAt (at (e)); p >= 0 && ! e.mods.isPopupMenu()) setOnce (p, services.prefs.defaultOf (p));
 }
 
 void ParamControl::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWheelDetails& w)
@@ -349,8 +349,8 @@ void VSlider::mouseDoubleClick (const juce::MouseEvent& e)
     ParamControl::mouseDoubleClick (e);
     if (upper < 0) return;
     const ES3Processor::ChangeGroup together (services.processor, String (spec (param).name));
-    setOnce (param, spec (param).def);
-    setOnce (upper, spec (upper).def);
+    setOnce (param, services.prefs.defaultOf (param));
+    setOnce (upper, services.prefs.defaultOf (upper));
 }
 
 // ==================================================================== mostrador de onda
@@ -578,7 +578,7 @@ void PadControl::mouseDown (const juce::MouseEvent& e)
         {
             if (safe == nullptr) return;
             const auto box = Rect (44, 13).withCentre (area.getCentre());
-            if (choice == 2) { const ES3Processor::ChangeGroup together (services.processor, String (spec (px).name)); setOnce (px, spec (px).def); setOnce (py, spec (py).def); }
+            if (choice == 2) { const ES3Processor::ChangeGroup together (services.processor, String (spec (px).name)); setOnce (px, services.prefs.defaultOf (px)); setOnce (py, services.prefs.defaultOf (py)); }
             if (choice == 3) typeValue (px, box);
             if (choice == 4) typeValue (py, box);
         });
@@ -611,8 +611,8 @@ void PadControl::mouseUp (const juce::MouseEvent&)
 void PadControl::mouseDoubleClick (const juce::MouseEvent&)
 {
     const ES3Processor::ChangeGroup together (services.processor, String (spec (paramX()).name));
-    setOnce (paramX(), spec (paramX()).def);
-    setOnce (paramY(), spec (paramY()).def);
+    setOnce (paramX(), services.prefs.defaultOf (paramX()));
+    setOnce (paramY(), services.prefs.defaultOf (paramY()));
 }
 
 void PadControl::drawNode (Graphics& g, Point p) const

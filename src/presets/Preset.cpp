@@ -12,7 +12,7 @@ namespace es3
 namespace
 {
 constexpr const char* kHeader = "ES3 preset";
-constexpr int kFormat = 3;
+constexpr int kFormat = 4;
 
 std::string trimmed (const std::string& s)
 {
@@ -56,6 +56,7 @@ std::string writePreset (const Preset& p, bool onlyChanged)
     line ("name", p.name);
     if (! p.englishName.empty()) line ("name_en", p.englishName);
     line ("category", p.category);
+    if (! p.origin.empty())  line ("origin", p.origin);
     if (! p.author.empty())  line ("author", p.author);
     if (! p.comment.empty()) line ("comment", p.comment);
     if (! p.englishComment.empty()) line ("comment_en", p.englishComment);
@@ -99,6 +100,7 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
             finish();
             list.emplace_back();
             list.back().patch.useOldMix();
+            list.back().patch.useOldSound();
             format = 1;
             hasAliasing = false;
             continue;
@@ -122,12 +124,14 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
             float v = 1.0f;
             parse (value, v);
             format = (int) v;
+            if (format >= 4) for (int f : { P::Volume, P::Character }) p.patch[f] = spec (f).def;
             if (format >= 3)
                 for (int i = 0; i < kMaxVectorPoints; ++i)
                     for (int f : { P::point (i, P::PtMixX), P::point (i, P::PtMixY) }) p.patch[f] = spec (f).def;
         }
         else if (key == "name_en") p.englishName = value;
         else if (key == "category") p.category = value;
+        else if (key == "origin") p.origin = value;
         else if (key == "author") p.author = value;
         else if (key == "comment") p.comment = value;
         else if (key == "comment_en") p.englishComment = value;
@@ -141,7 +145,12 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
         {
             hasAliasing |= i == P::Aliasing;
             float v = 0.0f;
-            if (parse (value, v) || textToValue (i, value, v)) p.patch[i] = constrain (spec (i), v);
+            const bool plain = parse (value, v);
+            if (plain || textToValue (i, value, v))
+            {
+                if (! plain && format < 4 && spec (i).unit == Unit::CutNorm) v = classicCut (v);           // "800 Hz" na curva antiga
+                p.patch[i] = constrain (spec (i), v);
+            }
             else
             {
                 error = tr ("Valor inválido na linha ", "Invalid value in line ") + std::to_string (lineNumber) + ": " + line;

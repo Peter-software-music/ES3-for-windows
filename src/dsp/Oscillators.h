@@ -19,6 +19,8 @@ struct OscTargets
     float digi[kNumOscs] {};                    // posicao no banco de Digiwaves, a partir de 0
     float morph[kNumOscs] {};                   // 0 = transicao suave entre Digiwaves, 1 = transicao brusca
     float noiseColour = 0.0f;                   // -1 passa-baixas ("vermelho") .. 0 branco .. +1 passa-altas ("azul")
+    float layer[kNumLayers] {};                 // camadas do oscilador 1: triangulo, serra, quadrada e as duas oitavas abaixo
+    bool bright = false;                        // realce de agudos das ondas do ES3 (carater classico)
     float level[kNumOscs] {};                   // niveis ja com o triangulo de mistura
 };
 
@@ -31,7 +33,7 @@ struct WaveTables
 class OscillatorBank
 {
 public:
-    enum class Wave { Off, Digi, Triangle, Saw, Pulse, Sine, SyncSaw, SyncPulse, Ring, Noise };
+    enum class Wave { Off, Digi, Triangle, Saw, Pulse, Sine, SyncSaw, SyncPulse, Ring, Noise, Layers };
 
     // Interpreta o botao de forma de onda.
     static Wave waveFor (int osc, float waveParam);
@@ -71,6 +73,9 @@ private:
         float out = 0.0f;               // ultima amostra de saida
         bool jumped = false;            // a onda mudou de repente: a diferenca some em kDelay amostras
         float jump = 0.0f;
+        float body = 0.0f;              // graves da onda, para o realce de agudos
+        bool bodyFresh = true;
+        int cycle = 0;                  // camadas: ciclos contados de 4 em 4, para as oitavas abaixo
         int jumpLeft = 0;
         int basic = -1;                 // onda importada que substitui esta (BasicWave); -1 = nenhuma
         float share = 0.0f;             // parcela dela; diminui quando a largura do pulso se afasta da do arquivo
@@ -90,6 +95,9 @@ private:
     static void advanceSaw (Osc&, const BlepKernel&, double inc, int s, double t0, double t1);
     static void advancePulse (Osc&, const BlepKernel&, double inc, double width, int s, double t0, double t1);
     static void advanceTriangle (Osc&, const BlepKernel&, double inc, int s);
+    static void advanceLayers (Osc&, const BlepKernel&, const float* gains, double inc, int s);
+    float layersAt (const Osc&, double phase, const float* gains) const;
+    void brighten (Osc&, int index, float* out, int n) const;
     static void smoothJump (Osc&, float* out, int n);
     void setHighPass();
 
@@ -110,6 +118,7 @@ private:
     int mip[kNumOscs] {}, basicMip[kNumOscs] {};
     double steps[kNumOscs] { 64.0, 64.0, 64.0 };        // pontos da tabela curta da senoide (veja sineSteps)
     double stepSize[kNumOscs] { 1.0 / 64.0, 1.0 / 64.0, 1.0 / 64.0 };
+    float brightCoef = 0.0f;
     float noiseCoef = 0.0f;
     bool coloured = false;
     double fmOffset = 0.0;              // diferenca acumulada entre a fase modulada e a fase pura do oscilador 1

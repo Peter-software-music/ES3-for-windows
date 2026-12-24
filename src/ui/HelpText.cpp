@@ -3,6 +3,7 @@
 
 #include "ES3Assets.h"
 #include "Tips.h"
+#include "presets/Family.h"
 
 namespace ui
 {
@@ -288,7 +289,7 @@ HelpTopic presets()
     t.text ("Clique no nome do preset, na barra superior, para abrir o menu.", "Click the preset name, in the top bar, to open the menu.")
      .entry ("Próximo, Anterior", "Next, Previous", "Percorrem os presets na ordem do menu, como as setas da barra.", "Step through the presets in menu order, like the arrows of the bar.")
      .entry ("Copiar, Colar", "Copy, Paste", "Levam o som inteiro de um ES3 para outro.", "Take the whole sound from one ES3 to another.")
-     .entry ("Carregar", "Load", "Abre um arquivo .es3 ou um .pst salvo pelo ES2 no Logic. Também funciona arrastar o arquivo para a janela.", "Opens an .es3 file or a .pst saved by the ES2 in Logic. Dragging the file onto the window works too.")
+     .entry ("Carregar", "Load", "Abre um arquivo .es3 ou um .pst salvo no Logic. Também funciona arrastar o arquivo para a janela.", "Opens an .es3 file or a .pst saved in Logic. Dragging the file onto the window works too.")
      .entry ("Salvar", "Save", "Grava por cima do preset aberto. Se o som ainda não tem um arquivo, pergunta onde salvar.", "Overwrites the open preset. If the sound does not have a file yet, it asks where to save.")
      .entry ("Salvar como", "Save as", "Em .es3, em .pst para o Logic, ou como preset padrão: o som com que cada ES3 novo começa.", "As .es3, as .pst for Logic, or as the default preset: the sound every new ES3 starts with.")
      .entry ("Soundbanks", "Um soundbank é uma pasta de presets com um nome. Crie um, guarde sons nele e exporte tudo em um arquivo .es3bank para outra pessoa importar.",
@@ -298,11 +299,16 @@ HelpTopic presets()
      .entry ("Mostrar a pasta do usuário", "Show the user folder", "Abre a pasta Documentos > ES3 no Explorador de Arquivos.", "Opens the Documents > ES3 folder in File Explorer.")
      .entry ("Init", "Volta ao som inicial, simples, para começar do zero.", "Goes back to the simple initial sound, to start from scratch.");
     t.head ("Os arquivos", "The files")
-     .text ("Os presets são arquivos comuns, em Documentos > ES3 > Presets. O menu é um espelho dessa pasta: criar, renomear, mover ou apagar pastas e arquivos no Explorador muda o menu em cerca de dois segundos. Isso vale também para os presets de fábrica, que são seus para editar.",
-            "Presets are ordinary files, in Documents > ES3 > Presets. The menu mirrors that folder: creating, renaming, moving or deleting folders and files in Explorer changes the menu in about two seconds. This also applies to the factory presets, which are yours to edit.");
+     .text ("Os presets são arquivos comuns, em Documentos > ES3 > Presets. O menu é um espelho dessa pasta: criar, renomear, mover ou apagar pastas e arquivos no Explorador muda o menu em cerca de dois segundos. Isso vale também para as duas pastas de presets de fábrica, que são suas para editar: a primeira mostra cada recurso do ES3; Factory presets 2 traz sons para pop, eletropop, eurodance e trance.",
+            "Presets are ordinary files, in Documents > ES3 > Presets. The menu mirrors that folder: creating, renaming, moving or deleting folders and files in Explorer changes the menu in about two seconds. This also applies to the two factory preset folders, which are yours to edit: the first one shows each feature of ES3; Factory presets 2 has sounds for pop, electropop, eurodance and trance.");
     t.head ("Presets do ES2", "ES2 presets")
      .text ("O ES3 abre arquivos .pst que você salvou no seu Mac e converte o som para o mais próximo que consegue. Ele avisa quando algo não tem equivalente e grava um relatório em Documentos > ES3. No Mac, eles costumam ficar em Música > Audio Music Apps > Plug-In Settings > ES2.",
             "ES3 opens .pst files you saved on your Mac and converts the sound as closely as it can. It tells you when something has no equivalent and writes a report in Documents > ES3. On the Mac they are usually in Music > Audio Music Apps > Plug-In Settings > ES2.");
+    t.head ("Presets do ES1, ES M, ES P, ES E e EFM1", "ES1, ES M, ES P, ES E and EFM1 presets")
+     .text ("Os .pst desses sintetizadores também abrem, do mesmo jeito. A porcentagem estima quanto do comportamento de cada um o ES3 reproduz. Ela vem da comparação dos controles, um a um, com a documentação pública, não de medidas do som original.",
+            "The .pst files of these synthesizers open the same way. The percentage estimates how much of the behaviour of each one ES3 reproduces. It comes from comparing the controls, one by one, with the public documentation, not from measurements of the original sound.");
+    for (auto s : { es3::Synth::Es1, es3::Synth::EsM, es3::Synth::EsP, es3::Synth::EsE, es3::Synth::Efm1 })
+        t.t.items.push_back ({ HelpItem::Entry, es3::synthInfo (s).name, String (es3::familyLikeness (s)) + say ("% de semelhança estimada.", "% estimated similarity.") });
     return t.t;
 }
 
@@ -319,8 +325,11 @@ HelpTopic digiwaves()
              "WAV or AIFF with a single cycle of the wave. Drag the files, the folder or the ZIP onto the window, or use Advanced > Presets and Digiwaves.")
      .entry ("Ondas do ES2", "ES2 waves", "Se você gerou os arquivos das Digiwaves do seu ES2, o ES3 as reconhece pelos nomes. Elas passam a ser as Digiwaves padrão, e os presets .pst usam a onda certa.",
              "If you generated the files of your ES2 Digiwaves, ES3 recognises them by name. They become the default Digiwaves, and .pst presets use the right wave.")
-     .entry ("Ondas básicas", "Basic waves", "Arquivos chamados sine, triangle, saw, square ou pulse não entram na lista: eles tomam o lugar das ondas básicas do próprio ES3. A opção fica em Avançado > Presets e Digiwaves.",
-             "Files called sine, triangle, saw, square or pulse do not go into the list: they take the place of ES3's own basic waves. The option is in Advanced > Presets and Digiwaves.");
+     .entry ("Ondas básicas", "Basic waves", "Arquivos chamados sine, triangle, saw, square ou pulse não entram na lista: eles tomam o lugar das ondas básicas do próprio ES3. Em uma pasta com o nome ES1, ES M, ES P, ES E ou EFM1, valem para os presets daquele sintetizador. Quais tocam se escolhe em Avançado > Ondas dos osciladores.",
+             "Files called sine, triangle, saw, square or pulse do not go into the list: they take the place of ES3's own basic waves. In a folder called ES1, ES M, ES P, ES E or EFM1 they apply to the presets of that synthesizer. Which ones play is chosen in Advanced > Oscillator waves.");
+    t.head ("As ondas nativas", "The native waves")
+     .text ("As 100 ondas do ES3 também são arquivos, em Documentos > ES3 > Digiwaves > Digiwaves do ES3. Edite ou troque um deles, mantendo o nome, e a onda muda em todos os presets que a usam. Mover, renomear ou apagar muda a lista. Para voltar ao começo: Restaurar as Digiwaves nativas, no menu das Digiwaves.",
+            "The 100 ES3 waves are files too, in Documents > ES3 > Digiwaves > ES3 Digiwaves. Edit or replace one of them, keeping its name, and the wave changes in every preset that uses it. Moving, renaming or deleting changes the list. To start over: Restore the native Digiwaves, in the Digiwave menu.");
     t.head ("Os seus arquivos", "Your files")
      .text ("As ondas importadas ficam em Documentos > ES3 > Digiwaves, no seu computador, e não são enviadas a lugar nenhum. Importe apenas arquivos que você gerou ou que tem o direito de usar.",
             "Imported waves stay in Documents > ES3 > Digiwaves, on your computer, and are not sent anywhere. Import only files that you generated or have the right to use.");
@@ -330,16 +339,22 @@ HelpTopic digiwaves()
 HelpTopic advanced()
 {
     Topic t (say ("Avançado", "Advanced"));
-    t.text ("O botão Avançado, na barra superior, troca o painel pelos ajustes. Qualidade, Aliasing e transposição ficam salvos no projeto; o resto vale para todas as janelas do ES3 neste computador.",
-            "The Advanced button, in the top bar, switches the panel to the settings. Quality, Aliasing and transpose are saved with the project; the rest applies to every ES3 window on this computer.");
+    t.text ("O botão Avançado, na barra superior, troca o painel pelos ajustes. Qualidade, Aliasing, caráter, velocidade, camadas e transposição ficam salvos no projeto; o resto vale para todas as janelas do ES3 neste computador.",
+            "The Advanced button, in the top bar, switches the panel to the settings. Quality, Aliasing, character, velocity, layers and transpose are saved with the project; the rest applies to every ES3 window on this computer.");
     t.head ("Som", "Sound")
      .control (say ("Qualidade", "Quality"), tip::Quality)
      .control (say ("Exportar em HQ", "Export in HQ"), tip::HqOffline)
      .control ("Aliasing", P::Aliasing)
+     .control (say ("Caráter do som", "Sound character"), P::Character)
+     .control (say ("Ondas dos osciladores", "Oscillator waves"), tip::OscWaves)
+     .control (say ("Velocidade > volume", "Velocity > volume"), P::VelVolume)
+     .control (say ("Velocidade > panorama", "Velocity > pan"), P::VelPan)
+     .control (say ("Camadas do Osc 1", "Osc 1 layers"), P::LayerTriangle)
      .control (say ("Transposição", "Transpose"), P::Transpose)
      .control (say ("Vozes soando", "Voices sounding"), tip::Voices)
      .control (say ("Processador", "CPU"), tip::Load)
-     .control (say ("Silenciar tudo", "All notes off"), tip::Panic);
+     .control (say ("Silenciar tudo", "All notes off"), tip::Panic)
+     .control (say ("Salvar como padrão", "Save as default"), tip::SaveDefaults);
     t.head ("Aparência", "Appearance")
      .control ("Skin", tip::Skin)
      .control (say ("Barra superior", "Top bar"), tip::TopBar)
@@ -353,7 +368,6 @@ HelpTopic advanced()
     t.head ("Presets e Digiwaves", "Presets and Digiwaves")
      .control ("Presets", tip::Presets)
      .control ("Digiwaves", tip::Digiwaves)
-     .control (say ("Ondas básicas", "Basic waves"), tip::BasicWaves)
      .control (say ("Versão nova", "New version"), tip::Updates);
     return t.t;
 }
@@ -381,10 +395,10 @@ HelpTopic recipes()
 {
     Topic t (say ("Receitas", "Recipes"));
     t.text ("Comece sempre por Init, no menu de presets.", "Always start from Init, in the preset menu.")
-     .entry ("Baixo", "Bass", "Oscilador 1 em dente de serra e 2 em quadrada, uma oitava abaixo (-12 s). Cut 2 em 0.300 e um pouco de Drive. No Router, ENV2 em Cut 1+2 com intensidade 0.30; na ENV 2, D em 300 ms e S em zero. Modo mono.",
-             "Oscillator 1 on sawtooth and 2 on square, one octave down (-12 s). Cut 2 at 0.300 and a little Drive. In the Router, ENV2 to Cut 1+2 with depth 0.30; in ENV 2, D at 300 ms and S at zero. Mono mode.")
-     .entry ("Pad largo", "Wide pad", "Três dentes de serra, com o 2 em +8 cents e o 3 em -8 cents. Cut 2 em 0.600 e, no Router, um LFO2 lento em Cut 1+2 com intensidade 0.08. Na ENV 3, A em 800 ms e R em 1500 ms. Chorus com Intensity em 40%.",
-             "Three sawtooths, with 2 at +8 cents and 3 at -8 cents. Cut 2 at 0.600 and, in the Router, a slow LFO2 to Cut 1+2 with depth 0.08. In ENV 3, A at 800 ms and R at 1500 ms. Chorus with Intensity at 40%.")
+     .entry ("Baixo", "Bass", "Oscilador 1 em dente de serra e 2 em quadrada, uma oitava abaixo (-12 s). Cut 2 em 0.110 e um pouco de Drive. No Router, ENV2 em Cut 1+2 com intensidade 0.30; na ENV 2, D em 300 ms e S em zero. Modo mono.",
+             "Oscillator 1 on sawtooth and 2 on square, one octave down (-12 s). Cut 2 at 0.110 and a little Drive. In the Router, ENV2 to Cut 1+2 with depth 0.30; in ENV 2, D at 300 ms and S at zero. Mono mode.")
+     .entry ("Pad largo", "Wide pad", "Três dentes de serra, com o 2 em +8 cents e o 3 em -8 cents. Cut 2 em 0.390 e, no Router, um LFO2 lento em Cut 1+2 com intensidade 0.08. Na ENV 3, A em 800 ms e R em 1500 ms. Chorus com Intensity em 40%.",
+             "Three sawtooths, with 2 at +8 cents and 3 at -8 cents. Cut 2 at 0.390 and, in the Router, a slow LFO2 to Cut 1+2 with depth 0.08. In ENV 3, A at 800 ms and R at 1500 ms. Chorus with Intensity at 40%.")
      .entry ("Solo de sync", "Sync lead", "Triângulo no canto do oscilador 2, em serra com sync, +7 semitons. No Router, ENV1 em Pitch 2 com intensidade 0.60; na ENV 1, D em 600 ms. Modo legato e Glide em 60 ms.",
              "Triangle at the corner of oscillator 2, on synced saw, +7 semitones. In the Router, ENV1 to Pitch 2 with depth 0.60; in ENV 1, D at 600 ms. Legato mode and Glide at 60 ms.")
      .entry ("Sino em FM", "FM bell", "Triângulo no canto do oscilador 1, com a onda no meio do caminho entre a senoide e FM. Oscilador 2 em triângulo, +19 semitons: ele não é ouvido, só modula o 1. Na ENV 3, D em 2500 ms, S em zero e R em 1500 ms.",

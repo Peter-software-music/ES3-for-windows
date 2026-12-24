@@ -14,21 +14,20 @@ using namespace es3::test;
 
 namespace
 {
-const std::vector<Preset>& bank()
+std::vector<Preset> readBank (const char* file)
 {
-    static const auto list = []
-    {
-        std::ifstream in (ES3_FACTORY_BANK, std::ios::binary);
-        std::stringstream text;
-        text << in.rdbuf();
-        std::string error;
-        auto l = readPresets (text.str(), error);
-        INFO (error);
-        REQUIRE_FALSE (l.empty());
-        return l;
-    }();
-    return list;
+    std::ifstream in (file, std::ios::binary);
+    std::stringstream text;
+    text << in.rdbuf();
+    std::string error;
+    auto l = readPresets (text.str(), error);
+    INFO (error);
+    REQUIRE_FALSE (l.empty());
+    return l;
 }
+const std::vector<Preset>& bank()   { static const auto list = readBank (ES3_FACTORY_BANK); return list; }
+const std::vector<Preset>& second() { static const auto list = readBank (ES3_FACTORY_BANK_2); return list; }
+std::vector<Preset> both()          { auto all = bank(); all.insert (all.end(), second().begin(), second().end()); return all; }
 
 // desliga o recurso da categoria; o som tem de mudar
 Patch without (const Preset& p)
@@ -90,7 +89,7 @@ TEST_CASE ("Presets de fabrica: arquivo valido, nomes unicos e todas as categori
 
 TEST_CASE ("Presets de fabrica: soam sem estourar e terminam em silencio", "[presets][fabrica]")
 {
-    for (const auto& p : bank())
+    for (const auto& p : both())
     {
         INFO (p.name);
         Session s (p.patch, 44100.0);
@@ -113,7 +112,7 @@ TEST_CASE ("Presets de fabrica: soam sem estourar e terminam em silencio", "[pre
 
 TEST_CASE ("Presets de fabrica: controladores no extremo nao geram valores invalidos nem estouros", "[presets][fabrica]")
 {
-    for (const auto& p : bank())
+    for (const auto& p : both())
         for (const float bend : { -1.0f, 1.0f })
         {
             INFO (p.name << " bend " << bend);
@@ -154,4 +153,35 @@ TEST_CASE ("Presets de fabrica: cada um usa de verdade o recurso da sua categori
         }
         CHECK (difference > 0.02 * level);
     }
+}
+
+TEST_CASE ("Presets de fabrica 2: nomes proprios, sem repetir os da primeira colecao, e volumes parecidos", "[presets][fabrica]")
+{
+    std::set<std::string> names;
+    for (const auto& p : bank()) { names.insert (p.name); names.insert (p.englishName); }
+    std::map<std::string, int> categories;
+    std::vector<double> levels;
+    for (const auto& p : second())
+    {
+        INFO (p.name);
+        CHECK (names.insert (p.name).second);
+        CHECK ((p.englishName == p.name || names.insert (p.englishName).second));
+        CHECK_FALSE (p.comment.empty());
+        CHECK_FALSE (p.englishComment.empty());
+        CHECK (p.unknown.empty());
+        CHECK (p.patch.i (P::Character) == (int) SoundCharacter::Classic);
+        for (const auto& text : { p.name, p.comment, p.englishName, p.englishComment })
+            for (const char* other : { "Apple", "Logic", "ES2", "Virus", "Nord", "Sylenth", "JP-", "Roland", "Gaga", "Guetta", "Akon" }) CHECK_FALSE (contains (text, other));
+        ++categories[p.category];
+        Session s (p.patch, 44100.0);
+        s.engine.setTempo (125.0);
+        s.engine.noteOn (p.category == "Baixos" ? 36 : 60, 0.85f);
+        const auto a = s.render (p.category == "Pads" || p.category == "Impactos e subidas" ? 6.0 : 2.0);
+        double loudest = 0.0;
+        for (size_t i = 0; i + 4410 <= a.size(); i += 2205) loudest = std::max (loudest, rms (a.left, i, 4410));
+        CHECK (toDb (loudest) > -32.0);
+        CHECK (toDb (loudest) < -10.0);
+    }
+    CHECK (second().size() >= 40);
+    CHECK (categories.size() == 7);
 }

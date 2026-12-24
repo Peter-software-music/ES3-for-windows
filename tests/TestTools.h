@@ -23,6 +23,7 @@ struct Audio
 inline Patch plainPatch()
 {
     Patch p;
+    p.useOldSound();                    // sem os realces do carater classico, medidos em CharacterTests.cpp
     p.useOldMix();                      // o triangulo no canto do oscilador 1
     p[P::FltOn] = 0;
     p[P::Volume] = 0;

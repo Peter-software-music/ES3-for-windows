@@ -105,6 +105,8 @@ TEST_CASE ("Presets do usuario: salvar, listar, reabrir e recusar arquivo danifi
 TEST_CASE ("Presets de fabrica como arquivos: o que o usuario muda na pasta vale, e so volta se ele pedir", "[plugin][presets][fabrica]")
 {
     OwnFolder own;
+    constexpr int kSecond = 42, kAll = 83 + kSecond;                               // Factory presets 2 e uma pasta ao lado, tratada do mesmo jeito
+    const auto secondFolder = userfolder::presets().getChildFile ("Factory presets 2");
     const auto folder = userfolder::presets().getChildFile (utf8 ("Presets de fábrica do ES3"));
     auto files = [] (const File& f) { return f.getNumberOfChildFiles (File::findFiles, "*.es3") + [&] { int n = 0; for (const auto& s : f.findChildFiles (File::findDirectories, false)) n += s.getNumberOfChildFiles (File::findFiles, "*.es3"); return n; }(); };
     auto count = [] (const PresetManager& m) { int n = 0; for (const auto& e : m.entries()) n += e.original >= 0 ? 1 : 0; return n; };
@@ -113,13 +115,16 @@ TEST_CASE ("Presets de fabrica como arquivos: o que o usuario muda na pasta vale
     const auto before = titles (m.factory().folders);
     juce::StringArray names;
     for (const auto& e : m.entries()) names.add (e.name);
-    CHECK (count (m) == 83);
+    CHECK (count (m) == kAll);
     CHECK_FALSE (folder.exists());                                                 // so uma janela aberta grava arquivos
 
     int written = 0;
     REQUIRE (m.installFactory (false, &written).wasOk());
-    CHECK (written == 83);
+    CHECK (written == kAll);
     CHECK (files (folder) == 83);
+    CHECK (files (secondFolder) == kSecond);
+    CHECK (m.factory (1).title == "Factory presets 2");
+    CHECK (titles (m.factory (1).folders).contains (utf8 ("Impactos e subidas")));
     CHECK (titles (m.factory().folders) == before);                                // o menu continua igual: mesma ordem, mesmos nomes
     juce::StringArray now;
     for (const auto& e : m.entries()) { now.add (e.name); CHECK_FALSE (e.factory); CHECK (e.file.existsAsFile()); }
@@ -166,7 +171,7 @@ TEST_CASE ("Presets de fabrica como arquivos: o que o usuario muda na pasta vale
     CHECK_FALSE (renamed.exists());
     CHECK_FALSE (moved.exists());
     CHECK (edited.loadFileAsString().contains ("-17"));
-    CHECK (count (m) == 80);
+    CHECK (count (m) == kAll - 3);
     CHECK (titles (m.user().folders) == juce::StringArray ("Favoritos"));
     REQUIRE (open (m, "Meu nome"));
     CHECK (m.currentFile() == category.getChildFile ("Meu nome.es3"));
@@ -196,7 +201,7 @@ TEST_CASE ("Presets de fabrica como arquivos: o que o usuario muda na pasta vale
     written = 0;
     REQUIRE (m.installFactory (true, &written).wasOk());
     CHECK (written == 4);
-    CHECK (count (m) == 83);
+    CHECK (count (m) == kAll);
     CHECK (other.existsAsFile());
     CHECK (category.getChildFile ("Meu nome.es3").existsAsFile());
     CHECK_FALSE (edited.loadFileAsString().contains ("-17"));
@@ -207,7 +212,15 @@ TEST_CASE ("Presets de fabrica como arquivos: o que o usuario muda na pasta vale
     m.rescan();
     CHECK_FALSE (folder.exists());
     CHECK (m.factory().folders.empty());
+    CHECK (count (m) == kSecond);
+    secondFolder.deleteRecursively();
+    REQUIRE (m.installFactory().wasOk());
+    m.rescan();
+    CHECK_FALSE (secondFolder.exists());
     CHECK (count (m) == 0);
+    written = 0;
+    REQUIRE (m.installFactory (true, &written).wasOk());                           // Restaurar devolve as duas
+    CHECK (files (folder) + files (secondFolder) >= kAll - 2);
 }
 
 TEST_CASE ("Menu de presets: os de fabrica com as categorias, e cada pasta do usuario em sua propria aba", "[plugin][presets]")
@@ -619,14 +632,14 @@ TEST_CASE ("Ondas basicas importadas trocam as do ES3, ficam fora do menu e pode
 
     // desligada, a opcao devolve as ondas do ES3, e os arquivos voltam a ser Digiwaves comuns
     juce::SharedResourcePointer<Settings> settings;
-    settings->change ([] (Settings::Values& v) { v.basicWaves = false; });
+    settings->change ([] (Settings::Values& v) { v.waves = Settings::Waves::Es3; });
     library.rescan();
     deliverMessages();
     CHECK (library.basicWaves() == nullptr);
     CHECK (library.basicNames().size() == 2);
     CHECK (library.tree().folders[0].waves.size() == 3);
     CHECK (harmonicHeard (p, 2.0f) == 1);
-    settings->change ([] (Settings::Values& v) { v.basicWaves = true; });
+    settings->change ([] (Settings::Values& v) { v.waves = Settings::Waves::Automatic; });
     library.rescan();
     deliverMessages();
     CHECK (harmonicHeard (p, 2.0f) == 4);

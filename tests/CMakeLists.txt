@@ -17,15 +17,18 @@ add_executable(es3_core_tests
     EnvelopeLfoTests.cpp
     ModulationTests.cpp
     EffectsTests.cpp
+    CharacterTests.cpp
     QualityTests.cpp
     DigiwaveTests.cpp
     MacroTests.cpp
     PresetTests.cpp
+    FamilyTests.cpp
     FactoryTests.cpp)
 target_link_libraries(es3_core_tests PRIVATE es3_core Catch2::Catch2WithMain)
 target_compile_definitions(es3_core_tests PRIVATE 
     ES3_TEST_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
-    ES3_FACTORY_BANK="${PROJECT_SOURCE_DIR}/resources/presets/fabrica.es3bank")
+    ES3_FACTORY_BANK="${PROJECT_SOURCE_DIR}/resources/presets/fabrica.es3bank"
+    ES3_FACTORY_BANK_2="${PROJECT_SOURCE_DIR}/resources/presets/fabrica2.es3bank")
 es3_apply_flags(es3_core_tests)
 es3_add_test(motor es3_core_tests "~[fabrica]")
 es3_add_test(presets-de-fabrica es3_core_tests "[fabrica]")

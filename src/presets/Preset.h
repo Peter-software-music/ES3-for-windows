@@ -1,9 +1,10 @@
 // Presets do ES3 em texto puro (extensao .es3). Independente do JUCE, para ser testado isoladamente.
 //
 //   ES3 preset
-//   format = 3
+//   format = 4
 //   name = Nome do som
 //   category = Baixos
+//   origin = es1           (de qual sintetizador o som foi convertido; so aparece nesses)
 //   osc1_wave = 2.0
 //   ...
 //
@@ -11,6 +12,7 @@
 // Chaves desconhecidas (de uma versao futura, por exemplo) sao preservadas e gravadas de volta.
 // Arquivos da versao 1.0.0 nao tem a linha "format"; ao serem lidos, o ajuste de Aliasing passa para a escala nova.
 // Ate o formato 2 (versao 1.5.0), a posicao omitida no triangulo de mistura era o oscilador 1 sozinho; agora e o centro.
+// Ate o formato 3 (versao 1.5.3), sem as linhas "volume" e "sound_character" valem -3 dB e o som daquela versao.
 #pragma once
 
 #include <array>
@@ -36,6 +38,7 @@ struct Preset
 {
     std::string name, category, author, comment;
     std::string englishName, englishComment;                    // so nos presets de fabrica
+    std::string origin;                                         // SynthInfo::key do sintetizador de onde veio; vazio = feito no ES3
     Patch patch;
     std::array<DigiwaveRef, (size_t) kNumOscs> digiwaves;
     std::vector<std::pair<std::string, std::string>> unknown;

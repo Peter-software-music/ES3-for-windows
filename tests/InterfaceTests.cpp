@@ -202,7 +202,7 @@ es3::Patch everythingVisible()
 }
 
 bool isRouterParam (int p) { return p >= P::Router0 && p < P::Point0; }
-bool isAdvanced (int p) { return p == P::Aliasing || p == P::Transpose; }
+bool isAdvanced (int p) { return p == P::Aliasing || p == P::Transpose || p == P::Character || p == P::VelVolume || p == P::VelPan || (p >= P::LayerTriangle && p <= P::LayerSub2); }
 bool isController (int p) { return p >= P::CtrlA && p < P::CtrlA + es3::kNumCtrlSlots; }
 
 const Rect kRnd { 314, 257, 218, 19 }, kPages { 648, 274, 52, 50 }, kStripModes { 0, 484, 66, 30 };
@@ -248,7 +248,8 @@ TEST_CASE ("Todos os parametros podem ser alterados com o mouse", "[interface]")
     w.panel().setRouterPage (true);
     sweep (0, 277, 599, 361, 4);
     w.panel().setAdvancedVisible (true);
-    sweep (24, 180, 340, 246, 4);
+    sweep (24, 174, 340, 236, 4);
+    sweep (24, 304, 340, 370, 4);
     w.panel().setAdvancedVisible (false);
 
     for (int i = 0; i < es3::kMaxVectorPoints; ++i)                                      // triangulo e quadrado editam o ponto selecionado
@@ -1131,7 +1132,7 @@ TEST_CASE ("Menu de presets: os itens na ordem combinada, as abas do usuario e a
     juce::StringArray top;
     for (const auto& i : menu) if (i.depth == 0) top.add (i.text);
     CHECK (top == expected ({ "Próximo", "Anterior", "Copiar", "Colar", "Carregar…", "Salvar", "Salvar como", "Soundbanks", "Importar", "Mostrar a pasta do usuário", "Init", "Tamanho da janela",
-                              "Colecao do forum", "Solto", "Presets de fábrica do ES3", "Sobre", "Ajuda" }));
+                              "Colecao do forum", "Solto", "Presets de fábrica do ES3", "Factory presets 2", "Sobre", "Ajuda" }));
     CHECK (inside ("Salvar como") == expected ({ ".es3…", ".pst (Logic)…", "Preset padrão" }));
     const auto banks = expected ({ "Importar soundbank…", "Criar soundbank…", "Guardar o som atual em", "Exportar" });
     CHECK (inside ("Soundbanks") == banks);
@@ -1284,7 +1285,7 @@ TEST_CASE ("Digiwaves pelo menu do mostrador: importar a pasta, escolher uma ond
     const auto pst = put (own.outside.getChildFile ("Som.pst"), pstWithWave (37));
     w.panel().filesDropped ({ pst.getFullPathName() }, 0, 0);
     deliverMessages();
-    CHECK (w.messages.contains ("Preset do ES2 convertido"));
+    CHECK (w.messages.contains ("Preset convertido"));
     w.dialog().close();
     pick ("");
     CHECK (menu[0].text.contains (utf8 (es3::es2DigiwaveNames()[37])));
@@ -1326,7 +1327,7 @@ TEST_CASE ("Arquivos arrastados para a janela: .es3, .pst, pastas, ZIPs e ondas"
     drop (clean);
     CHECK (w.value (P::Volume) == Approx (-13)); CHECK (w.messages.isEmpty());
     drop (put (own.outside.getChildFile ("Pasta/Com Digiwave.pst"), pstWithWave (12, -14.0f)));
-    CHECK (w.value (P::Volume) == Approx (-14)); CHECK (w.messages.contains ("Preset do ES2 convertido"));
+    CHECK (w.value (P::Volume) == Approx (-14)); CHECK (w.messages.contains ("Preset convertido"));
 
     // uma pasta com presets e ondas juntos: cada um vai para o seu lugar
     putEs2Set (own.outside.getChildFile ("Pasta/Ondas"));
@@ -1544,10 +1545,13 @@ TEST_CASE ("Pagina avancada: todas as opcoes fazem alguma coisa e ficam gravadas
         w.messages.clear();
         w.shown = File();
         w.suggested = File();
+        const bool available = ! option.enabled || option.enabled();
+        const auto settingsBefore = keep.settings->get();
         w.click (option.area.getCentre());
         w.panel().refreshNow();
+        if (! available) { CHECK (keep.settings->get() == settingsBefore); CHECK_FALSE (w.dialog().isOpen()); continue; }
         if (option.lit) { CHECK (option.lit() == (option.isLight ? ! before : true)); }
-        else CHECK ((w.shown != File() || w.suggested != File() || option.tipKey == ui::tip::Panic));
+        else CHECK ((w.shown != File() || w.suggested != File() || option.tipKey == ui::tip::Panic || option.tipKey == ui::tip::SaveDefaults));
         if (w.dialog().isOpen()) w.dialog().close();
     }
     CHECK (keys.count (ui::tip::Quality) == 1);
@@ -1561,11 +1565,11 @@ TEST_CASE ("Pagina avancada: todas as opcoes fazem alguma coisa e ficam gravadas
     CHECK (saved.scale == Approx (3.0f));
     CHECK (w.processor.quality() == es3::Quality::HQ);
 
-    w.drag ({ 180, 191 }, { 32, 191 });                                                                 // o trilho do Aliasing
+    w.drag ({ 180, 182 }, { 32, 182 });                                                                 // o trilho do Aliasing
     CHECK (w.value (P::Aliasing) == Approx (0).margin (0.001));
-    w.click ({ 328, 191 });
+    w.click ({ 328, 182 });
     CHECK (w.value (P::Aliasing) == Approx (1).margin (0.001));
-    w.doubleClick ({ 180, 191 });
+    w.doubleClick ({ 180, 182 });
     CHECK (w.value (P::Aliasing) == Approx (0.5f));
 }
 

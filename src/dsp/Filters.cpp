@@ -20,8 +20,19 @@ float FilterSection::openTop (float cut, float resonance, float invRate)
     return cut + 3.3f * over * over * calm * calm * amount;
 }
 
-FilterSection::Values FilterSection::convert (const FilterTargets& t, float invRate)
+// Carater classico: com o corte no fim do curso, a ressonancia realca de 10 a 20 kHz, em vez de formar um pico que ninguem
+// ouve no limite da taxa. Para isso, ela traz o corte ate um terco de oitava para baixo.
+static ES3_INLINE float rise (float x, float from, float to) { const float t = clamp01 ((x - from) / (to - from)); return t * t * (3.0f - 2.0f * t); }
+
+float FilterSection::classicTop (float cut, float resonance)
 {
+    return std::min (cut, 1.0f) - 0.034f * rise (cut, 0.80f, 1.0f) * rise (resonance, 0.0f, 0.6f) + std::max (cut - 1.0f, 0.0f);
+}
+
+FilterSection::Values FilterSection::convert (const FilterTargets& wanted, float invRate)
+{
+    FilterTargets t = wanted;
+    if (t.classic) { t.cut1 = classicTop (t.cut1, t.res1); t.cut2 = classicTop (t.cut2, t.res2); }
     // os cortes passam pela mesma conta usada em cada amostra quando ha FM
     float g[4] {};
     const float cut2 = openTop (t.cut2, t.res2, invRate), cuts[4] { openTop (t.cut1, t.res1, invRate), cut2, 0.0f, 0.0f };
@@ -33,9 +44,17 @@ FilterSection::Values FilterSection::convert (const FilterTargets& t, float invR
     v[G2] = g[1];
     v[K2] = Filter2::feedback (t.res2);
     v[Blend] = t.blend;
-    v[Drive] = Overdrive::gain (t.drive);
-    v[Saturated] = Overdrive::saturated (t.drive);
-    v[Clean] = Overdrive::clean (t.drive);
+    v[Drive] = t.classic ? Overdrive::classicGain (t.drive) : Overdrive::gain (t.drive);
+    v[Saturated] = t.classic ? Overdrive::classicSaturated (t.drive) : Overdrive::saturated (t.drive);
+    v[Clean] = t.classic ? Overdrive::classicClean (t.drive) : Overdrive::clean (t.drive);
+    if (t.classic)
+    {
+        auto error = [] (float cut, float res) { const float over = clamp01 ((res - 0.74f) * (1.0f / 0.26f)); return 0.55f * over * over * rise (cut, 0.80f, 0.97f); };
+        auto air = [] (float tangent) { return 0.6f / (1.0f + 4.0f * tangent * tangent); };
+        v[Hard] = Overdrive::classicHard (t.drive);
+        v[Error1] = error (wanted.cut1, t.res1); v[Air1] = air (g[0]);
+        v[Error2] = error (wanted.cut2, t.res2); v[Air2] = air (g[1]);
+    }
     v[Cut2] = cut2;
     v[Fm] = t.fm;
     v[Input] = t.fat ? 1.0f + v[K2] : 1.0f + Filter2::kMinFeedback;         // "Fat" devolve os graves perdidos
@@ -55,7 +74,13 @@ void FilterSection::settle (float x)
 {
     if (! mode.on) return;
     const float kick1 = state[0], kick2 = state[2];                         // o impulso do Flt Reset continua valendo
-    auto overdrive = [this] (float v) { return 2.0f * std::tanh (0.5f * goal[Drive] * v) * goal[Saturated] + goal[Clean] * v; };
+    auto overdrive = [this] (float v)
+    {
+        const float x = goal[Drive] * v;
+        float knee[4];
+        Overdrive::knee (F4 (x)).store (knee);
+        return lerp (2.0f * std::tanh (0.5f * x), knee[0], goal[Hard]) * goal[Saturated] + goal[Clean] * v;
+    };
     const float around1 = mode.series ? std::max (goal[Blend], 0.0f) : 0.0f, around2 = mode.series ? std::max (-goal[Blend], 0.0f) : 1.0f;
     const float first = lerp (x, overdrive (x), around2);
     const bool passes = mode.mode1 != Filter1Mode::Hi && mode.mode1 != Filter1Mode::BP;     // com a entrada parada, estes dao zero
@@ -84,11 +109,16 @@ void FilterSection::process (FilterSection* const* voices, int count, int n, flo
         // quatro vozes por vez, enquanto as chaves forem as mesmas
         int j = i + 1;
         while (j < count && j - i < 4 && voices[i]->sameSwitches (*voices[j])) ++j;
-        if (voices[i]->mode.on) processGroup (voices + i, j - i, n, x + i, sine + i);
+        if (voices[i]->mode.on)
+        {
+            if (voices[i]->mode.classic) processGroup<true> (voices + i, j - i, n, x + i, sine + i);
+            else processGroup<false> (voices + i, j - i, n, x + i, sine + i);
+        }
         i = j;
     }
 }
 
+template <bool classic>
 void FilterSection::processGroup (FilterSection* const* voices, int count, int n, float* const* x, const float* const* sine)
 {
     static const float silence[2 * kMaxTick] {};
@@ -122,7 +152,13 @@ void FilterSection::processGroup (FilterSection* const* voices, int count, int n
     const F4 useFm = gather ([] (const FilterSection& f) { return f.fmActive ? 1.0f : 0.0f; });
     const F4 invRate = gather ([] (const FilterSection& f) { return f.invRate; });
 
-    auto overdrive = [&now] (F4 v) { return Overdrive::saturate (now[Drive] * v) * now[Saturated] + now[Clean] * v; };
+    auto overdrive = [&now] (F4 v)
+    {
+        const F4 x = now[Drive] * v;
+        F4 y = Overdrive::saturate (x);
+        if constexpr (classic) y += now[Hard] * (Overdrive::knee (x) - y);
+        return y * now[Saturated] + now[Clean] * v;
+    };
     auto read = [] (const float* const* from, int i, F4 (&to)[4])
     {
         for (size_t v = 0; v < 4; ++v) to[v] = F4::load (from[v] + i);
@@ -158,21 +194,22 @@ void FilterSection::processGroup (FilterSection* const* voices, int count, int n
             if (fm)      // a senoide pura do oscilador 1 desloca o corte do filtro 2 em ate +-5 oitavas
                 g2 = whereAbove (useFm, 0.5f, warp (now[Cut2] + F4 (0.5f) * now[Fm] * sn[s], invRate, F4 (0.47f)), g2);
 
+            const FilterCharacter c1 { now[Error1], now[Air1] }, c2 { now[Error2], now[Air2] };
             const F4 dry = in[s], blend = now[Blend];
             if (mode.series)
             {
                 // Um overdrive entre os filtros. Blend positivo contorna o filtro 1; negativo acrescenta um overdrive
                 // antes do filtro 1 e contorna o filtro 2.
                 const F4 around1 = upper (blend, 0.0f), around2 = upper (F4() - blend, 0.0f);
-                const F4 a = f1.process (dry + around2 * (overdrive (dry) - dry), now[G1], now[K1], mode.mode1);
-                const F4 b = f2.process (overdrive (a + around1 * (dry - a)), g2, now[K2], now[Input], mode.slope2);
+                const F4 a = f1.process<classic> (dry + around2 * (overdrive (dry) - dry), now[G1], now[K1], mode.mode1, c1);
+                const F4 b = f2.process<classic> (overdrive (a + around1 * (dry - a)), g2, now[K2], now[Input], mode.slope2, c2);
                 in[s] = b + around2 * (a - b);
             }
             else
             {
                 const F4 d = overdrive (dry);
-                const F4 a = f1.process (d, now[G1], now[K1], mode.mode1);
-                const F4 b = f2.process (d, g2, now[K2], now[Input], mode.slope2);
+                const F4 a = f1.process<classic> (d, now[G1], now[K1], mode.mode1, c1);
+                const F4 b = f2.process<classic> (d, g2, now[K2], now[Input], mode.slope2, c2);
                 // -1 = so filtro 1, +1 = so filtro 2; no meio, os dois com ganho 1 (e o que iguala o volume dos presets reais)
                 in[s] = a * lower (F4 (1.0f) - blend, 1.0f) + b * lower (F4 (1.0f) + blend, 1.0f);
             }

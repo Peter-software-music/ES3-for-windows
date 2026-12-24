@@ -497,7 +497,8 @@ void RouterPage::showIntensity (int p)
 void RouterPage::mouseDown (const juce::MouseEvent& e)
 {
     const auto pos = at (e);
-    const int p = paramAt (pos);
+    const int p = paramAt (pos), touched = (int) std::floor ((pos.x - 6.0f) / kColumn);
+    if (touched >= 0 && touched < es3::kNumRouters && touched != selected) { selected = touched; repaint(); }
     both = false;
     if (p < 0) return;
     if (! e.mods.isPopupMenu())
@@ -597,6 +598,11 @@ void RouterPage::draw (Graphics& g)
         };
         handle (ya, -1.0f);
         if (hasVia) handle (yb, 1.0f);
+        if (i == selected)                                                       // a ligacao em uso fica um pouco mais clara
+        {
+            g.setColour (juce::Colours::white.withAlpha (darkSkin() ? 0.07f : 0.16f));
+            g.fillRect (px (Rect (columnX (i) - 1.0f, kRowTop - 2.0f, kColumn - 0.5f, 78.0f)));
+        }
     }
 }
 

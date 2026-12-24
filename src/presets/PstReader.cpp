@@ -1,7 +1,7 @@
 #include "PstReader.h"
 
 #include "../params/Language.h"
-#include "Es2Import.h"
+#include "Family.h"
 
 #include <algorithm>
 #include <cmath>
@@ -90,15 +90,23 @@ bool readPst (const std::uint8_t* d, size_t size, PstFile& out, std::string& err
 std::string describePst (const PstFile& f, const std::string& fileName)
 {
     char b[160];
+    const auto synth = synthFromPlugin (f.pluginId);
+    const std::string known = synth == Synth::Count ? "" : std::string (" (") + synthInfo (synth).name + ")";
+    auto nameOf = [synth] (size_t i)
+    {
+        if (synth == Synth::Es2) return "  " + es2ParameterName ((int) i - 1);
+        for (const auto& c : familyControls (synth == Synth::Count ? Synth::Es3 : synth)) if (c.position == (int) i) return std::string ("  ") + c.name;
+        return std::string();
+    };
     std::string s = std::string (tr ("Conteúdo do preset .pst, lido pelo ES3\nArquivo: ", "Contents of the .pst preset, as read by ES3\nFile: ")) + fileName + "\n";
     std::snprintf (b, sizeof b, tr ("Identificador do plug-in: %u%s\nVersão do recipiente: %u\nParâmetros: %zu\n\n", "Plug-in identifier: %u%s\nContainer version: %u\nParameters: %zu\n\n"),
-                   f.pluginId, f.pluginId == kEs2PluginId ? " (ES2)" : "", f.version, f.values.size());
+                   f.pluginId, known.c_str(), f.version, f.values.size());
     s += b;
     for (size_t i = 0; i < f.values.size(); ++i)
     {
         std::snprintf (b, sizeof b, "%4zu  %-14.9g", i, (double) f.values[i]);
         s += b;
-        s += (f.pluginId == kEs2PluginId ? "  " + es2ParameterName ((int) i - 1) : std::string()) + "\n";
+        s += nameOf (i) + "\n";
     }
     if (! f.points.empty()) s += tr ("\nPontos do envelope vetorial (X, Y, Pad X, Pad Y, tempo em ms)\n", "\nVector envelope points (X, Y, Pad X, Pad Y, time in ms)\n");
     for (size_t i = 0; i < f.points.size(); ++i)

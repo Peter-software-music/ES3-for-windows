@@ -21,7 +21,8 @@ const char* groupName (es3::Group g)
     return "Other";
 }
 
-constexpr int kStateVersion = 3;       // 1 = versao 1.0.0: escala antiga do Aliasing, so Digiwaves nativas; 2 = ate a 1.5.0: outro padrao da mistura
+constexpr int kStateVersion = 4;       // 1 = versao 1.0.0: escala antiga do Aliasing, so Digiwaves nativas; 2 = ate a 1.5.0: outro padrao da mistura;
+                                       // 3 = ate a 1.5.3: Volume em -3 dB e o carater de som daquela versao
 }
 
 ES3Processor::ES3Processor()
@@ -62,6 +63,7 @@ ES3Processor::ES3Processor()
         };
     }
     chosenQuality = settings->get().quality;
+    for (int i : { es3::P::VelVolume, es3::P::VelPan }) param (i).setFromUi (settings->get().defaultOf (i));
     banks.publish (library->basicWaves());
     presetManager = std::make_unique<PresetManager> (*this);
     library->addChangeListener (this);
@@ -198,7 +200,13 @@ void ES3Processor::handleMidi (const juce::uint8* d, int size)
 juce::AudioProcessorEditor* ES3Processor::createEditor() { return new ES3Editor (*this); }
 
 ES3Processor::PresetInfo ES3Processor::presetInfo() const      { const juce::ScopedLock l (infoLock); return currentPreset; }
-void ES3Processor::setPresetInfo (PresetInfo p)                { const juce::ScopedLock l (infoLock); currentPreset = std::move (p); }
+void ES3Processor::setPresetInfo (PresetInfo p)
+{
+    const auto synth = p.synth();
+    { const juce::ScopedLock l (infoLock); currentPreset = std::move (p); }
+    const juce::ScopedLock l (waveLock);                       // as ondas basicas podem ser as do sintetizador de onde o preset veio
+    banks.publish (library->basicWaves (synth));
+}
 ES3Processor::UiState ES3Processor::uiState() const            { const juce::ScopedLock l (infoLock); return ui; }
 void ES3Processor::setUiState (UiState s)                      { const juce::ScopedLock l (infoLock); ui = s; }
 
@@ -249,6 +257,7 @@ int ES3Processor::assignDigiwave (int osc, const es3::DigiwaveRef& ref, int numb
     {
         const auto& names = es3::digiwaveNames();
         for (int i = 0; i < es3::kNumDigiwaves; ++i) if (names[(size_t) i] == ref.wave) slot.number = i + 1;
+        tables = library->nativeTables();
     }
     else if (auto found = library->find (ref); found.tables != nullptr)
     {
@@ -327,7 +336,7 @@ void ES3Processor::updateDigiwaves()
 {
     {
         const juce::ScopedLock l (waveLock);
-        banks.publish (library->basicWaves());
+        banks.publish (library->basicWaves (presetInfo().synth()));
     }
     const auto patch = getPatch();
     Waves waves;
@@ -489,6 +498,7 @@ ES3Processor::Sound ES3Processor::read (const juce::XmlElement& xml, int version
 {
     Sound s;        // parametros ausentes no projeto salvo ficam no valor padrao (o da epoca dele)
     if (version < 3) s.patch.useOldMix();
+    if (version < 4) s.patch.useOldSound();
     if (const auto* params = xml.getChildByName ("params"))
         for (int i = 0; i < es3::kNumParams; ++i)
             if (params->hasAttribute (juce::String (es3::spec (i).id)))
@@ -525,6 +535,7 @@ void ES3Processor::getStateInformation (juce::MemoryBlock& dest)
     p->setAttribute ("author", preset.author);
     p->setAttribute ("comment", preset.comment);
     p->setAttribute ("location", preset.location);
+    p->setAttribute ("origin", preset.origin);
     for (const auto& [key, value] : preset.unknown)
     {
         auto* e = p->createNewChildElement ("extra");
@@ -557,6 +568,7 @@ void ES3Processor::setStateInformation (const void* data, int size)
         preset.factory = e->getBoolAttribute ("factory");
         preset.author = e->getStringAttribute ("author");
         preset.comment = e->getStringAttribute ("comment");
+        preset.origin = e->getStringAttribute ("origin");
         preset.location = e->getStringAttribute ("location", preset.factory ? preset.name : juce::String());
         for (const auto* extra : e->getChildWithTagNameIterator ("extra"))
             preset.unknown.emplace_back (extra->getStringAttribute ("key").toStdString(), extra->getStringAttribute ("value").toStdString());

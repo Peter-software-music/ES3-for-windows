@@ -16,6 +16,7 @@ constexpr int kMaxVectorPoints = 16;
 constexpr int kNumCtrlSlots = 6;
 constexpr int kNumDigiwaves = 100;
 constexpr int kMaxVoices = 32;
+constexpr int kNumLayers = 5;
 
 enum class ParamKind { Float, Int, Choice, Toggle };
 
@@ -25,7 +26,8 @@ enum class Unit
     None, Percent, Bipolar, Cents, Semitones, Milliseconds, Decibels, CutNorm,
     LfoRate, Lfo2Rate, LfoEg, SustainTime, Osc1Wave, Osc2Wave, Osc3Wave, Digiwave,
     BendDown, Intensity, LoopRate, LoopCount, TimeScale, Coordinate, CtrlNumber, Voices, Blend,
-    Distortion, Tone, FxSpeed, Macro
+    Distortion, Tone, FxSpeed, Macro,
+    Hundredths, Thousandths, GlideTime          // 0.00 a 1.00, 0.000 a 1.000 e milissegundos com uma casa ate 99
 };
 
 // Grupos usados pelo sorteio de sons (RND) e pela organizacao no host.
@@ -89,6 +91,10 @@ enum Index : int
     // macros (Macros.h)
     MacroDetune = Point0 + kMaxVectorPoints * kPointFields,
     MacroWave, MacroCutoff, MacroReso, MacroMod, MacroAttack, MacroDecay, MacroSustain, MacroRelease,
+
+    // 1.5.4: carater do som, resposta a velocidade e camadas do oscilador 1 (docs/OSCILADORES.md)
+    Character, VelVolume, VelPan,
+    LayerTriangle, LayerSaw, LayerSquare, LayerSub1, LayerSub2,
     Count
 };
 
@@ -102,6 +108,7 @@ constexpr int kNumParams = P::Count;
 
 // ---------------------------------------------------------------- enumeracoes usadas pelo motor
 enum class KeyMode { Poly, Mono, Legato };
+enum class SoundCharacter { Classic, Version153 };          // o segundo e o som das versoes ate a 1.5.3
 enum class OscStart { Free, Soft, Hard };
 enum class Filter1Mode { Lo, Hi, Peak, BR, BP };
 enum class Env1Mode { Poly, Mono, Retrig };
@@ -189,6 +196,8 @@ float fxSpeedPosition (float hz);
 float pitchModCents (float intensity);      // tabela oficial do manual (0..1 -> 0..3600 cents, com sinal)
 float scaledTargetFactor (float mod);       // +1 = x10, -1 = x0,04
 double cutoffHz (float cutNorm);            // 0..1 -> 20..20480 Hz (10 oitavas)
+float classicCut (float knob);              // posicao do botao Cut no carater classico -> cutNorm (0,400 -> 0,608)
+float classicKnob (float cutNorm);          // o contrario
 
 const char* ccName (int cc);                // nome curto do controlador MIDI, no estilo do painel
 
@@ -198,6 +207,7 @@ struct Patch
     std::array<float, (size_t) kNumParams> v {};
 
     Patch();   // valores padrao
+    void useOldSound(); // ate a versao 1.5.3: volume inicial de -3 dB e o carater daquela versao
     void useOldMix();   // ate a versao 1.5.0, o padrao do triangulo de mistura era o oscilador 1 sozinho
     float operator[] (int i) const { return v[(size_t) i]; }
     float& operator[] (int i)      { return v[(size_t) i]; }

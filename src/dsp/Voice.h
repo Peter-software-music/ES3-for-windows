@@ -47,6 +47,8 @@ struct Shared
     bool globalEnv1 = false;                             // ENV 1 nos modos Mono e Retrig
     double bend = 0.0;                                   // semitons
     double lfo1Hz = 0.0;
+    bool classic = true;                                 // carater do som (SoundCharacter)
+    float cut[2] { 1.0f, 1.0f };                         // botoes Cut ja em cutNorm
     float analogCut = 0.0f;                              // desvio maximo do corte dos filtros pelo botao Analog
     OscillatorBank::Wave waves[kNumOscs] {};
     BlepKernel kernel;

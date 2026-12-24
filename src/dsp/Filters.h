@@ -18,6 +18,27 @@ struct Overdrive
     static float gain (float drive)         { return fastExp2 (drive * kOctaves); }
     static float saturated (float drive)    { return 1.0f - kClean * drive; }
     static float clean (float drive)        { return kClean * drive * gain (drive); }
+
+    // Carater classico: satura mais e aumenta menos o volume. O joelho mais duro da harmonicos impares que diminuem devagar
+    // (3o, 5o, 7o...), como nas gravacoes do ES2, em vez de quase so o terceiro. O teto e a inclinacao sao os mesmos.
+    static constexpr float kClassicOctaves = 3.4f, kKnee = 2.25f;
+    static ES3_INLINE F4 knee (F4 x)
+    {
+        const F4 u = lower (upper (x * F4 (1.0f / kKnee), -1.0f), 1.0f), u2 = u * u, u4 = u2 * u2;
+        return F4 (kKnee) * u * (F4 (1.0f) - u4 * u4 * F4 (1.0f / 9.0f));
+    }
+    static float classicGain (float drive)      { return fastExp2 (drive * (1.35f - 0.35f * drive) * kClassicOctaves); }
+    static float classicSaturated (float drive) { const float u = (1.0f - drive) * (1.0f - drive); return 0.48f + 0.52f * u * u; }
+    static float classicClean (float drive)     { return 0.45f * drive; }
+    static float classicHard (float drive)      { return std::min (1.0f, 3.0f * drive); }
+};
+
+// O filtro do carater classico perto do limite da taxa. "error" move o corte com o proprio sinal: e o que faz surgir
+// frequencias estranhas com a ressonancia alta e o corte todo aberto. "air" deixa passar um pouco mais de agudos.
+struct FilterCharacter
+{
+    F4 error, air;
+    ES3_INLINE F4 bend (F4 g, F4 s) const { return g * (F4 (1.0f) + error * lower (upper (s, -1.0f), 1.0f)); }
 };
 
 // Filtro 1: variavel de estado com realimentacao de atraso zero (TPT).
@@ -32,8 +53,10 @@ struct Filter1
 
     F4 s1, s2;
 
-    ES3_INLINE F4 process (F4 x, F4 g, F4 k, Filter1Mode mode)
+    template <bool classic>
+    ES3_INLINE F4 process (F4 x, F4 g, F4 k, Filter1Mode mode, const FilterCharacter& c)
     {
+        if constexpr (classic) g = c.bend (g, s1);
         const F4 kEff = k + F4 (0.09f) * s1 * s1;             // limita a auto-oscilacao, como um circuito
         const F4 a1 = F4 (1.0f) / (F4 (1.0f) + g * (g + kEff));
         const F4 v3 = x - s2;
@@ -43,7 +66,7 @@ struct Filter1
         s2 = lp + lp - s2;
         switch (mode)
         {
-            case Filter1Mode::Lo: return lp;
+            case Filter1Mode::Lo: if constexpr (classic) return lp + c.air * (s2 - lp); else return lp;
             case Filter1Mode::Hi: return x - kEff * bp - lp;
             case Filter1Mode::BR: return x - kEff * bp;
             case Filter1Mode::BP: return bp * (F4 (0.54f) + F4 (0.65f) * upper (kEff, 0.0f));      // ganho 1 na ressonancia minima
@@ -63,8 +86,10 @@ struct Filter2
     F4 s[4];
 
     // slope: 0 = 12 dB, 1 = 18 dB, 2 = 24 dB
-    ES3_INLINE F4 process (F4 x, F4 g, F4 k, F4 inputGain, int slope)
+    template <bool classic>
+    ES3_INLINE F4 process (F4 x, F4 g, F4 k, F4 inputGain, int slope, const FilterCharacter& c)
     {
+        if constexpr (classic) g = c.bend (g, s[0]);
         // uma divisao so para as duas necessarias: 1 / (1 + g) e 1 / (1 + k G^4), com G = g / (1 + g)
         const F4 h = F4 (1.0f) + g, h2 = h * h, h4 = h2 * h2, g2 = g * g, g4 = g2 * g2;
         const F4 loop = h4 + k * g4, r = F4 (1.0f) / (h * loop), G = g * (r * loop);
@@ -79,13 +104,15 @@ struct Filter2
             s[i] = y[i] + v;
             u = y[i];
         }
-        return y[slope + 1];
+        const int tap = slope + 1;
+        if constexpr (classic) return y[tap] + c.air * (s[tap] - y[tap]);
+        else return y[tap];
     }
 };
 
 struct FilterTargets
 {
-    bool on = true, series = true, fat = true;
+    bool on = true, series = true, fat = true, classic = false;
     Filter1Mode mode1 = Filter1Mode::Lo;
     int slope2 = 2;
     float blend = 0.0f, drive = 0.0f;
@@ -112,15 +139,16 @@ public:
     bool usesSine() const { return fmActive; }
 
 private:
-    enum Value { G1, K1, G2, K2, Blend, Drive, Cut2, Fm, Saturated, Clean, Input, kNumValues };
+    enum Value { G1, K1, G2, K2, Blend, Drive, Cut2, Fm, Saturated, Clean, Input, Hard, Error1, Air1, Error2, Air2, kNumValues };
     using Values = std::array<float, (size_t) kNumValues>;
     static Values convert (const FilterTargets&, float invRate);
     static float openTop (float cut, float resonance, float invRate);
     bool sameSwitches (const FilterSection& o) const
     {
-        return mode.on == o.mode.on && mode.series == o.mode.series && mode.mode1 == o.mode.mode1 && mode.slope2 == o.mode.slope2;
+        return mode.on == o.mode.on && mode.series == o.mode.series && mode.classic == o.mode.classic && mode.mode1 == o.mode.mode1 && mode.slope2 == o.mode.slope2;
     }
-    static void processGroup (FilterSection* const* voices, int count, int n, float* const* x, const float* const* sine);
+    static float classicTop (float cut, float resonance);
+    template <bool classic> static void processGroup (FilterSection* const* voices, int count, int n, float* const* x, const float* const* sine);
 
     std::array<float, 6> state {};      // memoria do filtro 1 (2) e do filtro 2 (4)
     FilterTargets mode;                 // chaves e modos (mudam sem rampa)

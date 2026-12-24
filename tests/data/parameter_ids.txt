@@ -253,3 +253,11 @@ macro_attack -1 1
 macro_decay -1 1
 macro_sustain -1 1
 macro_release -1 1
+sound_character 0 1
+vel_volume 0 1
+vel_pan -1 1
+osc1_layer_triangle 0 1
+osc1_layer_saw 0 1
+osc1_layer_square 0 1
+osc1_layer_sub1 0 1
+osc1_layer_sub2 0 1

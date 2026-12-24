@@ -11,10 +11,21 @@ using es3::Quality;
 
 namespace
 {
-// ---- os quatro quadros da pagina
-const Rect kSound { 14, 54, 332, 246 }, kLooks { 354, 54, 332, 246 }, kMouse { 14, 310, 332, 160 }, kFiles { 354, 310, 332, 160 };
-const Rect kTrack { 32, 187, 296, 8 }, kTranspose { 122, 230, 44, 11 }, kVoices { 122, 250, 44, 11 }, kLoad { 122, 270, 44, 11 };
+// ---- os tres quadros da pagina
+const Rect kSound { 14, 54, 332, 416 }, kLooks { 354, 54, 332, 256 }, kFiles { 354, 320, 332, 150 };
+const Rect kTrack { 32, 178, 296, 8 };
 const Rect kGroove = kTrack.withSizeKeepingCentre (kTrack.getWidth(), 2.0f);       // a linha do trilho
+constexpr float kCharacterRow = 222.0f, kWavesRow = 243.0f, kVelocityRow = 311.0f, kLayersRow = 340.0f;
+const Rect kVoices { 122, 374.5f, 44, 11 }, kLoad { 122, 392.5f, 44, 11 };
+
+// visores que alteram um parametro
+struct Field { int param; Rect area; };
+const Field kFields[] {
+    { P::VelVolume, { 148, kVelocityRow - 5.5f, 44, 11 } }, { P::VelPan, { 288, kVelocityRow - 5.5f, 44, 11 } },
+    { P::LayerTriangle, { 122, kLayersRow - 5.5f, 38, 11 } }, { P::LayerSaw, { 165, kLayersRow - 5.5f, 38, 11 } }, { P::LayerSquare, { 208, kLayersRow - 5.5f, 38, 11 } },
+    { P::LayerSub1, { 251, kLayersRow - 5.5f, 38, 11 } }, { P::LayerSub2, { 294, kLayersRow - 5.5f, 38, 11 } },
+    { P::Transpose, { 122, 356.5f, 44, 11 } }
+};
 
 int countWaves (const DigiwaveLibrary::Folder& f)
 {
@@ -31,18 +42,18 @@ template <typename E>
 void AdvancedPage::choice (int tipKey, Rect area, std::function<String()> caption, E Settings::Values::* field, E value)
 {
     options.push_back ({ tipKey, area, false, std::move (caption), [this, field, value] { return services.prefs.*field == value; },
-                         [this, field, value] { services.settings->change ([=] (Settings::Values& v) { v.*field = value; }); } });
+                         [this, field, value] { services.settings->change ([=] (Settings::Values& v) { v.*field = value; }); }, {} });
 }
 
 void AdvancedPage::light (int tipKey, Point c, std::function<String()> caption, bool Settings::Values::* field)
 {
     options.push_back ({ tipKey, { c.x - 6.0f, c.y - 6.0f, 262.0f, 12.0f }, true, std::move (caption), [this, field] { return services.prefs.*field; },
-                         [this, field] { services.settings->change ([=] (Settings::Values& v) { v.*field = ! (v.*field); }); } });
+                         [this, field] { services.settings->change ([=] (Settings::Values& v) { v.*field = ! (v.*field); }); }, {} });
 }
 
 void AdvancedPage::button (int tipKey, Rect area, std::function<String()> caption, std::function<void()> action)
 {
-    options.push_back ({ tipKey, area, false, std::move (caption), {}, std::move (action) });
+    options.push_back ({ tipKey, area, false, std::move (caption), {}, std::move (action), {} });
 }
 
 AdvancedPage::AdvancedPage (Services& s) : ParamControl (s, { 0, 0, kWidth, kHeight }, -1)
@@ -50,7 +61,8 @@ AdvancedPage::AdvancedPage (Services& s) : ParamControl (s, { 0, 0, kWidth, kHei
     addAndMakeVisible (backdrop);
     backdrop.setBounds (getLocalBounds());
     watch (P::Aliasing);
-    watch (P::Transpose);
+    watch (P::Character);
+    for (const auto& f : kFields) watch (f.param);
     using V = Settings::Values;
     auto& commands = services.commands();
 
@@ -59,9 +71,29 @@ AdvancedPage::AdvancedPage (Services& s) : ParamControl (s, { 0, 0, kWidth, kHei
     for (int i = 0; i < 3; ++i)
         options.push_back ({ tip::Quality, { 28.0f + 104.0f * (float) i, 98, 96, 16 }, false, [name = qualities[i].second] { return String (name); },
                              [this, q = qualities[i].first] { return services.processor.quality() == q; },
-                             [this, q = qualities[i].first] { services.processor.setQuality (q); services.settings->change ([q] (V& v) { v.quality = q; }); } });
-    light (tip::HqOffline, { 34, 150 }, [] { return say ("Exportar a música sempre em HQ", "Always export the song in HQ"); }, &V::hqOffline);
-    button (tip::Panic, { 232, 268, 100, 15 }, [] { return say ("Silenciar tudo", "All notes off"); }, [this] { services.processor.silence(); });
+                             [this, q = qualities[i].first] { services.processor.setQuality (q); services.settings->change ([q] (V& v) { v.quality = q; }); }, {} });
+    light (tip::HqOffline, { 34, 145 }, [] { return say ("Exportar a música sempre em HQ", "Always export the song in HQ"); }, &V::hqOffline);
+    button (tip::Panic, { 232, 389, 100, 15 }, [] { return say ("Silenciar tudo", "All notes off"); }, [this] { services.processor.silence(); });
+    for (int c = 0; c < 2; ++c)
+        options.push_back ({ P::Character, { 148.0f + 94.0f * (float) c, kCharacterRow - 7.5f, 90, 15 }, false, [c] { return c == 0 ? say ("Clássico", "Classic") : String ("ES3 1.5.3"); },
+                             [this, c] { return index (P::Character) == c; }, [this, c] { setOnce (P::Character, (float) c); }, {} });
+
+    // as ondas basicas de cada sintetizador: a escolha aparece quando elas sao importadas
+    using Set = Settings::Waves;
+    for (int i = 0; i < 8; ++i)
+        options.push_back ({ tip::OscWaves, { 28.0f + 77.0f * (float) (i % 4), kWavesRow + 8.0f + 18.0f * (float) (i / 4), 73, 15 }, false,
+                             [i] { return i == 0 ? say ("Automático", "Automatic") : String (es3::synthInfo ((es3::Synth) (i - 1)).name); },
+                             [this, i] { return services.prefs.waves == (Set) i; }, [this, i] { services.settings->change ([i] (V& v) { v.waves = (Set) i; }); },
+                             [this, i] { return i < 2 || seen.basic[(size_t) (i - 1)]; } });
+
+    button (tip::SaveDefaults, { 28, 419, 150, 15 }, [] { return say ("Salvar como padrão", "Save as default"); }, [this]
+    {
+        services.settings->change ([this] (V& v) { for (size_t i = 0; i < Settings::kDefaults.size(); ++i) v.defaults[i] = value (Settings::kDefaults[i]); });
+        services.message (say ("Novo padrão salvo", "New default saved"),
+                          say ("Os próximos ES3, o Init e o duplo clique em cada controle passam a usar estes valores:\n", "New ES3 instances, Init and a double-click on each control now use these values:\n") + defaultsText());
+    });
+    button (tip::SaveDefaults, { 182, 419, 150, 15 }, [] { return say ("Voltar aos de fábrica", "Back to factory defaults"); }, [this] { services.settings->change ([] (V& v) { v.defaults = {}; }); });
+    options.back().enabled = [this] { return std::any_of (services.prefs.defaults.begin(), services.prefs.defaults.end(), [] (const auto& d) { return d.has_value(); }); };
 
     // ---- aparencia
     using Skin = Settings::Skin; using Bar = Settings::TopBar; using Lang = Settings::LanguageChoice;
@@ -75,16 +107,17 @@ AdvancedPage::AdvancedPage (Services& s) : ParamControl (s, { 0, 0, kWidth, kHei
     choice (tip::Language, { x + 2 * step, 130, w, 15 }, [] { return String ("English"); },            &V::language, Lang::English);
     for (int i = 0; i < (int) std::size (Commands::kSizes); ++i)
         options.push_back ({ tip::View, { 368.0f + 38.3f * (float) i, 172, 35, 15 }, false, [i] { return String (Commands::kSizes[i]) + "%"; },
-                             [&commands, i] { return commands.currentSize() == Commands::kSizes[i]; }, [this, i] { services.requestScale ((float) Commands::kSizes[i] / 100.0f); } });
-    light (tip::TipWindow, { 374, 206 }, [] { return say ("Janela de ajuda ao parar o mouse sobre um controle", "Help window when the mouse rests on a control"); }, &V::tips);
-    light (tip::Animations, { 374, 224 }, [] { return say ("Animações dos filtros e dos osciladores", "Filter and oscillator animations"); }, &V::animations);
-    light (tip::Updates, { 374, 242 }, [] { return say ("Avisar quando houver uma versão nova do ES3", "Tell me when there is a new version of ES3"); }, &V::updates);
+                             [&commands, i] { return commands.currentSize() == Commands::kSizes[i]; }, [this, i] { services.requestScale ((float) Commands::kSizes[i] / 100.0f); }, {} });
+    light (tip::TipWindow, { 374, 202 }, [] { return say ("Janela de ajuda ao parar o mouse sobre um controle", "Help window when the mouse rests on a control"); }, &V::tips);
+    light (tip::Animations, { 374, 218 }, [] { return say ("Animações dos filtros e dos osciladores", "Filter and oscillator animations"); }, &V::animations);
+    light (tip::Updates, { 374, 234 }, [] { return say ("Avisar quando houver uma versão nova do ES3", "Tell me when there is a new version of ES3"); }, &V::updates);
 
-    // ---- mouse
-    light (tip::Wheel, { 34, 346 }, [] { return say ("A roda do mouse altera os controles", "The mouse wheel changes the controls"); }, &V::wheel);
-    choice (tip::KnobSpeed, { 148, 360, 56, 15 }, [] { return say ("Lenta", "Slow"); },   &V::knobSpeed, 0);
-    choice (tip::KnobSpeed, { 208, 360, 56, 15 }, [] { return say ("Normal", "Normal"); }, &V::knobSpeed, 1);
-    choice (tip::KnobSpeed, { 268, 360, 56, 15 }, [] { return say ("Rápida", "Fast"); },  &V::knobSpeed, 2);
+    light (tip::Wheel, { 374, 250 }, [] { return say ("A roda do mouse altera os controles", "The mouse wheel changes the controls"); }, &V::wheel);
+    choice (tip::KnobSpeed, { 488, 260.5f, 56, 15 }, [] { return say ("Lenta", "Slow"); },   &V::knobSpeed, 0);
+    choice (tip::KnobSpeed, { 548, 260.5f, 56, 15 }, [] { return say ("Normal", "Normal"); }, &V::knobSpeed, 1);
+    choice (tip::KnobSpeed, { 608, 260.5f, 56, 15 }, [] { return say ("Rápida", "Fast"); },  &V::knobSpeed, 2);
+
+    light (tip::FollowPreset, { 374, 288 }, [] { return say ("Mudar UI ao trocar preset", "Change UI when the preset changes"); }, &V::followSynth);
 
     // ---- pastas
     using What = Commands::What;
@@ -95,9 +128,8 @@ AdvancedPage::AdvancedPage (Services& s) : ParamControl (s, { 0, 0, kWidth, kHei
         button (tipKey, { left + third + gap, y, third, 15 }, [] { return say ("Importar arquivos…", "Import files…"); }, [&commands, what] { commands.bringIn (what, false); });
         button (tipKey, { left + 2 * (third + gap), y, third, 15 }, [] { return say ("Mostrar a pasta", "Show the folder"); }, [&commands, folder] { commands.showFolder (folder()); });
     };
-    folderRow (tip::Presets, 351, What::Presets, userfolder::presets);
-    folderRow (tip::Digiwaves, 387, What::Digiwaves, userfolder::digiwaves);
-    light (tip::BasicWaves, { 374, 419 }, [] { return say ("Usar as ondas básicas importadas no lugar das do ES3", "Use the imported basic waves in place of ES3's own"); }, &V::basicWaves);
+    folderRow (tip::Presets, 364, What::Presets, userfolder::presets);
+    folderRow (tip::Digiwaves, 402, What::Digiwaves, userfolder::digiwaves);
 }
 
 // ==================================================================== atualizacao
@@ -121,7 +153,7 @@ void AdvancedPage::refresh()
         waveRevision = r;
         s.waves = countWaves (processor.digiwaveLibrary().tree());
         s.es2 = processor.digiwaveLibrary().hasEs2();
-        s.basic = processor.digiwaveLibrary().basicNames().joinIntoString (", ");
+        for (int i = 1; i < es3::kNumSynths; ++i) s.basic[(size_t) i] = ! processor.digiwaveLibrary().basicNames ((es3::Synth) i).isEmpty();
     }
     if (s == seen) return;
     seen = s;
@@ -132,17 +164,37 @@ void AdvancedPage::refresh()
 int AdvancedPage::paramAt (Point p) const
 {
     if (kTrack.expanded (8, 10).contains (p)) return P::Aliasing;
-    return kTranspose.contains (p) ? (int) P::Transpose : -1;
+    for (const auto& f : kFields) if (f.area.expanded (0, 1).contains (p)) return f.param;
+    return Rect (148, kCharacterRow - 7.5f, 184, 15).contains (p) ? (int) P::Character : -1;
 }
 
 float AdvancedPage::travel (int p) const { return p == P::Aliasing ? kTrack.getWidth() : 160.0f; }
-Rect AdvancedPage::menuArea (int p) const { return p == P::Transpose ? kTranspose : kTrack; }
+
+Rect AdvancedPage::menuArea (int p) const
+{
+    for (const auto& f : kFields) if (f.param == p) return f.area;
+    return p == P::Character ? Rect (148, kCharacterRow - 7.5f, 184, 15) : kTrack;
+}
 
 int AdvancedPage::tipAt (Point p) const
 {
     for (const auto& o : options) if (o.area.contains (p)) return o.tipKey;
-    if (Rect (28, kVoices.getY(), 190, 12).contains (p)) return tip::Voices;
-    return Rect (28, kLoad.getY(), 190, 12).contains (p) ? (int) tip::Load : paramAt (p);
+    if (Rect (28, kVoices.getY(), 138, 12).contains (p)) return tip::Voices;
+    return Rect (28, kLoad.getY(), 138, 12).contains (p) ? (int) tip::Load : paramAt (p);
+}
+
+Rect AdvancedPage::tipArea (Point p) const
+{
+    for (const auto& o : options) if (o.area.contains (p)) return o.area;
+    return ParamControl::tipArea (p);
+}
+
+// Uma linha por valor que vira padrao
+String AdvancedPage::defaultsText() const
+{
+    String s;
+    for (int i : Settings::kDefaults) s << "\n" << spec (i).name << ":  " << textOf (i);
+    return s;
 }
 
 void AdvancedPage::mouseDown (const juce::MouseEvent& e)
@@ -151,7 +203,12 @@ void AdvancedPage::mouseDown (const juce::MouseEvent& e)
     if (! e.mods.isPopupMenu())
     {
         for (const auto& o : options)
-            if (o.area.contains (p)) { const auto action = o.action; action(); return; }          // a acao pode redesenhar tudo
+            if (o.area.contains (p))
+            {
+                const auto action = o.action;                                                      // a acao pode redesenhar tudo
+                if (! o.enabled || o.enabled()) action();
+                return;
+            }
         if (paramAt (p) == P::Aliasing)                                                            // o clique leva o botao; arrastar continua dali
             setOnce (P::Aliasing, juce::jlimit (0.0f, 1.0f, (p.x - kTrack.getX()) / kTrack.getWidth()));
     }
@@ -162,7 +219,8 @@ void AdvancedPage::mouseDown (const juce::MouseEvent& e)
 void AdvancedPage::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const int p = paramAt (at (e));
-    if (p == P::Transpose) typeValue (p, kTranspose); else ParamControl::mouseDoubleClick (e);
+    if (p == P::Character) return;
+    if (p >= 0 && p != P::Aliasing) typeValue (p, menuArea (p)); else ParamControl::mouseDoubleClick (e);
 }
 
 // ==================================================================== desenho
@@ -178,8 +236,8 @@ void AdvancedPage::drawBackdrop (Graphics& g)
     // ---- som
     card (g, kSound, say ("Som", "Sound"));
     label (g, say ("Qualidade", "Quality"), 28, 88);
-    label (g, "Aliasing", 28, 170);
-    text (g, say ("os sons \"dobrados\" dos osciladores digitais", "the folded sounds of the digital oscillators"), { 68, 170 }, 6.0f, ink (0xff4a626c), Face::Ui, Align::Left);
+    label (g, "Aliasing", 28, 163);
+    text (g, say ("os sons \"dobrados\" dos osciladores digitais", "the folded sounds of the digital oscillators"), { 68, 163 }, 6.0f, ink (0xff4a626c), Face::Ui, Align::Left);
     const auto groove = kTrack.expanded (7, 5);
     g.setColour (metal (0xfff4f8f9).withAlpha (0.8f)); g.fillRoundedRectangle (groove.translated (0.0f, one), 9);
     g.setColour (metal (0xff6d8892)); g.fillRoundedRectangle (groove, 9);
@@ -192,40 +250,43 @@ void AdvancedPage::drawBackdrop (Graphics& g)
         g.setColour (ink (0xff37515b));
         g.fillRect (Rect (tx - 0.5f * one, px (kTrack.getBottom() + 7.0f), one, i % 5 == 0 ? 5.0f : 3.0f));
     }
-    const float under = kTrack.getBottom() + 18.0f;
+    const float under = kTrack.getBottom() + 17.0f;
     text (g, say ("0%  mais limpo", "0%  cleanest"), { kTrack.getX() - 6.0f, under }, 6.0f, ink (0xff1b3039), Face::Ui, Align::Left);
     text (g, say ("50%  padrão", "50%  default"), { kTrack.getCentreX(), under }, 6.0f, ink (0xff1b3039), Face::Ui);
     text (g, say ("100%  mais áspero", "100%  harshest"), { kTrack.getRight() + 6.0f, under }, 6.0f, ink (0xff1b3039), Face::Ui, Align::Right);
-    label (g, say ("Transposição", "Transpose"), 28, kTranspose.getCentreY());
-    label (g, say ("todas as notas, em semitons", "every note, in semitones"), kTranspose.getRight() + 8.0f, kTranspose.getCentreY());
-    lcd (g, kTranspose);
+    label (g, say ("Caráter do som", "Sound character"), 28, kCharacterRow, 114);
+    label (g, say ("Ondas dos osciladores", "Oscillator waves"), 28, kWavesRow);
+    label (g, say ("Velocidade da tecla  >  volume", "Key velocity  >  volume"), 28, kVelocityRow, 116);
+    label (g, say (">  panorama", ">  pan"), 200, kVelocityRow, 84);
+    label (g, say ("Camadas do Osc 1", "Osc 1 layers"), 28, kLayersRow, 90);
+    const String layers[] { say ("Triâng.", "Triangle"), say ("Serra", "Saw"), say ("Quadr.", "Square"), "Sub -1", "Sub -2" };
+    for (int i = 0; i < es3::kNumLayers; ++i) text (g, layers[i], { kFields[2 + i].area.getCentreX(), kLayersRow - 11.5f }, 5.2f, ink (0xff3c5661), Face::Ui, Align::Centre, 0.0f, 42);
+    const auto& transpose = kFields[std::size (kFields) - 1].area;
+    label (g, say ("Transposição", "Transpose"), 28, transpose.getCentreY());
+    label (g, say ("todas as notas, em semitons", "every note, in semitones"), transpose.getRight() + 8.0f, transpose.getCentreY());
+    for (const auto& f : kFields) lcd (g, f.area);
     label (g, say ("Vozes soando", "Voices sounding"), 28, kVoices.getCentreY());
     lcd (g, kVoices);
     label (g, say ("Processador", "CPU"), 28, kLoad.getCentreY());
     lcd (g, kLoad);
+    paragraph (g, say ("Guarda Aliasing, caráter, velocidade, transposição e número de vozes como o ponto de partida dos novos ES3 e do Init.",
+                       "Keeps Aliasing, character, velocity, transpose and number of voices as the starting point of new ES3 instances and of Init."),
+               { 28, 439, 304, 0 }, 6.0f, 11.6f, ink (0xff3c5661));
 
     // ---- aparencia
-    card (g, kLooks, say ("Aparência e avisos", "Appearance and notices"));
+    card (g, kLooks, say ("Aparência, avisos e mouse", "Appearance, notices and mouse"));
     label (g, "Skin", 368, 95.5f);
     label (g, say ("Barra superior", "Top bar"), 368, 116.5f);
     label (g, say ("Idioma", "Language"), 368, 137.5f);
     label (g, say ("Tamanho da janela", "Window size"), 368, 162);
-    paragraph (g, say ("Você também pode arrastar o canto inferior direito da janela. O idioma muda os menus, os ajustes e as mensagens; o painel do sintetizador continua como no original.",
-                       "You can also drag the bottom right corner of the window. The language changes the menus, settings and messages; the synthesizer panel stays as in the original."),
-               { 368, 254, 304, 0 }, 6.0f, 11.6f, ink (0xff3c5661));
-
-    // ---- mouse
-    card (g, kMouse, "Mouse");
-    label (g, say ("Velocidade dos botões", "Knob speed"), 28, 367.5f);
-    paragraph (g, say ("Arraste para cima ou para baixo. Shift: ajuste fino. Duplo clique: valor padrão; nos visores, digita o valor. Botão direito: digitar, copiar e colar.\n"
-                       "Vector: Shift + clique cria um ponto, Alt + clique apaga. A tarja de cima escolhe a sustentação (S); a de baixo, o início do loop (L).",
-                       "Drag up or down. Shift: fine control. Double-click: default value; on the displays, type the value. Right-click: type, copy and paste.\n"
-                       "Vector: Shift + click adds a point, Alt + click deletes it. The upper strip sets the sustain (S); the lower one, the loop start (L)."),
-               { 28, 384, 304, 0 }, 6.0f, 11.6f, ink (0xff3c5661));
+    label (g, say ("Velocidade dos botões", "Knob speed"), 368, 268);
 
     // ---- pastas
     card (g, kFiles, say ("Presets e Digiwaves", "Presets and Digiwaves"));
-    text (g, say ("Ou arraste arquivos, pastas e ZIPs para a janela do ES3.", "Or drag files, folders and ZIPs onto the ES3 window."), { 368, 454 }, 6.0f, ink (0xff3c5661), Face::Ui, Align::Left, 0.0f, 304);
+    text (g, say ("Ou arraste arquivos, pastas e ZIPs para a janela do ES3.", "Or drag files, folders and ZIPs onto the ES3 window."), { 368, 430 }, 6.0f, ink (0xff3c5661), Face::Ui, Align::Left, 0.0f, 304);
+    paragraph (g, say ("Ondas básicas: arquivos sine, triangle, saw, square e pulse, em uma pasta com o nome do sintetizador (ES1, ES2, ES M, ES P, ES E ou EFM1).",
+                       "Basic waves: files called sine, triangle, saw, square and pulse, in a folder with the synthesizer's name (ES1, ES2, ES M, ES P, ES E or EFM1)."),
+               { 368, 438, 304, 0 }, 6.0f, 11.6f, ink (0xff3c5661));
 
     text (g, "ES3 " JucePlugin_VersionString, { 16, 484 }, 6.4f, ink (0xff1b3039), Face::UiBold, Align::Left);
     paragraph (g, say ("Projeto independente, gratuito e sem vínculo com a Apple. ES2 e Logic são marcas da Apple Inc. Licença GNU AGPL versão 3. As ondas nativas, os presets e os desenhos são próprios do ES3.",
@@ -246,7 +307,7 @@ void AdvancedPage::drawOptions (Graphics& g)
             radio (g, c, lit);
             label (g, o.caption(), c.x + 10.0f, c.y);
         }
-        else bevelButton (g, o.area, o.caption(), lit);
+        else bevelButton (g, o.area, o.caption(), lit, ! o.enabled || o.enabled());
     }
 
     // ---- o que cada qualidade faz
@@ -256,25 +317,32 @@ void AdvancedPage::drawOptions (Graphics& g)
     const auto& line = about[(size_t) juce::jlimit (0, 2, (int) services.processor.quality())];
     text (g, say (line[0], line[1]), { 28, 128 }, 6.0f, ink (0xff3c5661), Face::Ui, Align::Left, 0.0f, 306);
 
-    // ---- Aliasing, transposicao e vozes
+    // ---- Aliasing, visores e vozes
     g.setColour (look().value);
     g.fillRect (Pixels (g) (kGroove.withWidth (kTrack.getWidth() * value (P::Aliasing))));
     sliderThumb (g, { kTrack.getX() + kTrack.getWidth() * value (P::Aliasing), kTrack.getCentreY() }, 7.0f);
-    text (g, textOf (P::Aliasing), { 332, 170 }, 6.4f, ink (0xff10262f), Face::UiBold, Align::Right);
-    text (g, textOf (P::Transpose), kTranspose.getCentre(), 7.0f, col::lcdText, Face::Lcd, Align::Centre, 0.0f, kTranspose.getWidth() - 3.0f);
+    text (g, textOf (P::Aliasing), { 332, 163 }, 6.4f, ink (0xff10262f), Face::UiBold, Align::Right);
+    for (const auto& f : kFields) text (g, textOf (f.param), f.area.getCentre(), 7.0f, col::lcdText, Face::Lcd, Align::Centre, 0.0f, f.area.getWidth() - 3.0f);
     text (g, String (seen.voices), kVoices.getCentre(), 7.0f, col::lcdText, Face::Lcd);
     if (seen.rate > 0) label (g, String (seen.rate) + " Hz", kVoices.getRight() + 8.0f, kVoices.getCentreY());
     text (g, String (seen.load) + "%", kLoad.getCentre(), 7.0f, col::lcdText, Face::Lcd);
 
+    // ---- o que a escolha das ondas esta fazendo
+    const auto chosen = services.prefs.waves;
+    const auto origin = services.processor.presetInfo().synth();
+    auto playing = chosen == Settings::Waves::Automatic ? (origin != es3::Synth::Es3 && seen.basic[(size_t) origin] ? origin : es3::Synth::Es2) : Settings::synthOf (chosen);
+    if (playing != es3::Synth::Es3 && ! seen.basic[(size_t) playing]) playing = es3::Synth::Es3;
+    const auto shapes = playing == es3::Synth::Es3 ? say ("todas são as do ES3", "all of them are ES3's own")
+                                                   : services.processor.digiwaveLibrary().basicNames (playing).joinIntoString (", ") + say (" importadas", " imported");
+    text (g, say ("Tocando agora: ", "Playing now: ") + (playing == es3::Synth::Es3 ? String() : String (es3::synthInfo (playing).name) + ", ") + shapes, { 28, kWavesRow + 49.0f }, 6.0f, ink (0xff3c5661), Face::Ui, Align::Left, 0.0f, 304);
+
     // ---- pastas
     const auto presets = seen.presets == 0 ? say ("Seus presets: nenhum ainda", "Your presets: none yet") : say ("Seus presets: ", "Your presets: ") + String (seen.presets);
-    label (g, presets, 368, 343, 304);
+    label (g, presets, 368, 354, 304);
     const auto waves = seen.es2 ? say ("Digiwaves do ES2 importadas: são as padrão  (", "ES2 Digiwaves imported: they are the default ones  (") + String (seen.waves) + ")"
                      : seen.waves > 0 ? say ("Digiwaves importadas: ", "Imported Digiwaves: ") + String (seen.waves)
                                       : say ("Digiwaves: só as nativas do ES3", "Digiwaves: only the native ES3 ones");
-    label (g, waves, 368, 379, 304);
-    text (g, seen.basic.isEmpty() ? say ("Nenhuma importada: use arquivos sine, triangle, saw, square ou pulse.", "None imported: use files called sine, triangle, saw, square or pulse.")
-                                  : say ("Importadas: ", "Imported: ") + seen.basic, { 384, 433 }, 6.0f, ink (0xff3c5661), Face::Ui, Align::Left, 0.0f, 288);
+    label (g, waves, 368, 392, 304);
 }
 
 } // namespace ui

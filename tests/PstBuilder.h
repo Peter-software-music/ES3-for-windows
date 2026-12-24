@@ -54,7 +54,7 @@ struct PstBuilder
         putText (format == Format::Oldest ? "GAMEPMAS" : (big ? "EMAGPPST" : "GAMETSPP"));
         put (pluginId);
         for (float v : values) putFloat (v);
-        for (int i = 0; i < 15; ++i) for (float v : points[i]) putFloat (v);
+        if (pluginId == 214) for (int i = 0; i < 15; ++i) for (float v : points[i]) putFloat (v);
         if (recentBlock)
         {
             putText (big ? "NPAL" : "LAPN"); put (8);

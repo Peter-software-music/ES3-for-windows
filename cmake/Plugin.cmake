@@ -36,7 +36,8 @@ juce_add_binary_data(ES3Assets
         ${PROJECT_SOURCE_DIR}/resources/fonts/Inter-SemiBold.ttf
         ${PROJECT_SOURCE_DIR}/docs/TERMOS-DE-USO.txt
         ${PROJECT_SOURCE_DIR}/docs/TERMS-OF-USE.txt
-        ${PROJECT_SOURCE_DIR}/resources/presets/fabrica.es3bank)
+        ${PROJECT_SOURCE_DIR}/resources/presets/fabrica.es3bank
+        ${PROJECT_SOURCE_DIR}/resources/presets/fabrica2.es3bank)
 set_target_properties(ES3Assets PROPERTIES POSITION_INDEPENDENT_CODE TRUE)
 
 target_sources(ES3 PRIVATE

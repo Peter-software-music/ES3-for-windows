@@ -64,6 +64,8 @@ public:
         std::vector<std::pair<std::string, std::string>> unknown;    // dados de versoes futuras, preservados
         juce::String author, comment;
         juce::String location;                                       // PresetManager::Entry::location
+        juce::String origin;                                         // es3::Preset::origin
+        es3::Synth synth() const                                     { return es3::synthFromKey (origin.toStdString()); }
     };
     PresetInfo presetInfo() const;
     void setPresetInfo (PresetInfo);

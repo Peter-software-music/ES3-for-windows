@@ -60,6 +60,7 @@ protected:
 private:
     void showIntensity (int p);
     bool both = false; int slotBoth = 0; float a0 = 0, b0 = 0;
+    int selected = -1;                                     // a ligacao tocada por ultimo
 };
 
 // X Target / Int / Y Target / Int

@@ -84,6 +84,7 @@ float OscillatorBank::shapeAt (const Osc& o, int i, double p, const OscTargets& 
         case Wave::Pulse: case Wave::SyncPulse: case Wave::Ring:
             return (p < t.width[i] ? 1.0f : -1.0f) - (2.0f * t.width[i] - 1.0f);        // sem nivel continuo
         case Wave::Triangle: return (float) (p < 0.25 ? 4.0 * p : (p < 0.75 ? 2.0 - 4.0 * p : 4.0 * p - 4.0));
+        case Wave::Layers: return layersAt (o, p, t.layer);
         default: return 0.0f;
     }
 }
@@ -161,6 +162,7 @@ void OscillatorBank::start (OscStart mode, const OscTargets& t, Random& rng, con
         o.out = 0.0f;
         o.jumped = false;
         o.jumpLeft = 0;
+        o.cycle = 0;
     }
     fmOffset = 0.0;
     lastModulator = 0.0f;
@@ -174,6 +176,7 @@ void OscillatorBank::start (OscStart mode, const OscTargets& t, Random& rng, con
     // Enche as filas: a primeira amostra da nota ja sai na fase escolhida, sem atraso. O FM comeca depois.
     float unused[BlepRing::kDelay];
     process (kernel, waves, BlepRing::kDelay, { unused, nullptr, nullptr });
+    for (auto& o : osc_) o.bodyFresh = true;
     fmOffset = 0.0;
     position = 0;
 }
@@ -229,6 +232,54 @@ void OscillatorBank::advanceTriangle (Osc& o, const BlepKernel& k, double inc, i
     o.phase = q >= 1.0 ? q - 1.0 : q;
 }
 
+// Camadas do oscilador 1: tres formas na mesma fase e duas quadradas uma e duas oitavas abaixo, presas a ela como nos
+// divisores de um orgao eletronico. Com ondas importadas, cada camada usa a sua.
+float OscillatorBank::layersAt (const Osc& o, double p, const float* g) const
+{
+    const float half = (o.cycle & 1) != 0 ? -1.0f : 1.0f, quarter = (o.cycle & 2) != 0 ? -1.0f : 1.0f;
+    const auto triangle = (float) (p < 0.25 ? 4.0 * p : (p < 0.75 ? 2.0 - 4.0 * p : 4.0 * p - 4.0));
+    float v = g[0] * triangle + g[1] * (float) (1.0 - 2.0 * p) + g[2] * (p < 0.5 ? 1.0f : -1.0f) + g[3] * half + g[4] * quarter;
+    if (const auto* waves = tables.basic; waves != nullptr)
+        v += g[0] * waves->difference (BasicWave::Triangle, basicMip[0], p) + g[1] * waves->difference (BasicWave::Saw, basicMip[0], p)
+           + g[2] * waves->difference (BasicWave::Square, basicMip[0], p) + g[3] * waves->difference (BasicWave::Square, basicMip[0], 0.5 * (p + (o.cycle & 1)))
+           + g[4] * waves->difference (BasicWave::Square, basicMip[0], 0.25 * (p + o.cycle));
+    return v;
+}
+
+void OscillatorBank::advanceLayers (Osc& o, const BlepKernel& k, const float* g, double inc, int s)
+{
+    const double p = o.phase, q = p + inc;
+    if (g[0] > 0.0f)
+    {
+        const float ds = g[0] * (float) (8.0 * inc);
+        if (p < 0.25 && q >= 0.25) o.ring.ramp (k, -ds, s, (float) ((0.25 - p) / inc));
+        if (p < 0.75 && q >= 0.75) o.ring.ramp (k, ds, s, (float) ((0.75 - p) / inc));
+        if (q >= 1.25) o.ring.ramp (k, -ds, s, (float) ((1.25 - p) / inc));
+    }
+    if (g[2] > 0.0f && p < 0.5 && q >= 0.5) o.ring.step (k, -2.0f * g[2], s, (float) ((0.5 - p) / inc));
+    if (q < 1.0) { o.phase = q; return; }
+    o.phase = q - 1.0;
+    // a serra e a quadrada sobem; as oitavas abaixo trocam de lado a cada um e a cada dois ciclos
+    const float half = (o.cycle & 1) != 0 ? 2.0f : -2.0f, quarter = o.cycle == 1 ? -2.0f : (o.cycle == 3 ? 2.0f : 0.0f);
+    o.cycle = (o.cycle + 1) & 3;
+    const float height = 2.0f * (g[1] + g[2]) + half * g[3] + quarter * g[4];
+    if (height != 0.0f) o.ring.step (k, height, s, (float) ((1.0 - p) / inc));
+}
+
+// Realce das ondas do proprio ES3 (as importadas ficam como sao): +1 dB em 5 kHz, +3 dB perto de 20 kHz.
+void OscillatorBank::brighten (Osc& o, int i, float* out, int n) const
+{
+    if (! goal.bright || replaced (i) || (o.wave == Wave::Layers && tables.basic != nullptr)) { o.bodyFresh = true; return; }
+    if (o.bodyFresh) { o.body = out[0]; o.bodyFresh = false; }
+    float low = o.body;
+    for (int s = 0; s < n; ++s)
+    {
+        low += (out[s] - low) * brightCoef;
+        out[s] += 1.2f * (out[s] - low);
+    }
+    o.body = low;
+}
+
 void OscillatorBank::setHighPass()
 {
     for (int i = 0; i < kNumOscs; ++i)
@@ -258,6 +309,7 @@ void OscillatorBank::setTargets (const OscTargets& next, int length, float digiL
         stepSize[i] = 1.0 / steps[i];
         findBasic (i, goal);
     }
+    brightCoef = 1.0f - std::exp (-2.0f * kPiF * 9000.0f / (float) sampleRate);
     delta.fmDepth = (goal.fmDepth - cur.fmDepth) * r;
     setHighPass();
 
@@ -327,6 +379,10 @@ void OscillatorBank::runMaster (const BlepKernel& kernel, int n, float* out, dou
                 o.ring.add (s, (float) (1.0 - 2.0 * before) + (other ? imported (0, before) : 0.0f));
                 advanceSaw (o, kernel, inc, s, 0.0, 1.0);
                 break;
+            case Wave::Layers:
+                o.ring.add (s, layersAt (o, before, cur.layer));
+                advanceLayers (o, kernel, cur.layer, inc, s);
+                break;
             default:        // senoide, Digiwave e desligado: so a fase corre
                 out[s] = o.wave == Wave::Digi ? digiwave (0, wrap01 (heard[s]), now (cur.digi[0], delta.digi[0], s), kernel.digital()) : 0.0f;
                 o.phase += inc;
@@ -335,7 +391,7 @@ void OscillatorBank::runMaster (const BlepKernel& kernel, int n, float* out, dou
         }
         wrapAt[s] = o.phase < before ? std::min (std::max (1.0 - o.phase / inc, 0.0), 1.0) : -1.0;
     }
-    if (usesRing (o.wave)) o.ring.read (out, n, o.highPass);
+    if (usesRing (o.wave)) { o.ring.read (out, n, o.highPass); brighten (o, 0, out, n); }
 }
 
 // Uma amostra de pulso; restart >= 0 e o instante em que o sync recomeca o ciclo; other: ha uma onda importada.
@@ -408,7 +464,7 @@ void OscillatorBank::runSlave (int i, const BlepKernel& kernel, int n, float* ou
                 break;
         }
     }
-    if (usesRing (o.wave)) o.ring.read (out, n, o.highPass);
+    if (usesRing (o.wave)) { o.ring.read (out, n, o.highPass); brighten (o, i, out, n); }
 }
 
 // Oscilador 1 em senoide, com FM pelo oscilador 2. Se o oscilador 2 esta em Ring, ele e multiplicado aqui, amostra

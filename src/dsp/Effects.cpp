@@ -37,8 +37,10 @@ void Effects::setTargets (const EffectSettings& s, int length, int times)
     // O botao vai de 0 a 20 dB, como no ES2. O volume de saida cai com metade do ganho: foi o que deixou os presets
     // reais com distorcao tao fortes quanto os outros (veja docs/EFEITOS.md).
     distGoal.gain = dbToGain (kDistortionDb * clamp01 (s.distortion));
+    classic = s.classic;
     distGoal.wet = clamp01 (s.distortion * 20.0f);
     distGoal.level = 1.0f / std::sqrt (distGoal.gain);
+    distGoal.trim = 0.34f + 0.42f * clamp01 (s.distortion);
     distGoal.tone = 1.0f - std::exp (-2.0f * kPiF * std::min (toneHz (s.tone), 0.45f * (float) fs) / rate);
     const float step = (float) length / (0.005f * (float) fs);                // Soft <-> Hard em ~5 ms, sem estalo
     distGoal.hard = clamp01 (dist.hard + (s.hard ? step : -step));
@@ -46,7 +48,7 @@ void Effects::setTargets (const EffectSettings& s, int length, int times)
     dcCoef = 1.0f - 2.0f * kPiF * 8.0f / rate;
     const float d = 1.0f / (float) (length * times);
     distStep = { (distGoal.gain - dist.gain) * d, (distGoal.wet - dist.wet) * d, (distGoal.tone - dist.tone) * d,
-                 (distGoal.level - dist.level) * d, (distGoal.hard - dist.hard) * d };
+                 (distGoal.level - dist.level) * d, (distGoal.hard - dist.hard) * d, (distGoal.trim - dist.trim) * d };
 
     // ---- efeito de modulacao: Intensity 0 = desligado
     modGoal.wet = 0.5f * clamp01 (s.intensity * 4.0f);
@@ -64,8 +66,19 @@ float Effects::distortOne (Channel& c, float x) const
     if (dist.hard > 0.0f)
     {
         // "Hard": recorte abrupto, como um fuzz
-        const float v = std::min (std::max (dist.gain * x, -1.0f), 1.0f);
-        y = dist.hard * (v - 0.12f * v * v * v);
+        if (classic)
+        {
+            // recorte digital seguido de uma valvula empurrada: bordas retas, muitos harmonicos e um pouco de assimetria
+            const float hot = dist.gain * std::sqrt (dist.gain) * 1.7f * x;
+            const float clip = std::min (std::max (hot, -1.0f), 1.0f);
+            constexpr float bias = 0.16f;
+            y = dist.hard * dist.trim * (0.55f * clip + 0.62f * (fastTanh (1.9f * clip + 0.35f * std::min (std::max (hot, -2.0f), 2.0f) + bias) - fastTanh (bias)));
+        }
+        else
+        {
+            const float v = std::min (std::max (dist.gain * x, -1.0f), 1.0f);
+            y = dist.hard * (v - 0.12f * v * v * v);
+        }
     }
     if (dist.hard < 1.0f)
     {
@@ -129,7 +142,7 @@ void Effects::distort (float* left, float* right, int n)
     for (int i = 0; i < n; ++i)
     {
         dist.gain += distStep.gain; dist.wet += distStep.wet; dist.tone += distStep.tone;
-        dist.level += distStep.level; dist.hard += distStep.hard;
+        dist.level += distStep.level; dist.hard += distStep.hard; dist.trim += distStep.trim;
         left[i] = distortOne (ch[0], left[i]);
         right[i] = distortOne (ch[1], right[i]);
     }

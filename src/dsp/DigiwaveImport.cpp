@@ -83,8 +83,8 @@ int basicWaveNumber (const std::string& name)
         { "pulse", "puls", "pulso", "pulse33" }
     };
     // o que costuma acompanhar o nome: colecao, oscilador, numeracao, nota
-    static const std::vector<std::string> before { "es2", "es3", "logic", "oscillator", "osc1", "osc2", "osc3", "osc", "basic", "classic", "analog", "waveform", "wave", "onda" },
-                                          after { "waveform", "wave", "oscillator", "osc", "es2", "c2", "c3", "c4", "mono" };
+    static const std::vector<std::string> before { "es1", "es2", "es3", "efm1", "esmono", "espoly", "esensemble", "esm", "esp", "ese", "logic", "oscillator", "osc1", "osc2", "osc3", "osc", "basic", "classic", "analog", "waveform", "wave", "onda" },
+                                          after { "waveform", "wave", "oscillator", "osc", "es1", "es2", "efm1", "c2", "c3", "c4", "mono" };
     for (bool again = true; again;)
     {
         for (int w = 0; w < (int) std::size (names); ++w)

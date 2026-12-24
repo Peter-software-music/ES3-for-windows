@@ -95,7 +95,7 @@ void Commands::presetMenu (const Options& where)
     const int current = manager.currentIndex();
     const auto banks = manager.soundbanks();
 
-    juce::PopupMenu m, as, import, factory;
+    juce::PopupMenu m, as, import;
     m.addItem (NextPreset, say ("Próximo", "Next"), ! list.empty());
     m.addItem (PreviousPreset, say ("Anterior", "Previous"), ! list.empty());
     m.addSeparator();
@@ -126,8 +126,12 @@ void Commands::presetMenu (const Options& where)
 
     m.addSeparator();
     fill (m, manager.user(), list, current);
-    const bool inFactory = fill (factory, manager.factory(), list, current);
-    if (factory.getNumItems() > 0) m.addSubMenu (manager.factory().title, factory, true, nullptr, inFactory);
+    for (int set = 0; set < PresetManager::kFactorySets; ++set)
+    {
+        juce::PopupMenu factory;
+        const bool inside = fill (factory, manager.factory (set), list, current);
+        if (factory.getNumItems() > 0) m.addSubMenu (manager.factory (set).title, factory, true, nullptr, inside);
+    }
     m.addItem (About, say ("Sobre", "About"));
     m.addItem (Help, say ("Ajuda", "Help"));
 
@@ -184,8 +188,10 @@ void Commands::digiwaveMenu (int oscillator, const Options& where)
     };
     bool inNative = false;
     const auto& names = es3::digiwaveNames();
-    for (int i = 0; i < es3::kNumDigiwaves; ++i)
-        if (addWave (native, i, String (i + 1) + "  " + utf8 (names[(size_t) i]), { {}, names[(size_t) i] })) inNative = true;
+    auto files = library.native();                                    // sem titulo: ainda nao sao arquivos, e valem as de dentro do programa
+    if (files.title.isEmpty())
+        for (int i = 0; i < es3::kNumDigiwaves; ++i)
+            if (addWave (native, i, String (i + 1) + "  " + utf8 (names[(size_t) i]), { {}, names[(size_t) i] })) inNative = true;
 
     auto addFolder = [&] (auto&& self, juce::PopupMenu& menu, const DigiwaveLibrary::Folder& folder) -> bool
     {
@@ -202,18 +208,31 @@ void Commands::digiwaveMenu (int oscillator, const Options& where)
         return here;
     };
     const bool inImported = addFolder (addFolder, imported, library.tree());
+    if (files.title.isNotEmpty())
+    {
+        // as nativas na ordem e com o numero de sempre; o que o usuario pos na pasta vem depois
+        auto number = [&names] (const DigiwaveLibrary::Wave& w)
+        {
+            const auto at = std::find (names.begin(), names.end(), w.ref.wave);
+            return w.ref.bank.empty() && at != names.end() ? (int) (at - names.begin()) : es3::kNumDigiwaves;
+        };
+        std::stable_sort (files.waves.begin(), files.waves.end(), [&] (const auto& a, const auto& b) { return number (a) < number (b); });
+        for (auto& w : files.waves) if (const int n = number (w); n < es3::kNumDigiwaves) w.name = String (n + 1) + "  " + w.name;
+        inNative = addFolder (addFolder, native, files);
+    }
 
     if (missing)
     {
         m.addItem (-1, say ("\"", "\"") + utf8 (now.wave) + say ("\" não está importada: toca uma onda nativa no lugar", "\" is not imported: a native wave plays instead"), false);
         m.addSeparator();
     }
-    m.addSubMenu (say ("Nativas do ES3", "ES3 native"), native, true, nullptr, inNative && ! missing);
+    m.addSubMenu (say ("Nativas do ES3", "ES3 native"), native, native.getNumItems() > 0, nullptr, inNative && ! missing);
     m.addSubMenu (say ("Importadas", "Imported"), imported, imported.getNumItems() > 0, nullptr, inImported);
     m.addSeparator();
     m.addItem (ImportFolder, say ("Importar uma pasta de Digiwaves…", "Import a Digiwave folder…"));
     m.addItem (ImportFiles, say ("Importar arquivos ou ZIP…", "Import files or ZIP…"));
     m.addItem (ShowFolder, say ("Mostrar a pasta das Digiwaves", "Show the Digiwave folder"));
+    m.addItem (RestoreFactory, say ("Restaurar as Digiwaves nativas", "Restore the native Digiwaves"));
 
     services.showMenu (m, where, [this, oscillator, refs] (int choice)
     {
@@ -227,6 +246,7 @@ void Commands::digiwaveMenu (int oscillator, const Options& where)
         if (choice == ImportFolder) bringIn (What::Digiwaves, true);
         if (choice == ImportFiles) bringIn (What::Digiwaves, false);
         if (choice == ShowFolder) showFolder (userfolder::digiwaves());
+        if (choice == RestoreFactory) restoreDigiwaves();
     });
 }
 
@@ -329,6 +349,16 @@ void Commands::restoreFactory()
             + say (" Os que você moveu ou renomeou continuam onde estão.", " The ones you moved or renamed are still where you left them."));
 }
 
+void Commands::restoreDigiwaves()
+{
+    int written = 0;
+    const auto r = processor.digiwaveLibrary().installNative (true, &written);
+    if (r.failed()) { failed (r); return; }
+    services.message (say ("Digiwaves nativas", "Native Digiwaves"), written == 0
+        ? say ("Todas as ondas nativas já estão na pasta, como foram criadas.", "All the native waves are already in the folder, as they were created.")
+        : counted (written, "onda voltou a ser a original.", "ondas voltaram a ser as originais.", "wave is the original one again.", "waves are the original ones again."));
+}
+
 // ==================================================================== soundbanks
 void Commands::createSoundbank()
 {
@@ -399,7 +429,7 @@ void Commands::openPst (const juce::File& f)
     juce::StringArray notes;
     if (const auto r = processor.presets().loadPst (f, notes); r.failed()) { services.message (say ("Não foi possível converter", "Could not convert"), r.getErrorMessage()); return; }
     if (! notes.isEmpty())
-        services.message (say ("Preset do ES2 convertido", "ES2 preset converted"), say ("O som está carregado. O que pode soar diferente do original:\n", "The sound is loaded. What may sound different from the original:\n") + firstOf (notes, 5));
+        services.message (say ("Preset convertido", "Preset converted"), say ("O som está carregado. O que pode soar diferente do original:\n", "The sound is loaded. What may sound different from the original:\n") + firstOf (notes, 5));
 }
 
 void Commands::receive (const Files& files, bool openSinglePreset)
@@ -439,6 +469,15 @@ void Commands::receive (const Files& files, bool openSinglePreset)
     summary (sum, waves, library.hasEs2() && ! hadEs2);
 }
 
+String Commands::basicList() const
+{
+    juce::StringArray sets;
+    for (int i = 1; i < es3::kNumSynths; ++i)
+        if (const auto names = processor.digiwaveLibrary().basicNames ((es3::Synth) i); ! names.isEmpty())
+            sets.add ((i == (int) es3::Synth::Es2 ? String() : String (es3::synthInfo ((es3::Synth) i).name) + ": ") + names.joinIntoString (", "));
+    return sets.joinIntoString ("; ");
+}
+
 void Commands::summary (const PresetManager::ImportSummary& sum, const DigiwaveLibrary::ImportResult& waves, bool es2WavesAreNew)
 {
     juce::StringArray parts;
@@ -453,12 +492,11 @@ void Commands::summary (const PresetManager::ImportSummary& sum, const DigiwaveL
     if (waves.existing > 0)
         parts.add (counted (waves.existing, "Digiwave já estava importada.", "Digiwaves já estavam importadas.", "Digiwave was already imported.", "Digiwaves were already imported."));
     if (waves.basic > 0)
-        parts.add (say ("Ondas básicas reconhecidas: ", "Basic waves recognised: ") + processor.digiwaveLibrary().basicNames().joinIntoString (", ") + ". "
-                   + (services.settings->get().basicWaves
-                          ? say ("O ES3 passa a usá-las no lugar das próprias. Elas não aparecem na lista de Digiwaves. Para voltar às do ES3: Avançado > Presets e Digiwaves.",
-                                 "ES3 now uses them in place of its own. They do not appear in the Digiwave list. To go back to ES3's: Advanced > Presets and Digiwaves.")
-                          : say ("A opção de usá-las no lugar das do ES3 está desligada em Avançado > Presets e Digiwaves.",
-                                 "The option to use them in place of ES3's is off in Advanced > Presets and Digiwaves.")));
+        parts.add (say ("Ondas básicas reconhecidas: ", "Basic waves recognised: ") + basicList() + ". "
+                   + (services.settings->get().waves == Settings::Waves::Automatic
+                          ? say ("O ES3 passa a usá-las no lugar das próprias: as de um sintetizador tocam nos presets dele, e as outras, em todos. Elas não aparecem na lista de Digiwaves. Para escolher: Avançado > Ondas dos osciladores.",
+                                 "ES3 now uses them in place of its own: those of a synthesizer play in its presets, the others in every preset. They do not appear in the Digiwave list. To choose: Advanced > Oscillator waves.")
+                          : say ("Quais delas tocam se escolhe em Avançado > Ondas dos osciladores.", "Which of them play is chosen in Advanced > Oscillator waves.")));
     if (es2WavesAreNew)
         parts.add (say ("As Digiwaves do ES2 foram reconhecidas e agora são as ondas padrão neste computador. Os presets .pst, inclusive os que você já tinha convertido, passam a usar a onda certa.",
                         "The ES2 Digiwaves were recognised and are now the default waves on this computer. The .pst presets, including the ones you had already converted, now use the right wave."));

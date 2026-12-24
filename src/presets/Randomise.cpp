@@ -13,6 +13,7 @@ bool neverChanges (int i)
     using namespace P;
     if (i == Volume || i == FltOn || i == Tune || i == Cbd || i == BendUp || i == BendDown || i == P::KeyMode || i == Voices || i == Unison) return true;
     if (i == Osc1On || i == Osc2On || i == Osc3On || i == Transpose || i == Aliasing || i == VecSelected || i == VecSolo) return true;
+    if (i >= Character) return true;
     if ((i >= CtrlA && i <= CtrlF) || (i >= MacroDetune && i <= MacroRelease)) return true;
     return i == point (0, PtTime);
 }

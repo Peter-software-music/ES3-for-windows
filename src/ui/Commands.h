@@ -25,6 +25,7 @@ public:
     void savePst();
     void saveAsDefault();                           // com que cada ES3 novo comeca
     void removeDefault();
+    void restoreDigiwaves();
     void restoreFactory();                          // devolve os arquivos de fabrica apagados ou mexidos
     void saveInto (const String& soundbank);
     void createSoundbank();
@@ -64,6 +65,7 @@ private:
     void explainSideChain();
     void openPage (const char* address);
     void openPst (const juce::File&);
+    String basicList() const;                       // as formas basicas importadas, por sintetizador
     void summary (const PresetManager::ImportSummary&, const DigiwaveLibrary::ImportResult&, bool es2WavesAreNew);
 
     Services& services;

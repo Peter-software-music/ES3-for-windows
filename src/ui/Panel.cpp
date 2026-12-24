@@ -199,6 +199,7 @@ Panel::Panel (ES3Processor& p, ScaleRequest onScale) : Services (p), scaleReques
     stripChanged();
 
     processor.presets().installFactory();                        // se a pasta nao puder ser gravada, o menu usa os de dentro do programa
+    processor.digiwaveLibrary().installNative();
     settingsSeen = settings->revision();
     presetsSeen = watcher->presetsRevision();
     wavesSeen = watcher->digiwavesRevision();
@@ -276,7 +277,7 @@ void Panel::settingsChanged()
     setDarkSkin (prefs.skin == Settings::Skin::Dark);
     lookAndFeel.update (prefs.topBar == Settings::TopBar::Modern);
     if (prefs.language != before.language) processor.presets().rescan();          // nomes das categorias de fabrica
-    if (prefs.basicWaves != before.basicWaves) foldersChanged();
+    if (prefs.waves != before.waves) foldersChanged();
     background.redraw();
     plate.redraw();
     strip.redraw();

@@ -26,6 +26,15 @@ juce::File Settings::file()
 
 void Settings::setFile (const juce::File& f) { custom() = f; }
 
+// O instalador grava "instalado.txt" ao lado do programa a cada instalacao. Na versao portatil o arquivo nao existe: vale a pasta.
+juce::String Settings::installation()
+{
+    const auto program = juce::File::getSpecialLocation (juce::File::currentApplicationFile);
+    for (auto folder = program.isDirectory() ? program : program.getParentDirectory(), last = juce::File(); folder != last; last = folder, folder = folder.getParentDirectory())
+        if (const auto stamp = folder.getChildFile ("ES3-instalado.txt"); stamp.existsAsFile()) return stamp.loadFileAsString().trim();
+    return "portatil";
+}
+
 Settings::Settings() { read(); apply(); }
 
 void Settings::read()
@@ -42,7 +51,13 @@ void Settings::read()
     v.knobSpeed = choice (*xml, "knobSpeed", v.knobSpeed, 2);
     v.quality = choice (*xml, "quality", v.quality, 2);
     v.hqOffline = xml->getBoolAttribute ("hqOffline", v.hqOffline);
-    v.basicWaves = xml->getBoolAttribute ("basicWaves", v.basicWaves);
+    v.waves = choice (*xml, "waves", xml->getBoolAttribute ("basicWaves", true) ? Waves::Automatic : Waves::Es3, 7);      // basicWaves: ate a 1.5.3
+    for (size_t i = 0; i < kDefaults.size(); ++i)
+        if (const auto name = "default_" + juce::String (es3::spec (kDefaults[i]).id); xml->hasAttribute (name))
+            v.defaults[i] = es3::constrain (es3::spec (kDefaults[i]), (float) xml->getDoubleAttribute (name));
+    v.followSynth = xml->getBoolAttribute ("followSynth", v.followSynth);
+    v.panelsAwake = xml->getBoolAttribute ("panelsAwake", v.panelsAwake);
+    v.welcomed = xml->getStringAttribute ("welcomed");
     v.updates = xml->getBoolAttribute ("updates", v.updates);
     const auto scale = xml->getDoubleAttribute ("scale", 0.0);
     v.scale = scale >= 0.5 && scale <= 4.0 ? (float) scale : 0.0f;
@@ -76,7 +91,11 @@ void Settings::set (const Values& v)
     xml.setAttribute ("knobSpeed", v.knobSpeed);
     xml.setAttribute ("quality", (int) v.quality);
     xml.setAttribute ("hqOffline", v.hqOffline);
-    xml.setAttribute ("basicWaves", v.basicWaves);
+    xml.setAttribute ("waves", (int) v.waves);
+    for (size_t i = 0; i < kDefaults.size(); ++i) if (v.defaults[i]) xml.setAttribute (juce::Identifier ("default_" + juce::String (es3::spec (kDefaults[i]).id)), *v.defaults[i]);
+    xml.setAttribute ("followSynth", v.followSynth);
+    xml.setAttribute ("panelsAwake", v.panelsAwake);
+    xml.setAttribute ("welcomed", v.welcomed);
     xml.setAttribute ("updates", v.updates);
     xml.setAttribute ("scale", v.scale);
     if (const auto f = file(); f.getParentDirectory().createDirectory().wasOk()) xml.writeTo (f);

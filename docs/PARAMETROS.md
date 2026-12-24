@@ -3,7 +3,7 @@
 > Arquivo gerado por `es3_parameter_doc` a partir de `src/params/Parameters.cpp`. Não edite à mão: um teste
 > automático falha se ele não corresponder ao código.
 
-O ES3 tem **254 parâmetros automatizáveis**, mais o Bypass. Todos aparecem no FL Studio e em outros
+O ES3 tem **262 parâmetros automatizáveis**, mais o Bypass. Todos aparecem no FL Studio e em outros
 programas de música com o nome da segunda coluna.
 
 O **ID** é a identidade permanente do parâmetro. Ele é usado nos projetos salvos e nos arquivos `.es3`, e por isso
@@ -16,7 +16,7 @@ Nos presets `.es3`, os valores podem ser escritos como aparecem no painel (`30%`
 | ID | Nome no programa de música | Faixa | Padrão |
 |---|---|---|---|
 | `tune` | Tune | -50 c a 50 c | 0 c |
-| `analog` | Analog | 0% a 100% | 0% |
+| `analog` | Analog | 0.000 a 1.000 | 0.000 |
 | `cbd` | CBD | Off, 25%, 50%, 75%, 100% | Off |
 | `glide` | Glide | 0.0 ms a 5000 ms | 0.0 ms |
 | `bend_up` | Bend Range Up | 0 s a 36 s | 2 s |
@@ -46,6 +46,11 @@ Nos presets `.es3`, os valores podem ser escritos como aparecem no painel (`30%`
 | `osc3_fine` | Osc 3 Cent | -50 c a 50 c | 0 c |
 | `osc3_wave` | Osc 3 Wave | Digiwave, Noise, Saw Sync, Square Sync, Triangle, Sawtooth, Square … Pulse 1% | Sawtooth |
 | `osc3_digiwave` | Osc 3 Digiwave | 1 (sine) a 100 (clus8) | sine |
+| `osc1_layer_triangle` | Osc 1 Layer Triangle | 0% a 100% | 0% |
+| `osc1_layer_saw` | Osc 1 Layer Sawtooth | 0% a 100% | 0% |
+| `osc1_layer_square` | Osc 1 Layer Square | 0% a 100% | 0% |
+| `osc1_layer_sub1` | Osc 1 Layer Square -1 Oct | 0% a 100% | 0% |
+| `osc1_layer_sub2` | Osc 1 Layer Square -2 Oct | 0% a 100% | 0% |
 
 ## Filtros
 
@@ -54,22 +59,22 @@ Nos presets `.es3`, os valores podem ser escritos como aparecem no painel (`30%`
 | `flt_on` | Filter On | Off, On | On |
 | `flt_config` | Filter Config | parallel, series | series |
 | `flt_blend` | Filter Blend | -1.00 a 1.00 | 0.00 |
-| `flt_drive` | Filter Drive | 0% a 100% | 0% |
+| `flt_drive` | Filter Drive | 0.00 a 1.00 | 0.00 |
 | `flt1_mode` | Filter 1 Mode | Lo, Hi, Peak, BR, BP | Lo |
 | `flt1_cutoff` | Filter 1 Cutoff | 0.000 (20 Hz) a 1.000 (20480 Hz) | 1.000 |
-| `flt1_res` | Filter 1 Resonance | 0% a 100% | 0% |
+| `flt1_res` | Filter 1 Resonance | 0.00 a 1.00 | 0.00 |
 | `flt2_slope` | Filter 2 Slope | 12dB, 18dB, 24dB | 24dB |
 | `flt2_fat` | Filter 2 Fat | Off, On | On |
 | `flt2_cutoff` | Filter 2 Cutoff | 0.000 (20 Hz) a 1.000 (20480 Hz) | 1.000 |
-| `flt2_res` | Filter 2 Resonance | 0% a 100% | 0% |
-| `flt2_fm` | Filter 2 FM | 0% a 100% | 0% |
+| `flt2_res` | Filter 2 Resonance | 0.00 a 1.00 | 0.00 |
+| `flt2_fm` | Filter 2 FM | 0.00 a 1.00 | 0.00 |
 
 ## Saída
 
 | ID | Nome no programa de música | Faixa | Padrão |
 |---|---|---|---|
-| `volume` | Volume | -inf dB a 6.0 dB | -3.0 dB |
-| `sine_level` | Sine Level | 0% a 100% | 0% |
+| `volume` | Volume | -inf dB a 6.0 dB | 0.0 dB |
+| `sine_level` | Sine Level | 0.000 a 1.000 | 0.000 |
 
 ## LFOs
 
@@ -169,6 +174,9 @@ Nos presets `.es3`, os valores podem ser escritos como aparecem no painel (`30%`
 |---|---|---|---|
 | `transpose` | Transpose | -24 s a 24 s | 0 s |
 | `aliasing` | Aliasing | 0% a 100% | 50% |
+| `sound_character` | Sound Character | Classic, ES3 1.5.3 | Classic |
+| `vel_volume` | Velocity to Volume | 0% a 100% | 0% |
+| `vel_pan` | Velocity to Pan | -100% a +100% | 0% |
 
 ## Pontos do Vector Envelope
 

@@ -148,6 +148,12 @@ void Engine::updateShared()
 
     const float upwards = target[P::BendUp], downwards = target[P::BendDown] < 0.0f ? upwards : target[P::BendDown];
     shared.bend = bendNow * (bendNow >= 0.0f ? upwards : downwards);
+    shared.classic = target.i (P::Character) == (int) SoundCharacter::Classic;
+    for (int f : { 0, 1 })
+    {
+        const float knob = p[(size_t) (f == 0 ? P::Flt1Cut : P::Flt2Cut)];
+        shared.cut[f] = shared.classic ? classicCut (knob) : knob;
+    }
     shared.lfo1Hz = lfoRateHz (p[(size_t) P::Lfo1Rate]);
     const float analog = p[(size_t) P::Analog];
     shared.analogCut = analog > 0.0f ? tuning::analogCutoff * std::cbrt (analog * analog) : 0.0f;
@@ -156,6 +162,8 @@ void Engine::updateShared()
     // desligado, um oscilador tambem deixa de alimentar o FM e o Ring; so o relogio do sync continua
     for (int i = 0; i < kNumOscs; ++i)
         shared.waves[i] = target.on (P::osc (i, P::OOn)) ? OscillatorBank::waveFor (i, p[(size_t) P::osc (i, P::OWave)]) : OscillatorBank::Wave::Off;
+    for (int l = 0; l < kNumLayers; ++l)
+        if (p[(size_t) (P::LayerTriangle + l)] > 0.0f && target.on (P::Osc1On)) shared.waves[0] = OscillatorBank::Wave::Layers;
     const float a = p[(size_t) P::Aliasing];
     shared.kernel.setAliasing (a);
     // harmonico mais agudo das Digiwaves, em fracao da taxa: acima de 0,5 ele dobra para dentro da faixa audivel
@@ -194,6 +202,7 @@ void Engine::updateShared()
     EffectSettings fx;
     fx.distortion = p[(size_t) P::DistAmount];
     fx.hard = target.on (P::DistHard);
+    fx.classic = shared.classic;
     fx.tone = p[(size_t) P::DistTone];
     fx.type = (ModFx) target.i (P::ModFxType);
     fx.intensity = p[(size_t) P::ModFxIntensity];

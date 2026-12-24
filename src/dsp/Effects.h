@@ -13,7 +13,7 @@ namespace es3
 struct EffectSettings
 {
     float distortion = 0.0f, tone = 1.0f;
-    bool hard = false;
+    bool hard = false, classic = true;
     ModFx type = ModFx::Chorus;
     float intensity = 0.0f, speed = 0.4f;
 };
@@ -45,7 +45,8 @@ private:
     int writeIndex = 0, mask = 0;
     double lfoPhase = 0.0, lfoStep = 0.0;
 
-    struct Distortion { float gain = 1, wet = 0, tone = 1, level = 1, hard = 0; };
+    struct Distortion { float gain = 1, wet = 0, tone = 1, level = 1, hard = 0, trim = 0.34f; };       // trim: volume do Hard classico
+    bool classic = true;
     struct Modulation { float wet = 0, depth = 0; };
     Distortion dist, distGoal, distStep;
     Modulation mod, modGoal, modStep;

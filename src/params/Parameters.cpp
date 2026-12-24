@@ -76,9 +76,9 @@ std::vector<ParamSpec> buildTable()
 
     // ---- global
     flt     (Tune,      "tune",       "Tune",       Group::Global, -50.0f, 50.0f, 0.0f, Unit::Cents);
-    flt     (Analog,    "analog",     "Analog",     Group::Global, 0.0f, 1.0f, 0.0f, Unit::Percent, false, 0.5f);
+    flt     (Analog,    "analog",     "Analog",     Group::Global, 0.0f, 1.0f, 0.0f, Unit::Thousandths, false, 0.5f);
     choice  (Cbd,       "cbd",        "CBD",        Group::Global, { "Off", "25%", "50%", "75%", "100%" }, 0);
-    flt     (P::Glide,  "glide",      "Glide",      Group::Global, 0.0f, 5000.0f, 0.0f, Unit::Milliseconds, false, 1.0f / 3.0f);
+    flt     (P::Glide,  "glide",      "Glide",      Group::Global, 0.0f, 5000.0f, 0.0f, Unit::GlideTime, false, 1.0f / 3.0f);
     integer (BendUp,    "bend_up",    "Bend Range Up",   Group::Global, 0, 36, 2, Unit::Semitones);
     integer (BendDown,  "bend_down",  "Bend Range Down", Group::Global, -1, 36, -1, Unit::BendDown);
     choice  (P::KeyMode,"key_mode",   "Keyboard Mode", Group::Global, { "Poly", "Mono", "Legato" }, 0);
@@ -86,7 +86,7 @@ std::vector<ParamSpec> buildTable()
     toggle  (Unison,    "unison",     "Unison",     Group::Global, false);
     choice  (P::OscStart,"osc_start", "Osc Start",  Group::Global, { "free", "soft", "hard" }, 0);
     toggle  (FltReset,  "flt_reset",  "Flt Reset",  Group::Global, false);
-    flt     (Volume,    "volume",     "Volume",     Group::Amp, -60.0f, 6.0f, -3.0f, Unit::Decibels, true, 1.913f);      // 0 dB cai em +90 graus, como no manual
+    flt     (Volume,    "volume",     "Volume",     Group::Amp, -60.0f, 6.0f, 0.0f, Unit::Decibels, true, 1.913f);      // 0 dB cai em +90 graus, como no manual
 
     // ---- osciladores
     for (int o = 0; o < kNumOscs; ++o)
@@ -104,16 +104,16 @@ std::vector<ParamSpec> buildTable()
     toggle (FltOn,     "flt_on",     "Filter On",      Group::Filter, true);
     choice (FltSeries, "flt_config", "Filter Config",  Group::Filter, { "parallel", "series" }, 1);
     flt    (P::FltBlend, "flt_blend", "Filter Blend",  Group::Filter, -1.0f, 1.0f, 0.0f, Unit::Blend, true);
-    flt    (FltDrive,  "flt_drive",  "Filter Drive",   Group::Filter, 0.0f, 1.0f, 0.0f, Unit::Percent, true);
+    flt    (FltDrive,  "flt_drive",  "Filter Drive",   Group::Filter, 0.0f, 1.0f, 0.0f, Unit::Hundredths, true);
     choice (Flt1Mode,  "flt1_mode",  "Filter 1 Mode",  Group::Filter, { "Lo", "Hi", "Peak", "BR", "BP" }, 0);
     flt    (Flt1Cut,   "flt1_cutoff","Filter 1 Cutoff",Group::Filter, 0.0f, 1.0f, 1.0f, Unit::CutNorm, true);
-    flt    (Flt1Res,   "flt1_res",   "Filter 1 Resonance", Group::Filter, 0.0f, 1.0f, 0.0f, Unit::Percent, true);
+    flt    (Flt1Res,   "flt1_res",   "Filter 1 Resonance", Group::Filter, 0.0f, 1.0f, 0.0f, Unit::Hundredths, true);
     choice (Flt2Slope, "flt2_slope", "Filter 2 Slope", Group::Filter, { "12dB", "18dB", "24dB" }, 2);
     toggle (Flt2Fat,   "flt2_fat",   "Filter 2 Fat",   Group::Filter, true);
     flt    (Flt2Cut,   "flt2_cutoff","Filter 2 Cutoff",Group::Filter, 0.0f, 1.0f, 1.0f, Unit::CutNorm, true);
-    flt    (Flt2Res,   "flt2_res",   "Filter 2 Resonance", Group::Filter, 0.0f, 1.0f, 0.0f, Unit::Percent, true);
-    flt    (Flt2Fm,    "flt2_fm",    "Filter 2 FM",    Group::Filter, 0.0f, 1.0f, 0.0f, Unit::Percent, true);
-    flt    (SineLevel, "sine_level", "Sine Level",     Group::Amp, 0.0f, 1.0f, 0.0f, Unit::Percent, true, 0.5f);
+    flt    (Flt2Res,   "flt2_res",   "Filter 2 Resonance", Group::Filter, 0.0f, 1.0f, 0.0f, Unit::Hundredths, true);
+    flt    (Flt2Fm,    "flt2_fm",    "Filter 2 FM",    Group::Filter, 0.0f, 1.0f, 0.0f, Unit::Hundredths, true);
+    flt    (SineLevel, "sine_level", "Sine Level",     Group::Amp, 0.0f, 1.0f, 0.0f, Unit::Thousandths, true, 0.5f);
 
     // ---- LFOs
     const std::vector<std::string> lfoWaves { "Triangle", "Saw Down", "Saw Up", "Square +", "Square +/-", "Random", "Random Smooth" };
@@ -229,6 +229,14 @@ std::vector<ParamSpec> buildTable()
     for (int m = 0; m < (int) std::size (macros); ++m)
         flt (MacroDetune + m, std::string ("macro_") + macros[m][0], std::string ("Macro ") + macros[m][1], Group::Macros, -1.0f, 1.0f, 0.0f, Unit::Macro, true);
 
+    // ---- 1.5.4
+    choice (Character, "sound_character", "Sound Character", Group::Advanced, { "Classic", "ES3 1.5.3" }, 0);
+    flt    (VelVolume, "vel_volume", "Velocity to Volume", Group::Advanced, 0.0f, 1.0f, 0.0f, Unit::Percent);
+    flt    (VelPan,    "vel_pan",    "Velocity to Pan",    Group::Advanced, -1.0f, 1.0f, 0.0f, Unit::Macro);
+    const char* const layers[][2] = { { "triangle", "Triangle" }, { "saw", "Sawtooth" }, { "square", "Square" }, { "sub1", "Square -1 Oct" }, { "sub2", "Square -2 Oct" } };
+    for (int l = 0; l < kNumLayers; ++l)
+        flt (LayerTriangle + l, std::string ("osc1_layer_") + layers[l][0], std::string ("Osc 1 Layer ") + layers[l][1], Group::Oscillators, 0.0f, 1.0f, 0.0f, Unit::Percent, true);
+
     return t;
 }
 } // namespace
@@ -278,6 +286,12 @@ Patch::Patch()
 {
     const auto& t = paramTable();
     for (size_t i = 0; i < t.size(); ++i) v[i] = t[i].def;
+}
+
+void Patch::useOldSound()
+{
+    (*this)[P::Volume] = -3.0f;
+    (*this)[P::Character] = (float) SoundCharacter::Version153;
 }
 
 void Patch::useOldMix()
@@ -353,6 +367,12 @@ float scaledTargetFactor (float m)
 }
 
 double cutoffHz (float c) { return 20.0 * std::exp2 (10.0 * (double) c); }
+
+// No ES2 do Logic Platinum, o botao em 0,400 corta onde o ES3 cortava em 0,608: o comeco do curso anda depressa e o fim,
+// devagar. Uma potencia passa por esse ponto e pelos dois extremos.
+static constexpr float kClassicCurve = 0.543f;
+float classicCut (float knob)     { return knob <= 0.0f ? 0.0f : std::pow (std::min (knob, 1.0f), kClassicCurve); }
+float classicKnob (float cut)     { return cut <= 0.0f ? 0.0f : std::pow (std::min (cut, 1.0f), 1.0f / kClassicCurve); }
 
 const char* ccName (int cc)
 {
@@ -466,6 +486,9 @@ std::string valueToText (int index, float v)
         case Unit::Bipolar:
         case Unit::Blend:        return fmt ("%.2f", std::fabs (v) < 0.005f ? 0.0 : v);
         case Unit::Macro:        { const double percent = std::round (v * 100.0); return percent == 0.0 ? std::string ("0%") : fmt ("%+.0f%%", percent); }
+        case Unit::Hundredths:   return fmt ("%.2f", v);
+        case Unit::GlideTime:    return fmt (v < 99.0f ? "%.1f ms" : "%.0f ms", v);
+        case Unit::Thousandths:
         case Unit::Coordinate:   return fmt ("%.3f", v);
         case Unit::Cents:        return fmt ("%.0f c", v);
         case Unit::Semitones:    return fmt ("%.0f s", v);
@@ -540,8 +563,11 @@ bool textToValue (int index, const std::string& input, float& result)
         case Unit::Distortion:   if (text == "off") return done (0.0f); return hasNumber ? done (contains (text, "%") ? n / 100.0f : n / kDistortionDb) : false;
         case Unit::Tone:         return hasNumber ? done (contains (text, "%") ? n / 100.0f : tonePosition (contains (text, "k") ? n * 1000.0f : n)) : false;
         case Unit::FxSpeed:      return hasNumber ? done (contains (text, "%") ? n / 100.0f : fxSpeedPosition (n)) : false;
+        case Unit::Hundredths:
+        case Unit::Thousandths:  return hasNumber ? done (contains (text, "%") ? n / 100.0f : n) : false;
+        case Unit::GlideTime:
         case Unit::Milliseconds: return hasNumber ? done (ms) : false;
-        case Unit::CutNorm:      if (hasNumber && contains (text, "hz")) return done ((float) std::log2 (std::max (20.0, (double) n * (contains (text, "khz") ? 1000.0 : 1.0)) / 20.0) / 10.0f);
+        case Unit::CutNorm:      if (hasNumber && contains (text, "hz")) return done (classicKnob ((float) std::log2 (std::max (20.0, (double) n * (contains (text, "khz") ? 1000.0 : 1.0)) / 20.0) / 10.0f));
                                  return hasNumber ? done (n) : false;
         case Unit::LfoRate:      if (text == "dc") return done (0.0f); return hasNumber ? done (lfoRatePosition (n)) : false;
         case Unit::Lfo2Rate:     { if (text == "dc") return done (0.0f); float p; if (syncFromText (p)) return done (p); return hasNumber ? done (lfoRatePosition (n)) : false; }
