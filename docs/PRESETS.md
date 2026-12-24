@@ -17,7 +17,8 @@ Clique no nome do preset, no alto da janela:
 | *Init* | volta ao som inicial |
 | *Tamanho da janela* | de 75% a 300% |
 | suas pastas | cada pasta importada ou criada vira **uma aba com o nome dela**; o que havia dentro fica dentro |
-| **Presets de fábrica do ES3** | os 83 sons que acompanham o ES3, separados por assunto (Sync, FM, Ring, Envelopes…) |
+| **Presets de fábrica do ES3** | 83 sons que mostram cada recurso, separados por assunto (Sync, FM, Ring, Envelopes…) |
+| **Factory presets 2** | 42 sons para pop, eletropop, dance pop, eurodance e trance melódico: baixos, leads, acordes, plucks, pads, sequências e impactos |
 | *Sobre*, *Ajuda* | a versão, os criadores e as licenças; o manual completo |
 
 ## A pasta no Windows
@@ -28,7 +29,7 @@ abrir.
 
 ### Os presets de fábrica
 
-Eles são arquivos como os seus, na pasta `Presets de fábrica do ES3` (`ES3 Factory Presets` quando o idioma é inglês). Você pode movê-los, renomeá-los,
+Eles são arquivos como os seus, nas pastas `Presets de fábrica do ES3` (`ES3 Factory Presets` quando o idioma é inglês) e `Factory presets 2`. Você pode movê-los, renomeá-los,
 editá-los e apagá-los. O ES3 os grava na primeira abertura e **não desfaz** o que você mudou, nem ao atualizar: uma versão nova acrescenta sons
 novos e só melhora os que continuam como foram criados. *Importar* > *Restaurar os presets de fábrica* devolve os que foram apagados ou alterados.
 
@@ -61,7 +62,7 @@ env3_release = 250 ms
 - Uma Digiwave importada aparece como `osc1_digiwave_bank` (a pasta) e `osc1_digiwave_name`.
 - Um `.es3bank` é uma sequência de presets no mesmo arquivo.
 
-Os **83 presets próprios** estão em `resources/presets/fabrica.es3bank`. Nenhum foi copiado do ES2.
+Os **125 presets próprios** estão em `resources/presets`, nos arquivos `fabrica.es3bank` e `fabrica2.es3bank`. Nenhum foi copiado de outro sintetizador.
 
 ## Presets originais do ES2 (`.pst`)
 
@@ -100,6 +101,27 @@ O que muda na exportação, porque o ES2 não tem equivalente: a transposição 
 que eles alcançam, a ligação "via Max" vira uma intensidade fixa, Digiwaves nativas viram a do ES2 mais parecida, e o Aliasing, a qualidade e a descrição
 não são gravados. O ES3 avisa quando uma onda ou a afinação precisou ser trocada.
 
+## Presets do ES1, ES M, ES P, ES E e EFM1
+
+Os `.pst` destes sintetizadores do Logic abrem do mesmo jeito: um arquivo, uma pasta ou um ZIP. O ES3 reconhece de qual deles é cada arquivo, monta um som equivalente
+com os próprios osciladores, filtros e envelopes e avisa o que foi aproximado.
+
+| Sintetizador | Semelhança estimada | O que fica diferente |
+|---|---|---|
+| **ES1** | 82% | o sub-oscilador e a onda principal são os do ES3; o caráter do filtro é o do ES2 |
+| **ES M** | 85% | o overdrive e a queda do filtro seguem as curvas do ES3 |
+| **ES P** | 84% | as cinco ondas somadas usam as camadas do oscilador 1; o chorus é o do ES3 |
+| **ES E** | 82% | o conjunto (*ensemble*) usa o chorus do ES3 |
+| **EFM1** | 82% | a FM usa a lei do ES3, que não é a mesma, e a onda do modulador é aproximada |
+
+**O que a porcentagem quer dizer.** Cada controle recebeu um peso, pela importância no som, e uma nota, pelo quanto o ES3 reproduz o que a documentação pública
+descreve. A porcentagem é a média. É uma **estimativa** (P): nenhum desses sintetizadores estava disponível para comparar o som, e os arquivos dos testes foram montados
+pelo próprio teste. Se um preset soar errado, o arquivo `.pst` e uma gravação dele ajudam a corrigir.
+
+As ondas de cada um também podem ser importadas: [Ondas por sintetizador](DIGIWAVES.md#ondas-por-sintetizador).
+
+## Dentro do arquivo `.pst`
+
 ### Como o arquivo é organizado
 
 A Apple não publica este formato. O mapa abaixo reúne medições de projetos abertos (créditos no fim), presets de tutorial com
@@ -107,7 +129,7 @@ descrição pública e estatísticas dos 257 arquivos. Nenhum código de terceir
 
 | Trecho | Conteúdo |
 |---|---|
-| Cabeçalho, 24 bytes | tamanho, versão, quantidade de números, assinatura de 8 letras, código do instrumento (**214 = ES2**) |
+| Cabeçalho, 24 bytes | tamanho, versão, quantidade de números, assinatura de 8 letras, código do instrumento (**214 = ES2**; os outros sintetizadores têm códigos próprios) |
 | Assinatura `GAMETSPP` | números com o byte menos significativo primeiro |
 | Assinatura `EMAGPPST` | o inverso (Macs antigos) |
 | Variante mais antiga | um cabeçalho `GAMEPMAS` dentro do outro |
@@ -188,5 +210,5 @@ variação de **3,7 dB** entre presets, sem ligação clara com nenhum recurso. 
 ### Créditos
 
 - [echoes-pro-studio](https://github.com/bramble-apps/echoes-pro-studio) (GPL-3.0): posições de vários parâmetros, medidas no Logic.
-- [wavelength](https://github.com/austinginder/wavelength) (MIT): parte do mapa e a calibração dos tempos com sons do GarageBand.
-- [logicxkit](https://github.com/phierceweb/logicxkit) (Apache-2.0): lista de parâmetros do instrumento 214.
+- [wavelength](https://github.com/austinginder/wavelength) (MIT): parte do mapa, a calibração dos tempos com sons do GarageBand e a ordem dos números do ES1 ao EFM1.
+- [logicxkit](https://github.com/phierceweb/logicxkit) (Apache-2.0): lista de parâmetros do instrumento 214 e dos outros cinco sintetizadores.

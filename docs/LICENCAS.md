@@ -43,6 +43,11 @@ copia todos para `C:\Program Files\ES3\Licencas`.
 Ferramentas usadas só para compilar e testar, que não fazem parte do programa: Catch2 (BSL-1.0), pluginval
 (GPL-3.0), Inno Setup, CMake, Ninja e ccache.
 
+## Formatos estudados
+
+A posição dos números dentro dos arquivos `.pst` foi conferida com dois projetos abertos: [logicxkit](https://github.com/phierceweb/logicxkit) (Apache-2.0) e
+[wavelength](https://github.com/austinginder/wavelength) (MIT). Nenhum código deles foi copiado.
+
 ## Marcas
 
 O ES3 é um projeto independente, sem vínculo com a Apple, a Steinberg ou a Image-Line. *ES2* e *Logic Pro* são

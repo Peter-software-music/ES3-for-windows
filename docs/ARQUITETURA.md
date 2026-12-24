@@ -6,7 +6,7 @@ interface. O **plugin** usa o JUCE para falar com o programa hospedeiro, desenha
 ```
 src/params      tabela única de parâmetros: IDs, faixas, textos e conversões; os dois idiomas
 src/dsp         motor de áudio: vozes, osciladores, filtros, envelopes, LFOs, vetor e efeitos; leitor de ondas
-src/presets     presets em texto (.es3), leitor e gravador de .pst, conversor do ES2 e o botão RND
+src/presets     presets em texto (.es3), leitor e gravador de .pst, conversores do ES2 e dos outros sintetizadores e o botão RND
 src/plugin      processador JUCE, estado do projeto, MIDI, bibliotecas de presets e de Digiwaves, preferências, aviso de versão
 src/ui          interface desenhada por código, sem imagens; o manual
 src/standalone  programa independente: a janela, a página de áudio e MIDI e os modos de som
@@ -50,8 +50,8 @@ que o áudio com certeza deixou de usá-lo.
 (`UserFolder`) compara um resumo da pasta a cada dois segundos e avisa as bibliotecas (`PresetManager` e `DigiwaveLibrary`) quando algo
 muda. Pastas e ZIPs entram pelo mesmo caminho (`ImportSource`), que ignora arquivos ocultos e nomes perigosos.
 
-Os presets de fábrica são gravados ali na primeira abertura. A lista do que já foi entregue, com um resumo de cada arquivo, fica em
-`%APPDATA%\ES3\Presets de fabrica.txt`: é ela que permite atualizar só o que ninguém mexeu.
+Os presets de fábrica e as Digiwaves nativas são gravados ali na primeira abertura. A lista do que já foi entregue, com um resumo de cada arquivo, fica em
+`%APPDATA%\ES3` (`Presets de fabrica.txt` e `Digiwaves de fabrica.txt`): é ela que permite saber o que ninguém mexeu.
 
 ## A tela
 
@@ -83,10 +83,10 @@ deles. Há um teste que acusa isso.
 
 ## Estado do projeto
 
-O host recebe um XML (`ES3`, versão 3) com os parâmetros por ID, o nome e os dados do preset — inclusive chaves que esta
+O host recebe um XML (`ES3`, versão 4) com os parâmetros por ID, o nome e os dados do preset — inclusive chaves que esta
 versão não conhece, que são mantidas —, os nomes das Digiwaves importadas, a qualidade e o estado da janela. Parâmetros ausentes ficam no
 valor padrão. Projetos da versão 1.0.0 (XML versão 1) abrem inteiros; o Aliasing deles é convertido para a escala nova. Até a versão 2, um parâmetro
-ausente do triângulo de mistura vale o canto do oscilador 1, o padrão daquela época.
+ausente do triângulo de mistura vale o canto do oscilador 1, o padrão daquela época. Até a versão 3, o som usa o caráter *ES3 1.5.3*.
 
 As preferências (idioma, skin, barra, dicas, mouse) valem para todos os projetos e ficam em `%APPDATA%\ES3\Preferencias.xml`.
 
@@ -100,6 +100,7 @@ As preferências (idioma, skin, barra, dicas, mouse) valem para todos os projeto
 | filtros | `src/dsp/Filters.h` |
 | macros | `src/params/Macros.cpp` |
 | conversão de presets do ES2 | `src/presets/Es2Import.cpp` |
+| conversão de presets do ES1, ES M, ES P, ES E e EFM1 | `src/presets/Family.cpp` |
 | Digiwaves e ondas básicas importadas | `src/dsp/DigiwaveImport.cpp`, `src/dsp/BasicWaves.cpp`, `src/plugin/DigiwaveLibrary.cpp` |
 | um controle da tela | `src/ui/Controls.cpp` |
 | o giro dos filtros | `src/ui/FilterDisc.cpp` |

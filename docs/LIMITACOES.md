@@ -19,7 +19,9 @@ perfeita.** Este documento separa o que se sabe do que foi escolhido.
 |---|---|
 | Digiwaves | As 100 ondas nativas são próprias (P). Com as do ES2 importadas, o timbre é o delas; o volume relativo entre elas não é conhecido (P) |
 | Aliasing | 30% usa a borda medida em ondas do ES2 (G); o padrão de 50% foi escolhido de ouvido, comparado ao Logic Platinum 5.5 (P). O da senoide é próprio (P) |
-| Drive e Osc Start | A quantidade de saturação e a força dos cliques foram ajustadas pelo pedido de quem conhece o ES2, sem medição (P) |
+| Cut, ressonância no máximo, Drive, Distortion Hard e Osc Start | Ajustados pela descrição de quem compara o ES3 com o Logic Platinum 5.5, sem gravações nem medição (P). Não se sabe se o ES2 atual se comporta igual |
+| Brilho da serra | Escolha do ES3, a pedido da equipe (P) |
+| Presets do ES1, ES M, ES P, ES E e EFM1 | A porcentagem de semelhança é uma estimativa, sem comparação com o som original ([como](PRESETS.md#presets-do-es1-es-m-es-p-es-e-e-efm1)) |
 | Profundidade da FM | Índice até 8 com curva quadrática; `Osc1WaveB` multiplica por até 8 (P) |
 | Filtro 1 | Q mínimo de 0,65 medido (G); o resto da curva de ressonância é P |
 | Filtro 2 | O limiar de oscilação vem de um preset real (R); a topologia em escada é P |
@@ -45,13 +47,14 @@ perfeita.** Este documento separa o que se sabe do que foi escolhido.
 - A versão 1.0.0 foi testada no FL Studio pela equipe do projeto; as seguintes passam por testes automáticos fora dele. Veja [TESTES.md](TESTES.md).
 - Os arquivos `.pst` gravados pelo ES3 ainda não foram abertos no Logic.
 - O instalador não tem assinatura digital: o Windows mostra um aviso, e o "Controle Inteligente de Aplicativos" pode bloqueá-lo.
+- O pan por nota do Piano roll do FL Studio não chega a plugins de terceiros. O ES3 tem *Velocity para o pan* em *Avançado*.
 - O side chain depende de como o programa hospedeiro liga a entrada auxiliar.
 - Os menus, avisos, dicas e o manual existem em português e inglês; os nomes no painel ficam em inglês, como no ES2.
 - Presets e projetos guardam o nome das Digiwaves importadas, não as ondas. Em outro computador, elas precisam ser importadas também.
 
 ## Comparações com outros sintetizadores
 
-Synth1, Sylenth1, Access Virus TI e Roland JP-8080 aparecem na especificação só como contexto de época. Nenhum foi medido, e o ES3 não
+Synth1, Sylenth1, Access Virus, Nord Lead e Roland JP-8080 aparecem na especificação só como contexto de época e inspiração. Nenhum foi medido, e o ES3 não
 afirma equivalência com eles.
 
 ## Fontes
@@ -59,4 +62,5 @@ afirma equivalência com eles.
 - Manual *Logic Pro 9 Instruments* e *MainStage 2*, capítulo do ES2 (help.apple.com), e páginas atuais de ajuda do ES2 em
   support.apple.com/guide/logicpro. Foram consultados por meio de buscas, porque os sites não puderam ser abertos daqui.
 - Imagem do painel e sete gravações enviadas com a especificação ([ANALISE-DAS-GRAVACOES.md](ANALISE-DAS-GRAVACOES.md)).
+- Páginas do ES1, ES M, ES P, ES E e EFM1 nos mesmos sites, também consultadas por meio de buscas.
 - Projetos citados em [PRESETS.md](PRESETS.md#créditos).

@@ -17,6 +17,12 @@ presets reais do ES2 · **I** inferido · **P** provisório, escolha do ES3.
 nota e só dispara os envelopes quando não há tecla presa; o Glide também só atua em notas ligadas.
 Ao soltar uma tecla em Mono, o som volta para a tecla ainda presa sem novo disparo (P).
 
+**Velocity (D).** Como no ES2, a ENV 3 tem o controle `Vel` e o Router tem a fonte `Velo`. Em *Avançado*, *Velocity para o volume* e *para o pan* (extras do ES3) fazem
+o mesmo em qualquer preset.
+
+**Caráter do som.** *Clássico* reúne os ajustes da 1.5.4: a curva do Cut, a ressonância com o corte aberto, o Drive, a Distortion Hard e o brilho da serra. *ES3 1.5.3* é o motor
+anterior, com saída idêntica bit a bit em 60 sons sorteados. Projetos e presets feitos até a 1.5.3 abrem com ele.
+
 **Unison (D).** Em Mono e Legato, empilha tantas vozes quanto `Voices`. Em Poly, usa duas vozes por nota.
 A desafinação vem do botão Analog; as vozes se espalham no estéreo até 60% (P). As vozes **se somam**, sem compensação
 de volume: é o que melhor iguala o volume dos 52 presets reais em unison monofônico ao dos demais (R).

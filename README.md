@@ -29,11 +29,12 @@ O que mudou em cada versão está em **[Novidades](docs/NOVIDADES.md)**.
 
 **Presets e ondas**
 
-- 83 presets próprios
+- 125 presets próprios, em duas pastas: uma mostra cada recurso, a outra traz sons para pop, eurodance e trance
 - **abre, converte e salva presets do ES2 (`.pst`)**, um a um, em pastas ou em ZIP
+- **abre também os do ES1, ES M, ES P, ES E e EFM1**, com semelhança estimada entre 82% e 85% ([detalhes](docs/PRESETS.md#presets-do-es1-es-m-es-p-es-e-e-efm1))
 - **importa as Digiwaves do ES2** que você tiver, e os `.pst` passam a usar a onda certa ([como](docs/DIGIWAVES.md))
-- troca até as ondas básicas dos osciladores pelas suas
-- pastas e presets, também os de fábrica, organizados pelo Explorador do Windows
+- troca até as ondas básicas dos osciladores pelas suas, com um conjunto para cada sintetizador
+- presets e ondas, também os de fábrica, organizados pelo Explorador do Windows
 - soundbanks: coleções de presets em um arquivo só
 
 **Tela**

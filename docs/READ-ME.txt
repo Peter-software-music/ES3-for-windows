@@ -39,8 +39,9 @@ General creator: Peter Afton. Programmer and co-creator: Adriel Gibran.
 
 4. PRESETS
 
-   The list shows a tab for each folder of yours and "ES3 Factory Presets",
-   the sounds that come with ES3. The menu loads and saves presets, imports
+   The list shows a tab for each folder of yours and two factory folders:
+   "ES3 Factory Presets" shows each feature, and "Factory presets 2" has
+   sounds for pop, eurodance and trance. The menu loads and saves presets, imports
    folders, files and ZIPs (.es3 and .pst from ES2), saves as .es3, .pst or
    default preset (the sound ES3 starts with), and creates, exports and
    imports soundbanks. "Init" goes back to the initial sound. The .pst files
@@ -48,6 +49,10 @@ General creator: Peter Afton. Programmer and co-creator: Adriel Gibran.
    All presets, the factory ones included, live in Documents\ES3\Presets:
    whatever you change there in Explorer shows up in ES3.
    A converted .pst sounds as close as possible, not identical.
+
+   .pst files from ES1, ES M, ES P, ES E and EFM1 open too, with an
+   estimated similarity of 82%, 85%, 84%, 82% and 82%. This estimate comes
+   from the public documentation, not from comparing the original sound.
 
 
 5. ES2 DIGIWAVES
@@ -59,15 +64,20 @@ General creator: Peter Afton. Programmer and co-creator: Adriel Gibran.
    had already converted. They live in Documents\ES3\Digiwaves.
 
    Files called sine, triangle, saw, square or pulse replace ES3's basic
-   waves instead of joining the list. To go back to ES3's own, turn the
-   option off in "Advanced" > "Presets and Digiwaves".
+   waves instead of joining the list. For the ES1, ES M, ES P, ES E and EFM1
+   ones, put each set in a folder with that name. "Advanced" > "Oscillator
+   waves" chooses which ones to use.
+
+   The native waves are files in that folder too: you can replace, move,
+   rename and delete them. The menu of the wave name restores them.
 
 
 6. "ADVANCED" BUTTON
 
-   Quality (Draft, Default, HQ), aliasing, classic or dark skin, classic or
-   modern top bar, language, window size, help window, animations and the new
-   version notice.
+   Quality (Draft, Default, HQ), aliasing, sound character (Classic, or the
+   sound of ES3 1.5.3), oscillator waves, velocity to volume and pan, your
+   own default values, classic or dark skin, classic or modern top bar,
+   language, window size, help window, animations and the new version notice.
 
    In the strip at the bottom of the panel, "Macro" shows nine knobs that
    change several parameters at once, "MIDI" shows the controllers Ctrl A to

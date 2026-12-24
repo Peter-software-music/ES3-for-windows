@@ -57,7 +57,8 @@ Criador geral: Peter Afton. Programador e co-criador: Adriel Gibran.
 4. PRESETS
 
    Clique no nome do preset. A lista traz uma aba para cada pasta sua e
-   "Presets de fábrica do ES3", com os sons que acompanham o programa.
+   as duas pastas de fábrica: "Presets de fábrica do ES3" mostra cada recurso,
+   e "Factory presets 2" traz sons para pop, eurodance e trance.
 
    Carregar, Salvar                   abre um .es3 ou .pst; grava por cima
    Salvar como                        .es3, .pst ou preset padrão, o som com
@@ -78,6 +79,10 @@ Criador geral: Peter Afton. Programador e co-criador: Adriel Gibran.
    idêntico. Quando algo é aproximado, o ES3 avisa.
    O ES3 não traz presets da Apple. Ele abre os que você já tem.
 
+   Os .pst do ES1, ES M, ES P, ES E e EFM1 também abrem, com semelhança
+   estimada de 82%, 85%, 84%, 82% e 82%. É uma estimativa feita com a
+   documentação pública, sem comparação com o som original.
+
 
 5. DIGIWAVES DO ES2
 
@@ -95,8 +100,12 @@ Criador geral: Peter Afton. Programador e co-criador: Adriel Gibran.
    Documentos\ES3\Digiwaves, e você pode organizar as pastas pelo Explorador.
 
    Arquivos chamados sine, triangle, saw, square ou pulse substituem as
-   ondas básicas do ES3 em vez de entrar na lista. Para voltar às do ES3,
-   desligue a opção em "Avançado" > "Presets e Digiwaves".
+   ondas básicas do ES3 em vez de entrar na lista. Para as do ES1, ES M,
+   ES P, ES E e EFM1, ponha cada conjunto em uma pasta com esse nome.
+   "Avançado" > "Ondas dos osciladores" escolhe quais usar.
+
+   As ondas nativas também são arquivos dessa pasta: você pode trocar,
+   mover, renomear e apagar. O menu do nome da onda as restaura.
 
 
 6. BOTÃO "AVANÇADO"
@@ -105,6 +114,10 @@ Criador geral: Peter Afton. Programador e co-criador: Adriel Gibran.
                 mais limpo. "Processador" mostra o consumo na hora.
    Aliasing     0% é o mais limpo; 50% é o padrão, próximo do ES2; acima
                 disso, mais áspero.
+   Caráter      Clássico é o mais próximo do ES2; "ES3 1.5.3" mantém o som
+                da versão anterior. Projetos antigos já abrem com ele.
+   Velocity     leva a força das notas ao volume e ao pan em qualquer som.
+   Padrões      "Salvar como padrão" guarda os seus valores.
    Aparência    skin clássica ou escura, barra superior clássica ou moderna,
                 idioma, tamanho da janela, dicas, animações e o aviso de
                 versão nova.

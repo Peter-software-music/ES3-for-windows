@@ -1,5 +1,45 @@
 # Novidades
 
+## 1.5.4
+
+**Som, mais perto do ES2**
+
+- **Cut** com a curva do ES2: 0.400 corta o que antes só cortava em 0.608, e perto do fim do curso o filtro solta mais agudos ([medidas](FILTROS.md#cortes-e-ressonâncias)).
+- **Ressonância com o corte no máximo** agora se ouve: levanta a faixa de 10 a 20 kHz e, acima de 80%, traz frequências ásperas, parecidas com FM.
+- **Drive:** menos ganho e mais saturação, com harmônicos mais fortes. **Distortion Hard** ficou bem mais agressiva.
+- **Dente de serra** mais brilhante, cerca de +2 a +3 dB entre 10 e 20 kHz. Ondas importadas não são alteradas.
+- **Velocity para o volume e para o pan**, no botão *Avançado*. Funciona com a velocity do Piano roll.
+- Quem preferir o som anterior tem a opção **Caráter do som: ES3 1.5.3** em *Avançado*. Projetos e presets salvos já abrem com ela e continuam iguais.
+
+**Presets de mais cinco sintetizadores**
+
+O ES3 agora abre os `.pst` do ES1, ES M, ES P, ES E e EFM1, um a um, em pastas ou em ZIP. A porcentagem é uma **estimativa**, feita controle por controle
+com a documentação pública; nada foi comparado com o som original ([detalhes](PRESETS.md#presets-do-es1-es-m-es-p-es-e-e-efm1)).
+
+| ES1 | ES M | ES P | ES E | EFM1 |
+|---|---|---|---|---|
+| 82% | 85% | 84% | 82% | 82% |
+
+- As **ondas** desses sintetizadores também podem ser importadas. *Avançado* escolhe quais os osciladores usam, e cada opção aparece quando a pasta dela existe
+  ([como](DIGIWAVES.md#ondas-por-sintetizador)).
+
+**Presets e ondas**
+
+- **Factory presets 2:** 42 sons novos para pop, eletropop, dance pop, eurodance e trance melódico, em uma pasta à parte.
+- As **100 Digiwaves nativas são arquivos** em `Documentos\ES3\Digiwaves`: podem ser abertas, trocadas, movidas, renomeadas e apagadas, e o ES3 acompanha.
+
+**Tela**
+
+- **Boas-vindas** na primeira abertura depois de instalar, com idioma, skin e barra à mão.
+- Página **Avançado** redesenhada, com **valores padrão seus** para Aliasing, caráter, velocity, transposição e vozes.
+- **Volume** começa em 0 dB.
+- Números no formato do ES2: Analog e Sine Level em 0.000, filtros em 0.00, Cut em 0.000 e Glide em 0.0.
+- No Router, a linha selecionada fica mais clara.
+
+**Correção**
+
+- Uma mudança feita na pasta logo ao abrir o ES3 podia passar despercebida pelo menu.
+
 ## 1.5.3
 
 **Som**

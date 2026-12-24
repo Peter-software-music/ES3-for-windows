@@ -37,8 +37,21 @@ Senoide, triângulo, dente de serra, quadrada e pulso também podem ser as suas.
 - Maiúsculas, espaços, números e palavras como *osc* ou *wave* em volta do nome não atrapalham: `ES2 Osc1 Square Wave.aif` também serve.
 - Elas **não aparecem** na lista de Digiwaves: o ES3 passa a tocá-las no lugar das próprias, em todos os sons.
 - Não é preciso ter as cinco. As que faltarem continuam sendo as do ES3.
-- Para voltar às do ES3 sem apagar nada: *Avançado* > *Presets e Digiwaves* > *Usar as ondas básicas importadas no lugar das do ES3*.
+- Para voltar às do ES3 sem apagar nada: *Avançado* > *Ondas dos osciladores* > *ES3*.
 - O conjunto de Digiwaves do ES2 também tem uma onda `sine`. Junto dele, ela é a Digiwave 1.
+
+### Ondas por sintetizador
+
+Se você tem as ondas do ES1, ES M, ES P, ES E ou EFM1, ponha cada conjunto em uma pasta com o nome dele (`ES1`, `ES M`, `ES P`, `ES E`, `EFM1`), com os mesmos nomes de
+arquivo da tabela acima, e importe. O nome também pode estar no arquivo: `ES1 saw.wav`. Pastas ou arquivos sem nenhum desses nomes valem como do ES2.
+
+*Avançado* > *Ondas dos osciladores* escolhe o que tocar:
+
+| Opção | O que toca |
+|---|---|
+| **Automático** | as ondas do sintetizador de onde veio o preset; se faltarem, as do ES3 |
+| **ES3** | sempre as próprias |
+| **ES2, ES1, ES M, ES P, ES E, EFM1** | sempre as desse sintetizador. A opção fica disponível quando as ondas dele estão importadas |
 
 ## Como escolher uma onda
 
@@ -46,7 +59,7 @@ Clique no **nome da onda**, no oscilador. O menu tem duas abas:
 
 | Aba | Conteúdo |
 |---|---|
-| **Nativas do ES3** | as 100 ondas próprias |
+| **Nativas do ES3** | as 100 ondas próprias, e o que você puser na pasta delas |
 | **Importadas** | as suas, organizadas como na pasta |
 
 Arrastar o nome para cima ou para baixo percorre as ondas da mesma pasta.
@@ -55,6 +68,18 @@ Arrastar o nome para cima ou para baixo percorre as ondas da mesma pasta.
 
 As ondas ficam em `Documentos\ES3\Digiwaves` (*Mostrar a pasta das Digiwaves*, no menu do nome da onda). O menu acompanha o Explorador: criar, renomear e
 apagar pastas ou arquivos muda o que aparece no ES3 em cerca de dois segundos.
+
+### As nativas também são arquivos
+
+As 100 ondas próprias ficam na pasta `Digiwaves do ES3` (`ES3 Digiwaves` quando o idioma é inglês), em `.wav`, e são suas para mexer:
+
+- **trocar** o conteúdo de um arquivo muda o som de quem usa aquela onda;
+- **apagar** tira a onda do menu. Os presets que a usam continuam tocando, com a original de dentro do programa;
+- **renomear ou acrescentar** cria uma onda nova na mesma aba; **mover** para outra pasta a leva para a aba dessa pasta.
+
+O ES3 as grava uma vez e não desfaz o que você mudou, nem ao atualizar. *Restaurar as Digiwaves nativas*, no menu do nome da onda, devolve as que foram apagadas ou alteradas.
+
+### As importadas
 
 - As ondas do ES2 são reconhecidas em qualquer pasta; renomear a pasta não atrapalha. Renomear os **arquivos**, sim.
 - Para as outras ondas, o preset guarda a pasta e o nome. Se elas mudarem de lugar, o ES3 toca uma onda nativa parecida no lugar e mostra

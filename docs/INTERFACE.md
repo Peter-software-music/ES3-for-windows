@@ -77,15 +77,23 @@ vetor. Os itens selecionados e a intensidade dos botões ficam em verde.
 
 | Grupo | Opções |
 |---|---|
-| Som | qualidade **Draft**, **Default** ou **HQ**; exportar sempre em HQ; Aliasing; transposição; vozes soando; uso do processador; silenciar tudo |
+| Som | qualidade **Draft**, **Default** ou **HQ**; exportar sempre em HQ; Aliasing; **caráter do som** (Clássico ou ES3 1.5.3); **ondas dos osciladores**; **velocity** para o volume e o pan; camadas do oscilador 1; transposição; vozes soando; uso do processador; silenciar tudo |
+| Valores padrão | *Salvar como padrão* guarda Aliasing, caráter, velocity, transposição e vozes. Eles passam a valer para os ES3 novos, o *Init* e o duplo clique; *Voltar aos de fábrica* desfaz |
 | Aparência e avisos | skin, barra superior, idioma (automático, português ou inglês), tamanho da janela, janela de ajuda, animações, aviso de versão nova |
 | Mouse | roda do mouse e velocidade dos botões |
-| Presets e Digiwaves | importar e abrir as pastas; usar ou não as ondas básicas importadas |
+| Presets e Digiwaves | importar e abrir as pastas |
 
-Qualidade, Aliasing e transposição ficam no projeto. As demais opções valem para todas as janelas do ES3 neste computador.
+Qualidade, Aliasing, caráter, velocity, camadas e transposição ficam no projeto. As demais opções valem para todas as janelas do ES3 neste computador.
 
 O **idioma** muda os menus, as abas dos presets de fábrica, os ajustes, a ajuda e as mensagens. O que está escrito no painel do sintetizador
 continua em inglês, como no original.
+
+**Velocity.** A velocity das notas já chega ao ES3, como no ES2: a ENV 3 tem o controle *Vel*, e o Router tem a fonte *Velo*. As duas opções de *Avançado* são um
+atalho que vale para qualquer preset. O **pan de cada nota** do Piano roll do FL Studio não chega a plugins de terceiros; a velocity é o caminho para espalhar as notas.
+
+## Boas-vindas
+
+Aparecem na primeira abertura depois de cada instalação, ou quando as preferências são apagadas. Mostram três jeitos de começar e deixam escolher o idioma, a skin e a barra.
 
 ## Sobre, Ajuda e avisos
 

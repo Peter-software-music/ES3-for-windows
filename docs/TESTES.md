@@ -11,8 +11,10 @@ pelos próprios testes; ele acompanha cada versão em *Releases*. Sem todos os t
 | Qualidade | `QualityTests` | Draft, Default e HQ com a mesma afinação, o mesmo nível e o mesmo timbre; troca sem estalo; som igual em qualquer tamanho de bloco |
 | Macros | `MacroTests` | alcance de cada macro, centro sem efeito, limites, gravação em `.pst` |
 | Presets | `PresetTests`, `FactoryTests` | gravar e ler, arquivos danificados, conversão de `.pst` nas três variantes, ida e volta em `.pst`, RND, volume dos presets de fábrica |
+| Caráter do som | `CharacterTests` | curva do Cut, ressonância com o corte aberto, Drive, Distortion Hard, brilho da serra, velocity; projetos antigos com o som antigo |
+| Outros sintetizadores | `FamilyTests` | `.pst` do ES1, ES M, ES P, ES E e EFM1: cada controle lido e gravado, arquivos danificados |
 | Digiwaves | `DigiwaveTests` | WAV e AIFF em todos os formatos, arquivos recusados, reconhecimento do conjunto do ES2, ondas básicas |
-| Pastas e bancos | `LibraryTests` | menu de presets, soundbanks, ZIP, mudanças feitas no Explorador, ondas importadas depois do `.pst`, onda ausente |
+| Pastas e bancos | `LibraryTests` | menu de presets, soundbanks, ZIP, mudanças feitas no Explorador, ondas importadas depois do `.pst`, onda ausente, Digiwaves nativas trocadas, apagadas e restauradas |
 | Plugin | `PluginTests` | estado, projetos da versão 1.0.0, automação, taxas e blocos, side chain, nenhuma alocação de memória no thread de áudio |
 | Interface | `InterfaceTests` | cada parâmetro movido com um mouse simulado e conferido na tela; arrasto além do curso, menus, manual, avisos, desfazer, giro dos filtros, nitidez, skins, barras, idiomas, dicas, arrastar arquivos |
 | Programa independente | `StandaloneTests` | página de áudio e MIDI, taxas e tamanhos de buffer com uma placa de mentira, falhas no som, teclados MIDI |
@@ -44,7 +46,8 @@ no relatório automático. Na 1.5.0, com a janela aberta e pelo mesmo caminho de
 - **A página de áudio e MIDI com uma placa de som real.** O servidor de testes não tem uma; as trocas foram testadas com uma placa de mentira.
 - Em outros programas de música.
 - **No Logic:** os arquivos `.pst` gravados pelo ES3 só foram conferidos pelo leitor do próprio ES3.
-- Medição lado a lado com um ES2 real. A comparação do Aliasing com o Logic Platinum 5.5 foi feita de ouvido pela equipe do projeto.
+- Medição lado a lado com um ES2 real. As comparações do Aliasing, do filtro e do Drive com o Logic Platinum 5.5 foram feitas de ouvido pela equipe do projeto.
+- Presets reais do ES1, ES M, ES P, ES E e EFM1: os arquivos dos testes são montados pelo próprio teste.
 
 ## Rodar no seu computador
 
