@@ -40,18 +40,22 @@ General creator: Peter Afton. Programmer and co-creator: Adriel Gibran.
 4. PRESETS
 
    The list shows a tab for each folder of yours and two factory folders:
-   "ES3 Factory Presets" shows each feature, and "Factory presets 2" has
-   sounds for pop, eurodance and trance. The menu loads and saves presets, imports
-   folders, files and ZIPs (.es3 and .pst from ES2), saves as .es3, .pst or
-   default preset (the sound ES3 starts with), and creates, exports and
-   imports soundbanks. "Init" goes back to the initial sound. The .pst files
-   it saves follow the ES2 format, but have not been checked inside Logic yet.
+   "Factory presets 1" shows each feature, and "Factory presets 2" has
+   sounds for pop, eurodance and trance. If you already used ES3, the first
+   one keeps its old name, "ES3 Factory Presets".
+   The menu loads and saves presets, imports folders, files and ZIPs (.es3
+   and .pst from ES2), saves as .es3, .pst or default preset (the sound ES3
+   starts with), and creates, exports and imports soundbanks. "Init" goes
+   back to the initial sound. The .pst files it saves follow the ES2 format,
+   but have not been checked inside Logic yet.
    All presets, the factory ones included, live in Documents\ES3\Presets:
-   whatever you change there in Explorer shows up in ES3.
+   whatever you change there in Explorer shows up in ES3. An update leaves
+   your folders alone: new presets come in another folder, below them.
    A converted .pst sounds as close as possible, not identical.
 
-   .pst files from ES1, ES M, ES P, ES E and EFM1 open too, with an
-   estimated similarity of 82%, 85%, 84%, 82% and 82%. This estimate comes
+   .pst files from five other Logic synthesizers open too. In ES3 they are
+   called RX1, RXM, RXP, RXE and RFM2, each with its own panel, and the
+   estimated similarity is 82%, 85%, 84%, 82% and 82%. This estimate comes
    from the public documentation, not from comparing the original sound.
 
 
@@ -64,9 +68,8 @@ General creator: Peter Afton. Programmer and co-creator: Adriel Gibran.
    had already converted. They live in Documents\ES3\Digiwaves.
 
    Files called sine, triangle, saw, square or pulse replace ES3's basic
-   waves instead of joining the list. For the ES1, ES M, ES P, ES E and EFM1
-   ones, put each set in a folder with that name. "Advanced" > "Oscillator
-   waves" chooses which ones to use.
+   waves instead of joining the list. "Advanced" > "Oscillator waves"
+   chooses between the ES3 ones and the ES2 ones.
 
    The native waves are files in that folder too: you can replace, move,
    rename and delete them. The menu of the wave name restores them.
@@ -74,14 +77,18 @@ General creator: Peter Afton. Programmer and co-creator: Adriel Gibran.
 
 6. "ADVANCED" BUTTON
 
-   Quality (Draft, Default, HQ), aliasing, sound character (Classic, or the
-   sound of ES3 1.5.3), oscillator waves, velocity to volume and pan, your
-   own default values, classic or dark skin, classic or modern top bar,
-   language, window size, help window, animations and the new version notice.
+   Quality (Draft, Default, HQ), aliasing (40% by default), sound character
+   (Classic, or the sound of ES3 1.5.3), oscillator waves, velocity to volume
+   and pan, your own default values, classic or dark skin, classic or modern
+   top bar, language, window size, help window, animations and the new
+   version notice.
 
    In the strip at the bottom of the panel, "Macro" shows nine knobs that
    change several parameters at once, "MIDI" shows the controllers Ctrl A to
    F, and "Macro only" leaves only the macros and the top bar in the window.
+
+   Resonance: with Cut at maximum, Res evenly raises the highs from 8.5 to
+   20 kHz. Right-click Res for "Band", with other shapes.
 
 
 7. STANDALONE PROGRAM
@@ -94,10 +101,10 @@ General creator: Peter Afton. Programmer and co-creator: Adriel Gibran.
 
 8. UPDATE AND UNINSTALL
 
-   ES3 tells you when there is a new version. Close your music software and
-   run the new installer. If ES3 is already
+   ES3 tells you when there is a new version, even if it is already open.
+   Close your music software and run the new installer. If ES3 is already
    installed, it offers to update or to uninstall it. Your projects, presets
-   and Digiwaves are kept when updating.
+   and Digiwaves are kept when updating, and ES3 shows what changed.
 
 
 9. IF SOMETHING GOES WRONG
@@ -109,6 +116,9 @@ General creator: Peter Afton. Programmer and co-creator: Adriel Gibran.
       Draft quality.
    The Digiwave name is amber: the preset asks for a wave that has not been
       imported. A native one plays instead until you import it.
+   Another problem: "Report a problem", in the preset menu, prepares the
+      report and takes it to GitHub. Your computer's details are only added
+      if you ask.
 
 
 ----------------------------------------------------------------------

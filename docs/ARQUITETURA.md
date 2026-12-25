@@ -50,8 +50,9 @@ que o áudio com certeza deixou de usá-lo.
 (`UserFolder`) compara um resumo da pasta a cada dois segundos e avisa as bibliotecas (`PresetManager` e `DigiwaveLibrary`) quando algo
 muda. Pastas e ZIPs entram pelo mesmo caminho (`ImportSource`), que ignora arquivos ocultos e nomes perigosos.
 
-Os presets de fábrica e as Digiwaves nativas são gravados ali na primeira abertura. A lista do que já foi entregue, com um resumo de cada arquivo, fica em
-`%APPDATA%\ES3` (`Presets de fabrica.txt` e `Digiwaves de fabrica.txt`): é ela que permite saber o que ninguém mexeu.
+Os presets de fábrica e as Digiwaves nativas são gravados ali na primeira abertura. A lista do que já foi entregue, com um resumo de cada arquivo, fica na mesma pasta
+(`Presets de fabrica.txt` e `Digiwaves de fabrica.txt`). É ela que mostra o que ninguém mexeu e impede que algo apagado, movido ou renomeado apareça de novo. Até a 1.5.4 ela
+ficava em `%APPDATA%\ES3`, e desinstalar a apagava: na instalação seguinte, as pastas de fábrica voltavam.
 
 ## A tela
 
@@ -83,10 +84,10 @@ deles. Há um teste que acusa isso.
 
 ## Estado do projeto
 
-O host recebe um XML (`ES3`, versão 4) com os parâmetros por ID, o nome e os dados do preset — inclusive chaves que esta
+O host recebe um XML (`ES3`, versão 5) com os parâmetros por ID, o nome e os dados do preset — inclusive chaves que esta
 versão não conhece, que são mantidas —, os nomes das Digiwaves importadas, a qualidade e o estado da janela. Parâmetros ausentes ficam no
 valor padrão. Projetos da versão 1.0.0 (XML versão 1) abrem inteiros; o Aliasing deles é convertido para a escala nova. Até a versão 2, um parâmetro
-ausente do triângulo de mistura vale o canto do oscilador 1, o padrão daquela época. Até a versão 3, o som usa o caráter *ES3 1.5.3*.
+ausente do triângulo de mistura vale o canto do oscilador 1, o padrão daquela época. Até a versão 3, o som usa o caráter *ES3 1.5.3*. Até a versão 4, um Aliasing ausente vale 50%.
 
 As preferências (idioma, skin, barra, dicas, mouse) valem para todos os projetos e ficam em `%APPDATA%\ES3\Preferencias.xml`.
 
@@ -97,15 +98,17 @@ As preferências (idioma, skin, barra, dicas, mouse) valem para todos os projeto
 | notas, roubo de vozes, unison, controladores | `src/dsp/Engine.cpp` |
 | uma nota do começo ao fim, modulação | `src/dsp/Voice.cpp` |
 | formas de onda e aliasing | `src/dsp/Oscillators.cpp`, `src/dsp/BandLimited.cpp` |
-| filtros | `src/dsp/Filters.h` |
+| filtros, o *shelf* e as bandas da ressonância | `src/dsp/Filters.h`, `src/dsp/Filters.cpp` |
 | macros | `src/params/Macros.cpp` |
 | conversão de presets do ES2 | `src/presets/Es2Import.cpp` |
-| conversão de presets do ES1, ES M, ES P, ES E e EFM1 | `src/presets/Family.cpp` |
+| conversão dos presets RX1, RXM, RXP, RXE e RFM2, e os painéis deles | `src/presets/Family.cpp`, `src/ui/Faces.cpp` |
 | Digiwaves e ondas básicas importadas | `src/dsp/DigiwaveImport.cpp`, `src/dsp/BasicWaves.cpp`, `src/plugin/DigiwaveLibrary.cpp` |
 | um controle da tela | `src/ui/Controls.cpp` |
 | o giro dos filtros | `src/ui/FilterDisc.cpp` |
 | cores das skins | `src/ui/Theme.cpp` |
-| textos das dicas e do manual | `src/ui/Tips.cpp`, `src/ui/HelpText.cpp` |
+| textos das dicas, do manual e da lista de mudanças | `src/ui/Tips.cpp`, `src/ui/HelpText.cpp`, `src/ui/Changes.cpp` |
+| aviso de versão nova | `src/plugin/UpdateNotice.cpp` |
+| relato de problemas | `src/ui/Report.cpp`, `src/plugin/Machine.cpp` |
 | janela e som do programa independente | `src/standalone/Window.cpp`, `src/standalone/AudioModes.cpp` |
 
 Os comentários do código estão em português. Os documentos por assunto estão nesta pasta; o ponto de partida é o

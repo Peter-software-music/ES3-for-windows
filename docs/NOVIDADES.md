@@ -1,11 +1,43 @@
 # Novidades
 
+## 1.5.6
+
+**Presets RX1, RXM, RXP, RXE e RFM2**
+
+- São os nomes, no ES3, dos cinco sintetizadores do Logic que ele lê além do ES2. Os painéis são os mesmos da versão anterior.
+- **Os presets deles agora abrem.** A 1.5.4 recusava os arquivos gravados por versões antigas do Logic, com o aviso de que faltavam valores ("37 de 40"). Eles estavam
+  inteiros: versões mais novas do Logic acrescentaram controles no fim do arquivo, e o ES3 exigia todos. Agora os que não existiam valem o padrão
+  ([detalhes](PRESETS.md#presets-rx1-rxm-rxp-rxe-e-rfm2)).
+- **Basta abrir um preset** para a tela mudar. Eles tocam com as ondas do ES3, ou com as do ES2 se você as importou. A importação de ondas desses cinco saiu do programa.
+
+**Som**
+
+- **Ressonância com o Cut no máximo:** levanta por igual toda a faixa de 8,5 a 20 kHz, até 24 dB, como a banda *shelf* de um equalizador. Acima de 75%, aparecem os erros
+  digitais. Fora do máximo, ela é um pico no corte, como sempre ([medidas](FILTROS.md#ressonância-com-o-cut-no-máximo)).
+- **Banda:** com o botão direito em *Res*, a ressonância pode ser um pico largo, um pico estreito ou um *shelf* acima de 8 kHz em qualquer posição do Cut.
+- **Aliasing:** o padrão agora é **40%**. Os sons e projetos salvos continuam com o valor que tinham.
+- Projetos e presets da 1.5.4 com o Cut no máximo e a ressonância acima de zero mudam de som, por causa da correção. Os de versões anteriores continuam iguais.
+
+**Presets e pastas**
+
+- **Uma atualização não mexe na sua organização.** Pastas de fábrica apagadas, movidas ou renomeadas não voltam mais, nem depois de desinstalar e instalar de novo.
+- Presets novos virão sempre em uma pasta à parte, abaixo das outras: *Factory presets 3*, *4* e assim por diante. Em uma instalação nova, a primeira se chama
+  *Factory presets 1*; quem já tinha o ES3 continua com o nome antigo.
+
+**Avisos e ajuda**
+
+- **Lista de mudanças** na tela de boas-vindas, a cada versão instalada. Ela fica guardada em *Ajuda* > *Novidades*.
+- **Aviso de versão nova com o ES3 aberto.** Ele agora confere a cada meia hora; antes, só ao abrir a janela, uma vez por dia. Vale a partir desta versão: as anteriores
+  não recebem a correção sozinhas.
+- **Relatar um problema:** uma página para contar o que aconteceu, com campos sobre o computador, que o ES3 preenche se você pedir. O texto vai pronto para o GitHub
+  ([como funciona](INTERFACE.md#relatar-um-problema)).
+
 ## 1.5.4
 
 **Som, mais perto do ES2**
 
 - **Cut** com a curva do ES2: 0.400 corta o que antes só cortava em 0.608, e perto do fim do curso o filtro solta mais agudos ([medidas](FILTROS.md#cortes-e-ressonâncias)).
-- **Ressonância com o corte no máximo** agora se ouve: levanta a faixa de 10 a 20 kHz e, acima de 80%, traz frequências ásperas, parecidas com FM.
+- **Ressonância com o corte no máximo** agora se ouve: levanta parte dos agudos e, acima de 80%, traz frequências ásperas, parecidas com FM (refeita na 1.5.6).
 - **Drive:** menos ganho e mais saturação, com harmônicos mais fortes. **Distortion Hard** ficou bem mais agressiva.
 - **Dente de serra** mais brilhante, cerca de +2 a +3 dB entre 10 e 20 kHz. Ondas importadas não são alteradas.
 - **Velocity para o volume e para o pan**, no botão *Avançado*. Funciona com a velocity do Piano roll.
@@ -13,15 +45,12 @@
 
 **Presets de mais cinco sintetizadores**
 
-O ES3 agora abre os `.pst` do ES1, ES M, ES P, ES E e EFM1, um a um, em pastas ou em ZIP. A porcentagem é uma **estimativa**, feita controle por controle
-com a documentação pública; nada foi comparado com o som original ([detalhes](PRESETS.md#presets-do-es1-es-m-es-p-es-e-e-efm1)).
+O ES3 agora abre os `.pst` de mais cinco sintetizadores do Logic, um a um, em pastas ou em ZIP. A porcentagem é uma **estimativa**, feita controle por controle
+com a documentação pública; nada foi comparado com o som original ([detalhes](PRESETS.md#presets-rx1-rxm-rxp-rxe-e-rfm2)).
 
-| ES1 | ES M | ES P | ES E | EFM1 |
+| RX1 | RXM | RXP | RXE | RFM2 |
 |---|---|---|---|---|
 | 82% | 85% | 84% | 82% | 82% |
-
-- As **ondas** desses sintetizadores também podem ser importadas. *Avançado* escolhe quais os osciladores usam, e cada opção aparece quando a pasta dela existe
-  ([como](DIGIWAVES.md#ondas-por-sintetizador)).
 
 **Presets e ondas**
 

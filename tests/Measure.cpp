@@ -122,20 +122,20 @@ void measureAll()
         for (size_t i = 4; i < s.size(); ++i) { const double f = (double) i * 48000 / 32768; if (std::fabs (f - 440) < 8) tone += s[i]; else if (f < 18000) other += s[i]; }
         return 10 * std::log10 (other / tone);
     };
-    report ("tudo o que nao e a nota na senoide, la 440 Hz, ate 18 kHz (Aliasing em 0 / 50 / 100%)", "%.1f / %.1f / %.1f dB", residue (0.0f), residue (0.5f), residue (1.0f));
+    report ("tudo o que nao e a nota na senoide, la 440 Hz, ate 18 kHz (Aliasing em 0 / 40 / 100%)", "%.1f / %.1f / %.1f dB", residue (0.0f), residue (0.4f), residue (1.0f));
 
     for (const double fs : { 44100.0, 48000.0, 96000.0 })
         for (const int note : { 60, 84, 108 })
         {
             char name[96];
-            std::snprintf (name, sizeof name, "aliasing da dente de serra, nota %d, %.1f kHz (controle em 0 / 30 / 50 / 100%%)", note, fs / 1000);
-            report (name, "%.1f / %.1f / %.1f / %.1f dB", aliasing (note, 0.0f, fs), aliasing (note, 0.3f, fs), aliasing (note, 0.5f, fs), aliasing (note, 1.0f, fs));
+            std::snprintf (name, sizeof name, "aliasing da dente de serra, nota %d, %.1f kHz (controle em 0 / 30 / 40 / 100%%)", note, fs / 1000);
+            report (name, "%.1f / %.1f / %.1f / %.1f dB", aliasing (note, 0.0f, fs), aliasing (note, 0.3f, fs), aliasing (note, 0.4f, fs), aliasing (note, 1.0f, fs));
         }
     for (const int note : { 48, 60, 84 })
     {
         char name[96];
-        std::snprintf (name, sizeof name, "graves falsos abaixo da nota %d, 44,1 kHz (controle em 0 / 50 / 100%%)", note);
-        report (name, "%.1f / %.1f / %.1f dB", falseLows (note, 0.0f, 44100), falseLows (note, 0.5f, 44100), falseLows (note, 1.0f, 44100));
+        std::snprintf (name, sizeof name, "graves falsos abaixo da nota %d, 44,1 kHz (controle em 0 / 40 / 100%%)", note);
+        report (name, "%.1f / %.1f / %.1f dB", falseLows (note, 0.0f, 44100), falseLows (note, 0.4f, 44100), falseLows (note, 1.0f, 44100));
     }
 
     report ("filtro 1 passa-baixas ajustado em 1 kHz, ponto de -3 dB", "%.0f Hz", cornerHz (2, true));

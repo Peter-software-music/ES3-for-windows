@@ -11,12 +11,12 @@ pelos próprios testes; ele acompanha cada versão em *Releases*. Sem todos os t
 | Qualidade | `QualityTests` | Draft, Default e HQ com a mesma afinação, o mesmo nível e o mesmo timbre; troca sem estalo; som igual em qualquer tamanho de bloco |
 | Macros | `MacroTests` | alcance de cada macro, centro sem efeito, limites, gravação em `.pst` |
 | Presets | `PresetTests`, `FactoryTests` | gravar e ler, arquivos danificados, conversão de `.pst` nas três variantes, ida e volta em `.pst`, RND, volume dos presets de fábrica |
-| Caráter do som | `CharacterTests` | curva do Cut, ressonância com o corte aberto, Drive, Distortion Hard, brilho da serra, velocity; projetos antigos com o som antigo |
-| Outros sintetizadores | `FamilyTests` | `.pst` do ES1, ES M, ES P, ES E e EFM1: cada controle lido e gravado, arquivos danificados |
+| Caráter do som | `CharacterTests` | curva do Cut, *shelf* da ressonância plano de 8,5 a 20 kHz e só com o Cut no máximo, os formatos de *Banda*, Drive, Distortion Hard, brilho da serra, velocity; projetos antigos com o som antigo |
+| Outros sintetizadores | `FamilyTests` | `.pst` RX1, RXM, RXP, RXE e RFM2: cada controle lido e gravado, arquivos com menos valores (versões antigas do Logic), arquivos danificados |
 | Digiwaves | `DigiwaveTests` | WAV e AIFF em todos os formatos, arquivos recusados, reconhecimento do conjunto do ES2, ondas básicas |
-| Pastas e bancos | `LibraryTests` | menu de presets, soundbanks, ZIP, mudanças feitas no Explorador, ondas importadas depois do `.pst`, onda ausente, Digiwaves nativas trocadas, apagadas e restauradas |
+| Pastas e bancos | `LibraryTests` | menu de presets, soundbanks, ZIP, mudanças feitas no Explorador, ondas importadas depois do `.pst`, onda ausente, Digiwaves nativas trocadas, apagadas e restauradas; pastas apagadas, movidas e renomeadas que não voltam em uma atualização nem depois de desinstalar |
 | Plugin | `PluginTests` | estado, projetos da versão 1.0.0, automação, taxas e blocos, side chain, nenhuma alocação de memória no thread de áudio |
-| Interface | `InterfaceTests` | cada parâmetro movido com um mouse simulado e conferido na tela; arrasto além do curso, menus, manual, avisos, desfazer, giro dos filtros, nitidez, skins, barras, idiomas, dicas, arrastar arquivos |
+| Interface | `InterfaceTests` | cada parâmetro movido com um mouse simulado e conferido na tela; arrasto além do curso, menus, manual, avisos, desfazer, giro dos filtros, nitidez, skins, barras, idiomas, dicas, arrastar arquivos; versão nova que sai com o ES3 aberto; lista de mudanças; relato de problemas |
 | Programa independente | `StandaloneTests` | página de áudio e MIDI, taxas e tamanhos de buffer com uma placa de mentira, falhas no som, teclados MIDI |
 | Hospedeiro | `HostTest` | carrega o `ES3.vst3` pronto como um programa de música faria: notas, automação, salvar e reabrir, sessão longa. Fotografa a tela do Windows e reprova se a janela do plugin não aparecer desenhada |
 | pluginval | ferramenta da Tracktion | rigor 10, o máximo |
@@ -39,6 +39,9 @@ no relatório automático. Na 1.5.0, com a janela aberta e pelo mesmo caminho de
 | Tocar cada preset | nenhum mudo, nenhum com som inválido |
 | Comparar cada onda com o arquivo original | a onda passa por todas as amostras do arquivo (diferença abaixo de −50 dB) |
 
+Na 1.5.6, com 261 presets RX1, RXM, RXP, RXE e RFM2 reais, de um Logic antigo: todos abriram, todos os valores ficaram dentro das faixas do ES3 e todos produziram som,
+sem nenhum inválido.
+
 ## O que não foi testado
 
 - **As versões 1.5 dentro do FL Studio, por aqui.** O FL Studio é pago e não existe no servidor de testes. A versão 1.0.0 foi testada nele pela equipe
@@ -47,7 +50,8 @@ no relatório automático. Na 1.5.0, com a janela aberta e pelo mesmo caminho de
 - Em outros programas de música.
 - **No Logic:** os arquivos `.pst` gravados pelo ES3 só foram conferidos pelo leitor do próprio ES3.
 - Medição lado a lado com um ES2 real. As comparações do Aliasing, do filtro e do Drive com o Logic Platinum 5.5 foram feitas de ouvido pela equipe do projeto.
-- Presets reais do ES1, ES M, ES P, ES E e EFM1: os arquivos dos testes são montados pelo próprio teste.
+- O som dos presets RX1, RXM, RXP, RXE e RFM2 ao lado do original: a conversão foi conferida, a semelhança de ouvido, não.
+- O envio de um relato até o fim: a página do GitHub é aberta com o texto pronto, mas nenhum relato de teste foi publicado.
 
 ## Rodar no seu computador
 

@@ -20,7 +20,7 @@ O que mudou em cada versão está em **[Novidades](docs/NOVIDADES.md)**.
 **Som**
 
 - 3 osciladores com ondas clássicas, FM, sync, ring, ruído e 100 ondas digitais próprias
-- 2 filtros em série ou paralelo, com Drive, FM e oscilação própria
+- 2 filtros em série ou paralelo, com Drive, FM e oscilação própria; com o corte aberto, a ressonância vira um realce de agudos
 - 9 macros, que mudam vários parâmetros de uma vez
 - 10 ligações de modulação, com as fontes e os destinos do ES2
 - envelope vetorial de até 16 pontos, 3 envelopes e 2 LFOs
@@ -31,10 +31,11 @@ O que mudou em cada versão está em **[Novidades](docs/NOVIDADES.md)**.
 
 - 125 presets próprios, em duas pastas: uma mostra cada recurso, a outra traz sons para pop, eurodance e trance
 - **abre, converte e salva presets do ES2 (`.pst`)**, um a um, em pastas ou em ZIP
-- **abre também os do ES1, ES M, ES P, ES E e EFM1**, com semelhança estimada entre 82% e 85% ([detalhes](docs/PRESETS.md#presets-do-es1-es-m-es-p-es-e-e-efm1))
+- **abre também os de mais cinco sintetizadores do Logic**, que aqui se chamam RX1, RXM, RXP, RXE e RFM2. Cada um tem o seu painel, e a semelhança
+  é estimada entre 82% e 85% ([detalhes](docs/PRESETS.md#presets-rx1-rxm-rxp-rxe-e-rfm2))
 - **importa as Digiwaves do ES2** que você tiver, e os `.pst` passam a usar a onda certa ([como](docs/DIGIWAVES.md))
-- troca até as ondas básicas dos osciladores pelas suas, com um conjunto para cada sintetizador
-- presets e ondas, também os de fábrica, organizados pelo Explorador do Windows
+- troca até as ondas básicas dos osciladores pelas suas
+- presets e ondas, também os de fábrica, organizados pelo Explorador do Windows. Uma atualização não mexe na sua organização
 - soundbanks: coleções de presets em um arquivo só
 
 **Tela**
@@ -43,7 +44,8 @@ O que mudou em cada versão está em **[Novidades](docs/NOVIDADES.md)**.
 - skin clássica ou escura, barra superior clássica ou moderna
 - filtros que giram e osciladores que se fecham, como no original
 - desfazer e refazer, dicas ao parar o mouse e um manual completo, em português ou inglês
-- aviso quando há uma versão nova
+- aviso quando há uma versão nova, também com o ES3 já aberto
+- página para **relatar um problema** pelo GitHub ([como](docs/INTERFACE.md#relatar-um-problema))
 
 ![Skin escura com a barra superior moderna](docs/imagens/painel-escuro.png)
 

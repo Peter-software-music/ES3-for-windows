@@ -57,8 +57,9 @@ Criador geral: Peter Afton. Programador e co-criador: Adriel Gibran.
 4. PRESETS
 
    Clique no nome do preset. A lista traz uma aba para cada pasta sua e
-   as duas pastas de fábrica: "Presets de fábrica do ES3" mostra cada recurso,
-   e "Factory presets 2" traz sons para pop, eurodance e trance.
+   as duas pastas de fábrica: "Factory presets 1" mostra cada recurso, e
+   "Factory presets 2" traz sons para pop, eurodance e trance. Quem já usava
+   o ES3 continua com o nome antigo da primeira, "Presets de fábrica do ES3".
 
    Carregar, Salvar                   abre um .es3 ou .pst; grava por cima
    Salvar como                        .es3, .pst ou preset padrão, o som com
@@ -72,16 +73,18 @@ Criador geral: Peter Afton. Programador e co-criador: Adriel Gibran.
 
    Tudo o que está em Documentos\ES3\Presets aparece no menu, inclusive os
    presets de fábrica. Você pode criar, renomear, mover e apagar pelo
-   Explorador, e o ES3 acompanha. Também dá para arrastar arquivos, pastas e
-   ZIPs para dentro da janela do ES3.
+   Explorador, e o ES3 acompanha. Uma atualização não muda a sua
+   organização: presets novos virão em outra pasta, abaixo das que existem.
+   Também dá para arrastar arquivos, pastas e ZIPs para a janela do ES3.
 
    O som convertido de um .pst fica o mais próximo possível, mas não
    idêntico. Quando algo é aproximado, o ES3 avisa.
    O ES3 não traz presets da Apple. Ele abre os que você já tem.
 
-   Os .pst do ES1, ES M, ES P, ES E e EFM1 também abrem, com semelhança
-   estimada de 82%, 85%, 84%, 82% e 82%. É uma estimativa feita com a
-   documentação pública, sem comparação com o som original.
+   Os .pst de outros cinco sintetizadores do Logic também abrem. No ES3
+   eles se chamam RX1, RXM, RXP, RXE e RFM2, cada um com o seu painel, e a
+   semelhança estimada é de 82%, 85%, 84%, 82% e 82%. É uma estimativa feita
+   com a documentação pública, sem comparação com o som original.
 
 
 5. DIGIWAVES DO ES2
@@ -100,9 +103,8 @@ Criador geral: Peter Afton. Programador e co-criador: Adriel Gibran.
    Documentos\ES3\Digiwaves, e você pode organizar as pastas pelo Explorador.
 
    Arquivos chamados sine, triangle, saw, square ou pulse substituem as
-   ondas básicas do ES3 em vez de entrar na lista. Para as do ES1, ES M,
-   ES P, ES E e EFM1, ponha cada conjunto em uma pasta com esse nome.
-   "Avançado" > "Ondas dos osciladores" escolhe quais usar.
+   ondas básicas do ES3 em vez de entrar na lista. "Avançado" > "Ondas dos
+   osciladores" escolhe entre as do ES3 e as do ES2.
 
    As ondas nativas também são arquivos dessa pasta: você pode trocar,
    mover, renomear e apagar. O menu do nome da onda as restaura.
@@ -112,10 +114,10 @@ Criador geral: Peter Afton. Programador e co-criador: Adriel Gibran.
 
    Qualidade    Draft usa menos processador, Default equilibra e HQ é o
                 mais limpo. "Processador" mostra o consumo na hora.
-   Aliasing     0% é o mais limpo; 50% é o padrão, próximo do ES2; acima
-                disso, mais áspero.
+   Aliasing     0% é o mais limpo; 40% é o padrão; acima disso, mais
+                áspero.
    Caráter      Clássico é o mais próximo do ES2; "ES3 1.5.3" mantém o som
-                da versão anterior. Projetos antigos já abrem com ele.
+                daquela versão. Os projetos feitos nela já abrem com ele.
    Velocity     leva a força das notas ao volume e ao pan em qualquer som.
    Padrões      "Salvar como padrão" guarda os seus valores.
    Aparência    skin clássica ou escura, barra superior clássica ou moderna,
@@ -125,6 +127,9 @@ Criador geral: Peter Afton. Programador e co-criador: Adriel Gibran.
    Na faixa de baixo do painel, "Macro" mostra nove botões que mudam vários
    parâmetros de uma vez, "MIDI" mostra os controladores Ctrl A a F e
    "Macro only" deixa na janela só os macros e a barra superior.
+
+   Ressonância: com o Cut no máximo, Res levanta por igual os agudos de 8,5 a
+   20 kHz. Com o botão direito em Res, "Banda" escolhe outros formatos.
 
 
 7. PROGRAMA INDEPENDENTE
@@ -168,9 +173,15 @@ Criador geral: Peter Afton. Programador e co-criador: Adriel Gibran.
       reduz a proteção do computador; a decisão é sua.
 
 
+   Outro problema
+      No menu de presets, "Relatar um problema" monta o relato e o leva ao
+      GitHub. Os dados do computador só entram se você pedir.
+
+
 9. ATUALIZAR
 
-   O ES3 avisa quando há uma versão nova. Feche o FL Studio, execute o
+   O ES3 avisa quando há uma versão nova, mesmo se já estiver aberto, e
+   mostra a lista do que mudou. Feche o FL Studio, execute o
    instalador dela e escolha "Atualizar". Ele substitui o ES3 instalado.
    Projetos, presets e Digiwaves continuam no lugar. Se o FL Studio mostrar
    algo estranho depois, procure os plugins de novo com "Rescan previously

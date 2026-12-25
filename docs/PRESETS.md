@@ -17,7 +17,7 @@ Clique no nome do preset, no alto da janela:
 | *Init* | volta ao som inicial |
 | *Tamanho da janela* | de 75% a 300% |
 | suas pastas | cada pasta importada ou criada vira **uma aba com o nome dela**; o que havia dentro fica dentro |
-| **Presets de fábrica do ES3** | 83 sons que mostram cada recurso, separados por assunto (Sync, FM, Ring, Envelopes…) |
+| **Factory presets 1** | 83 sons que mostram cada recurso, separados por assunto (Sync, FM, Ring, Envelopes…) |
 | **Factory presets 2** | 42 sons para pop, eletropop, dance pop, eurodance e trance melódico: baixos, leads, acordes, plucks, pads, sequências e impactos |
 | *Sobre*, *Ajuda* | a versão, os criadores e as licenças; o manual completo |
 
@@ -29,9 +29,16 @@ abrir.
 
 ### Os presets de fábrica
 
-Eles são arquivos como os seus, nas pastas `Presets de fábrica do ES3` (`ES3 Factory Presets` quando o idioma é inglês) e `Factory presets 2`. Você pode movê-los, renomeá-los,
-editá-los e apagá-los. O ES3 os grava na primeira abertura e **não desfaz** o que você mudou, nem ao atualizar: uma versão nova acrescenta sons
-novos e só melhora os que continuam como foram criados. *Importar* > *Restaurar os presets de fábrica* devolve os que foram apagados ou alterados.
+Eles são arquivos como os seus, nas pastas `Factory presets 1` e `Factory presets 2`. Quem já usava o ES3 antes da 1.5.6 continua com o nome antigo da primeira:
+`Presets de fábrica do ES3`, ou `ES3 Factory Presets` em inglês. Você pode movê-los, renomeá-los, editá-los e apagá-los.
+
+**O que uma atualização faz com a sua organização: nada.** O ES3 anota em `Documentos\ES3\Presets de fabrica.txt` o que já entregou, e por isso:
+
+- nenhuma pasta ou arquivo que você apagou, moveu ou renomeou aparece de novo, nem depois de desinstalar e instalar;
+- presets novos chegam sempre em **uma pasta nova**, abaixo das outras: `Factory presets 3`, `Factory presets 4` e assim por diante;
+- um preset de fábrica que continua como veio, sem nenhuma alteração sua, pode ter o som corrigido.
+
+*Importar* > *Restaurar os presets de fábrica* devolve os que foram apagados ou alterados.
 
 ### O preset padrão
 
@@ -98,27 +105,43 @@ testado com os 257 arquivos públicos: exportar e abrir de novo **no ES3** devol
 disponível para o projeto; guarde sempre uma cópia em `.es3`.
 
 O que muda na exportação, porque o ES2 não tem equivalente: a transposição é somada à afinação dos osciladores, os macros são aplicados aos parâmetros
-que eles alcançam, a ligação "via Max" vira uma intensidade fixa, Digiwaves nativas viram a do ES2 mais parecida, e o Aliasing, a qualidade e a descrição
-não são gravados. O ES3 avisa quando uma onda ou a afinação precisou ser trocada.
+que eles alcançam, a ligação "via Max" vira uma intensidade fixa, Digiwaves nativas viram a do ES2 mais parecida, e o Aliasing, a qualidade, a Banda da
+ressonância, as camadas do oscilador 1 e a descrição não são gravados. O ES3 avisa quando algo que se ouve precisou ser trocado ou ficou de fora.
 
-## Presets do ES1, ES M, ES P, ES E e EFM1
+## Presets RX1, RXM, RXP, RXE e RFM2
 
-Os `.pst` destes sintetizadores do Logic abrem do mesmo jeito: um arquivo, uma pasta ou um ZIP. O ES3 reconhece de qual deles é cada arquivo, monta um som equivalente
-com os próprios osciladores, filtros e envelopes e avisa o que foi aproximado.
+Os `.pst` de outros cinco sintetizadores clássicos do Logic abrem do mesmo jeito: um arquivo, uma pasta ou um ZIP. No ES3 eles têm nomes próprios: **RX1**, **RXM** (mono),
+**RXP** (poly), **RXE** (*ensemble*) e **RFM2** (FM). O ES3 reconhece de qual deles é cada arquivo, monta um som equivalente com os próprios osciladores, filtros e envelopes
+e avisa o que foi aproximado. As ondas são as do ES3, ou as do ES2 se você as importou; *Avançado* > *Ondas dos osciladores* escolhe.
+
+**O painel.** Abrir um desses presets troca a tela por um painel só com os controles daquele sintetizador. Ele não é outro programa: é outra vista do mesmo ES3, e cada
+controle escreve nos parâmetros dele. *Edição avançada* mostra o mesmo som no painel completo, e *Voltar* deixa o painel do ES3 até o próximo preset. Para a tela nunca
+mudar, desligue *Avançado* > *Mudar UI ao trocar preset*.
 
 | Sintetizador | Semelhança estimada | O que fica diferente |
 |---|---|---|
-| **ES1** | 82% | o sub-oscilador e a onda principal são os do ES3; o caráter do filtro é o do ES2 |
-| **ES M** | 85% | o overdrive e a queda do filtro seguem as curvas do ES3 |
-| **ES P** | 84% | as cinco ondas somadas usam as camadas do oscilador 1; o chorus é o do ES3 |
-| **ES E** | 82% | o conjunto (*ensemble*) usa o chorus do ES3 |
-| **EFM1** | 82% | a FM usa a lei do ES3, que não é a mesma, e a onda do modulador é aproximada |
+| **RX1** | 82% | o sub-oscilador e a onda principal são os do ES3; o caráter do filtro é o do ES2 |
+| **RXM** | 85% | o overdrive e a queda do filtro seguem as curvas do ES3 |
+| **RXP** | 84% | as cinco ondas somadas usam as camadas do oscilador 1; o chorus é o do ES3 |
+| **RXE** | 82% | o conjunto (*ensemble*) usa o chorus do ES3 |
+| **RFM2** | 82% | a FM usa a lei do ES3, que não é a mesma, e a onda do modulador é aproximada |
 
 **O que a porcentagem quer dizer.** Cada controle recebeu um peso, pela importância no som, e uma nota, pelo quanto o ES3 reproduz o que a documentação pública
-descreve. A porcentagem é a média. É uma **estimativa** (P): nenhum desses sintetizadores estava disponível para comparar o som, e os arquivos dos testes foram montados
-pelo próprio teste. Se um preset soar errado, o arquivo `.pst` e uma gravação dele ajudam a corrigir.
+descreve. A porcentagem é a média. É uma **estimativa** (P): nenhum desses sintetizadores estava disponível para comparar o som. Se um preset soar errado, o arquivo
+`.pst` e uma gravação dele ajudam a corrigir.
 
-As ondas de cada um também podem ser importadas: [Ondas por sintetizador](DIGIWAVES.md#ondas-por-sintetizador).
+**Arquivos de versões antigas do Logic.** O tamanho do arquivo depende da versão que o gravou: as mais novas acrescentaram controles, sempre no fim. O ES3 aceita todos e dá
+aos controles que faltam o valor padrão. Conferido com 261 presets reais de um Logic antigo, que não fazem parte do projeto:
+
+| Sintetizador | Presets | Valores no arquivo | Valores nas versões mais novas |
+|---|---|---|---|
+| RX1 | 106 | 36 ou 37 | 40 |
+| RXM | 14 | 13 ou 15 | 16 |
+| RXP | 12 | 26 | 27 |
+| RXE | 14 | 14 ou 16 | 17 |
+| RFM2 | 115 | 60 ou 67 | 70 |
+
+Todos abriram e produziram som. Nenhum foi comparado de ouvido com o original.
 
 ## Dentro do arquivo `.pst`
 
@@ -210,5 +233,5 @@ variação de **3,7 dB** entre presets, sem ligação clara com nenhum recurso. 
 ### Créditos
 
 - [echoes-pro-studio](https://github.com/bramble-apps/echoes-pro-studio) (GPL-3.0): posições de vários parâmetros, medidas no Logic.
-- [wavelength](https://github.com/austinginder/wavelength) (MIT): parte do mapa, a calibração dos tempos com sons do GarageBand e a ordem dos números do ES1 ao EFM1.
+- [wavelength](https://github.com/austinginder/wavelength) (MIT): parte do mapa, a calibração dos tempos com sons do GarageBand e a ordem dos números do RX1 ao RFM2.
 - [logicxkit](https://github.com/phierceweb/logicxkit) (Apache-2.0): lista de parâmetros do instrumento 214 e dos outros cinco sintetizadores.

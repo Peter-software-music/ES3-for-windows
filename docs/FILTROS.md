@@ -16,12 +16,43 @@ No caráter Clássico, medido com o filtro 2 em 12 dB:
 |---|---|---|---|---|
 | Nível em 16 kHz | 0 dB | −0,7 dB | −7 dB | −17 dB |
 
-Com o corte no máximo, a ressonância age como um realce da faixa mais aguda: de +2,6 a +10 dB entre 12 e 16 kHz com ela em 0.60, e até +20 dB em 0.90. Acima de
-0.80 surgem também frequências que não estão na onda, de −40 dB em 0.60 a cerca de −10 dB em 1.00. São as dobras criadas pela saturação dentro do filtro, e
-por isso lembram FM.
+### Ressonância com o Cut no máximo
 
-Esse comportamento foi descrito pela equipe a partir do ES2 do Logic Platinum 5.5 (P). **Não foi possível confirmar se o ES2 atual faz o mesmo**: nenhuma fonte
-pública compara as duas versões. Por isso ele fica no caráter Clássico, e o caráter ES3 1.5.3 continua sem ele.
+Um filtro todo aberto não corta nada, e um pico em 20 kHz mal se ouve. Por isso, no caráter Clássico, com o botão *Cut* **no máximo**, a ressonância age como a banda *shelf*
+de um equalizador: levanta **por igual** toda a faixa de 8,5 a 20 kHz, e quanto mais ressonância, mais forte. É um recurso do ES3, desenhado pela equipe com um
+equalizador (P). Medido no som inicial, em 44,1 kHz, girando o *Res* de um dos filtros (os dois dão o mesmo resultado):
+
+| Res | até 3 kHz | 4 a 5 kHz | 5 a 6 kHz | 6 a 7 kHz | 7 a 8,5 kHz | 8,5 a 10 kHz | 10 a 20 kHz |
+|---|---|---|---|---|---|---|---|
+| 0.25 | 0 dB | +0,1 dB | +0,6 dB | +2,0 dB | +4,1 dB | +5,6 dB | +6,0 dB |
+| 0.50 | 0 dB | +0,6 dB | +2,5 dB | +6,0 dB | +9,5 dB | +11,4 dB | +12,0 dB |
+| 0.74 | 0 dB | +1,9 dB | +6,1 dB | +11,1 dB | +15,1 dB | +17,2 dB | +17,8 dB |
+| 1.00 | +0,1 dB | +5,3 dB | +11,4 dB | +17,1 dB | +21,2 dB | +23,4 dB | +24,0 dB |
+
+- **Só vale com o botão no fim do curso.** Abaixo de 0.975, a ressonância é um pico no corte, como em qualquer filtro; dali até o máximo, um dá lugar ao outro. Um envelope que
+  passa do máximo por um instante não cria o realce; um que fecha o filtro o desfaz, e o FM do filtro 2 também.
+- Acima de 0.75 surgem, junto, frequências que não estão na onda: os **erros digitais**, espalhados por toda a faixa em vez de um apito em um ponto só.
+- Com os dois filtros em série, os dois realces somados não passam de 24 dB.
+- São 24 dB de verdade nos agudos. Se a saída passar do limite, abaixe o *Volume*.
+
+## Banda da ressonância
+
+Botão direito em *Res* > *Banda* escolhe outro formato. Cada filtro tem a sua, e o desenho dela aparece no meio do botão. Vale nos dois caracteres e em qualquer posição do *Cut*.
+
+| Banda | O que faz |
+|---|---|
+| **Automática** | a ressonância do próprio filtro, um pico no corte. Com o *Cut* no máximo, o *shelf* descrito acima |
+| **Pico largo** | uma montanha larga (Q 0,7) no corte, até 13 kHz |
+| **Pico estreito** | uma montanha estreita (Q 6) no corte, até 13 kHz |
+| **Shelf** | tudo acima de 8 kHz sobe por igual, esteja o *Cut* onde estiver |
+
+As três últimas são um equalizador no lugar da ressonância, com até 24 dB: o filtro deixa de oscilar sozinho. Medido no filtro 1, com o *Cut* no máximo e *Res* em 0.70:
+
+| | 2 kHz | 4 kHz | 6 kHz | 8,5 kHz | 10 kHz | 13 kHz | 16 kHz | 19 kHz |
+|---|---|---|---|---|---|---|---|---|
+| Pico largo | +0,7 | +2,6 | +5,1 | +9,0 | +11,7 | +16,7 | +11,3 | +4,3 |
+| Pico estreito | 0 | 0 | +0,1 | +0,4 | +1,0 | +16,5 | +0,6 | −1,3 |
+| Shelf e Automática | 0 | +0,7 | +7,6 | +15,5 | +16,5 | +16,7 | +16,4 | +15,3 |
 
 ## Filtro 1
 

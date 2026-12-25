@@ -25,6 +25,7 @@ copiadas da Apple. Por isso a janela pode ir de 75% a 300%.
 | digitar um valor | botão direito > *Digitar valor…*; nos visores, duplo clique |
 | desfazer e refazer | barra moderna, ou botão direito em qualquer controle |
 | copiar um valor de um controle para outro | botão direito > *Copiar valor* e *Colar valor* |
+| mudar o formato da ressonância | botão direito em *Res* > *Banda* ([formatos](FILTROS.md#banda-da-ressonância)) |
 | automatizar | botão direito > *Automação (host)*: o menu do próprio programa de música |
 | escolher uma Digiwave | clico no nome dela, no oscilador, ou arrasto o nome para percorrer a lista |
 | acrescentar ou remover um ponto do vetor | **Shift** + clique ou **Alt** + clique |
@@ -32,6 +33,7 @@ copiadas da Apple. Por isso a janela pode ir de 75% a 300%.
 | abrir ou importar | arrasto arquivos `.es3`, `.pst`, `.es3bank`, `.wav`, `.aif`, pastas ou ZIPs para a janela |
 | saber o que um controle faz | paro o mouse sobre ele por meio segundo; com uma dica aberta, a do controle seguinte aparece na hora |
 | ver a versão, os criadores e a licença | clico no nome **es3**, ao lado dos filtros. Ele fica verde quando o mouse passa por cima |
+| contar um problema | menu de presets > *Relatar um problema…* ([como funciona](#relatar-um-problema)) |
 
 **Além do fim do curso.** Se o mouse passa do máximo ou do mínimo, o controle espera ele voltar ao ponto em que parou, em vez de reagir ao primeiro
 movimento no sentido contrário. Vale para botões, faders, visores, triângulo e quadrado.
@@ -68,6 +70,11 @@ Quem preferir pode desligar as animações em *Avançado*: a troca passa a ser i
 *Compare* acende quando o som foi mudado e alterna entre ele e o original. As setas de *Side Chain* ligam e desligam a entrada auxiliar. A troca de barra
 não altera o painel do sintetizador.
 
+## Os painéis RX1, RXM, RXP, RXE e RFM2
+
+Um preset de um desses sintetizadores troca a tela por um painel só com os controles dele ([os presets](PRESETS.md#presets-rx1-rxm-rxp-rxe-e-rfm2)). É outra vista do mesmo ES3: cada
+controle escreve nos parâmetros dele, com os mesmos gestos da tabela acima. Na barra aparecem *Voltar* e *Edição avançada*, que levam ao painel completo.
+
 ## Skins
 
 **Clássica** é a padrão. A **Escura** usa o azul que já existe nos osciladores, no vetor e no Router, e leva os tons claros para dentro do
@@ -77,7 +84,7 @@ vetor. Os itens selecionados e a intensidade dos botões ficam em verde.
 
 | Grupo | Opções |
 |---|---|
-| Som | qualidade **Draft**, **Default** ou **HQ**; exportar sempre em HQ; Aliasing; **caráter do som** (Clássico ou ES3 1.5.3); **ondas dos osciladores**; **velocity** para o volume e o pan; camadas do oscilador 1; transposição; vozes soando; uso do processador; silenciar tudo |
+| Som | qualidade **Draft**, **Default** ou **HQ**; exportar sempre em HQ; Aliasing; **caráter do som** (Clássico ou ES3 1.5.3); **ondas dos osciladores** (do ES3 ou do ES2); **velocity** para o volume e o pan; camadas do oscilador 1; transposição; vozes soando; uso do processador; silenciar tudo |
 | Valores padrão | *Salvar como padrão* guarda Aliasing, caráter, velocity, transposição e vozes. Eles passam a valer para os ES3 novos, o *Init* e o duplo clique; *Voltar aos de fábrica* desfaz |
 | Aparência e avisos | skin, barra superior, idioma (automático, português ou inglês), tamanho da janela, janela de ajuda, animações, aviso de versão nova |
 | Mouse | roda do mouse e velocidade dos botões |
@@ -93,15 +100,29 @@ atalho que vale para qualquer preset. O **pan de cada nota** do Piano roll do FL
 
 ## Boas-vindas
 
-Aparecem na primeira abertura depois de cada instalação, ou quando as preferências são apagadas. Mostram três jeitos de começar e deixam escolher o idioma, a skin e a barra.
+Aparecem na primeira abertura depois de cada instalação. Para quem já usava o ES3, trazem a **lista do que mudou** na versão nova; na primeira vez, três jeitos de começar. Um botão
+troca de uma para a outra, e as duas deixam escolher o idioma, a skin e a barra. A lista fica guardada em *Ajuda* > *Novidades*.
 
 ## Sobre, Ajuda e avisos
 
-As duas telas ficam no fim do menu de presets. *Ajuda* é o manual: 18 assuntos, com a explicação de cada parâmetro, receitas de sons, problemas comuns e os
+As duas telas ficam no fim do menu de presets. *Ajuda* é o manual: 19 assuntos, com a explicação de cada parâmetro, receitas de sons, problemas comuns, as novidades e os
 termos de uso. Menus, dicas, valores, avisos e páginas usam a mesma fonte e as mesmas cores.
 
-Uma vez por dia, no máximo, o ES3 consulta a página do projeto no GitHub e avisa quando há uma **versão nova**. O aviso não aparece sobre outra tela nem
-enquanto você mexe em algo, e pode ser adiado, ignorado ou desligado em *Avançado*. Nenhum dado seu é enviado.
+Ao abrir, e a cada meia hora enquanto a janela está aberta, o ES3 consulta a página do projeto no GitHub e avisa quando há uma **versão nova**. O aviso não aparece sobre outra
+tela nem enquanto você mexe em algo: ele espera. Com a janela atrás de outras, ou minimizada, o ícone do programa independente pisca na barra de tarefas. Pode ser adiado,
+ignorado ou desligado em *Avançado*. Nenhum dado seu é enviado.
+
+## Relatar um problema
+
+No menu de presets, ou em *Avançado*, a página *Relatar um problema* tem um campo para o relato, um para o resumo e oito sobre o computador: aparelho, sistema, versão do sistema,
+processador e memória, tela, programa de música, áudio e a versão do ES3.
+
+- **Nada é lido sem você pedir.** Os campos começam vazios, menos o da versão do ES3. *Ler os dados deste computador* escreve neles o que o Windows informa, para você conferir,
+  corrigir ou apagar antes de enviar. O ES3 não lê o seu nome, o nome do computador nem números de série.
+- **Enviar** junta tudo em um texto só e abre a página do projeto no GitHub com ele já escrito. Falta um clique lá, no botão verde, com a sua conta, que é grátis. O texto também
+  é copiado, caso a página abra vazia.
+- O relato é **público**, como todos os do projeto. Não escreva nele o que não quer mostrar.
+- *Copiar o texto* serve para mandar o relato por outro caminho.
 
 ## O programa independente
 

@@ -26,8 +26,9 @@ A ordem e o conteúdo são os do ES2 (D). Medido nas gravações (G):
 **Brilho da serra.** No caráter Clássico, a dente de serra ganha um realce suave nos agudos: +0,7 dB em 4 kHz, +1,7 em 8 kHz, +2,4 em 12 kHz e +3 em 20 kHz (P). Vale
 para a serra comum e a em sync. Ondas básicas e Digiwaves importadas tocam como estão no arquivo.
 
-**Camadas do oscilador 1.** Em *Avançado*, cinco níveis somam ao oscilador 1 um triângulo, uma serra, uma quadrada e duas quadradas graves, uma e duas oitavas abaixo.
-Existem para os presets do ES P e do ES1, e servem para qualquer som.
+**Camadas do oscilador 1.** Em *Avançado*, o oscilador 1 pode tocar até cinco ondas juntas, cada uma com o seu volume: um triângulo, uma serra, uma quadrada e duas quadradas
+graves, uma (*Sub -1*) e duas oitavas abaixo (*Sub -2*). Com qualquer uma acima de 0%, elas **tomam o lugar** da onda do botão; com todas em 0%, vale a do botão. Existem para os
+presets RXP, que têm cinco ondas somadas, e servem para qualquer som.
 
 ## Funções especiais
 
@@ -85,17 +86,18 @@ corrigidas, sem degraus entre uma posição e outra:
 |---|---|---|
 | 0% | o mais limpo possível: correção de 32 pontos, dobras abaixo de −100 dB até 17,6 kHz | P |
 | 30% | a borda do próprio ES2, medida em ondas que ele gerou ([como](ANALISE-DAS-GRAVACOES.md#a-borda-do-es2)) | G |
-| **50% (padrão)** | mais áspero: correção de 2 pontos com 40% da força; escolhido de ouvido, pela semelhança com o Logic Platinum 5.5 | P |
+| **40% (padrão)** | um pouco mais áspero, a meio caminho entre 30% e 50%; escolhido de ouvido pela equipe | P |
+| 50% | o padrão até a 1.5.4: correção de 2 pontos com 40% da força, pela semelhança com o Logic Platinum 5.5 | P |
 | 65% | nenhuma correção | P |
 | 100% | dobras ainda mais fortes do que sem correção | P |
 
 O 50% equivale ao 80% da versão 1.0.0. Soma das dobras medida na dente de serra, a 44,1 kHz:
 
-| Nota | 0% | 30% | 50% | 100% |
-|---|---|---|---|---|
-| 60 (dó central) | −88 dB | −45 dB | −28 dB | −18 dB |
-| 84 | −88 dB | −38 dB | −23 dB | −14 dB |
-| 108 | −88 dB | −41 dB | −21 dB | −12 dB |
+| Nota | 0% | 30% | **40%** | 50% | 100% |
+|---|---|---|---|---|---|
+| 60 (dó central) | −88 dB | −45 dB | −33 dB | −28 dB | −18 dB |
+| 84 | −88 dB | −38 dB | −28 dB | −23 dB | −14 dB |
+| 108 | −88 dB | −41 dB | −27 dB | −21 dB | −12 dB |
 
 ### A senoide
 
@@ -103,19 +105,19 @@ Uma senoide não tem bordas para corrigir, por isso até a 1.5.0 ela saía pura 
 de uma tabela curta, como nos primeiros sintetizadores digitais (P): aparecem harmônicos agudos, que dobram como os das outras ondas. Vale também para a
 FM, para o Ring e para a Digiwave *sine*. O *Sine Level* continua puro.
 
-| Tudo o que não é a nota | 0% | 30% | 50% | 100% |
-|---|---|---|---|---|
-| nota 36 | pura | −73 dB | −56 dB | −44 dB |
-| nota 60 | pura | −61 dB | −44 dB | −32 dB |
-| nota 72 ou mais | pura | −55 dB | −38 dB | −26 dB |
+| Tudo o que não é a nota | 0% | 30% | **40%** | 50% | 100% |
+|---|---|---|---|---|---|
+| nota 36 | pura | −73 dB | −61 dB | −56 dB | −44 dB |
+| nota 60 | pura | −61 dB | −49 dB | −44 dB | −32 dB |
+| nota 72 ou mais | pura | −55 dB | −43 dB | −38 dB | −26 dB |
 
 ### Os graves do aliasing
 
 Um oscilador sem correção também cria sons **abaixo** da nota, um ronco que muda a cada tecla. A 1.0.0 tinha esse ronco inteiro, e a 1.5.0 o retirou
 por completo. Ele agora fica **9 dB abaixo** do que seria sem cuidado nenhum: faz parte da aspereza, sem disputar espaço com o baixo.
 
-| Energia abaixo da nota | 1.0.0 em 80% | 1.5.0 em 50% | 1.5.3 em 50% | 1.5.3 em 100% |
-|---|---|---|---|---|
-| nota 48 | −49 dB | −78 dB | −59 dB | −49 dB |
-| nota 60 | −44 dB | −76 dB | −53 dB | −43 dB |
-| nota 84 | −32 dB | −61 dB | −41 dB | −31 dB |
+| Energia abaixo da nota | 1.0.0 em 80% | 1.5.0 em 50% | agora em 40% | agora em 50% | agora em 100% |
+|---|---|---|---|---|---|
+| nota 48 | −49 dB | −78 dB | −65 dB | −59 dB | −49 dB |
+| nota 60 | −44 dB | −76 dB | −59 dB | −53 dB | −43 dB |
+| nota 84 | −32 dB | −61 dB | −47 dB | −41 dB | −31 dB |

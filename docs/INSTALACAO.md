@@ -57,7 +57,7 @@ Use o teclado MIDI, o teclado do computador (com *Typing keyboard to piano keybo
 
 ## 9. Conferir o som
 
-O ES3 começa no som "Inicial". Clique no nome do preset, no alto da janela, e abra *Presets de fábrica do ES3* para experimentar os outros.
+O ES3 começa no som "Inicial". Clique no nome do preset, no alto da janela, e abra *Factory presets 1* para experimentar os outros.
 No fim do mesmo menu, *Ajuda* abre o manual.
 
 Sem o FL Studio: abra **ES3** no menu Iniciar e clique no teclado da tela. Se não sair som, clique em *Áudio e MIDI*, na barra de título.
@@ -71,12 +71,13 @@ Sem o FL Studio: abra **ES3** no menu Iniciar e clique no teclado da tela. Se n�
 | Estalos | *Options* > *Audio settings*: aumente o *Buffer length*. No ES3, diminua *Voices* ou escolha a qualidade **Draft** em *Avançado* |
 | O FL Studio ainda mostra a versão antiga | Feche o FL Studio, abra de novo e procure os plugins outra vez |
 | "O ES3 está em uso" ao instalar | Salve o projeto, feche o FL Studio e o ES3 e clique em *Repetir* |
+| Outro problema | No ES3, clique no nome do preset > *Relatar um problema…*. A página monta o relato e o leva ao GitHub |
 | O "Controle Inteligente de Aplicativos" bloqueou | Esse recurso do Windows 11 bloqueia programas sem assinatura e não aceita exceções. Desligá-lo vale para o computador inteiro e reduz a proteção; a decisão é sua |
 
 ## 11. Atualizar e desinstalar
 
 - **Atualizar:** o ES3 avisa quando há uma versão nova. Feche o FL Studio e execute o instalador dela. Ele reconhece o ES3 instalado e o substitui; não é preciso desinstalar antes.
-  Projetos, presets e Digiwaves continuam no lugar.
+  Projetos, presets e Digiwaves continuam no lugar, com as pastas como você as organizou. Na primeira abertura, o ES3 mostra a lista do que mudou.
 - **Desinstalar:** execute o mesmo instalador e escolha *Desinstalar o ES3*, ou use *Configurações* > *Aplicativos* > *ES3* > *Desinstalar*.
   O programa pergunta se deve apagar também os seus presets, soundbanks e Digiwaves. A resposta padrão é guardar tudo.
 

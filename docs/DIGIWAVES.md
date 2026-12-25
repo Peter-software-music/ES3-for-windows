@@ -37,21 +37,9 @@ Senoide, triângulo, dente de serra, quadrada e pulso também podem ser as suas.
 - Maiúsculas, espaços, números e palavras como *osc* ou *wave* em volta do nome não atrapalham: `ES2 Osc1 Square Wave.aif` também serve.
 - Elas **não aparecem** na lista de Digiwaves: o ES3 passa a tocá-las no lugar das próprias, em todos os sons.
 - Não é preciso ter as cinco. As que faltarem continuam sendo as do ES3.
-- Para voltar às do ES3 sem apagar nada: *Avançado* > *Ondas dos osciladores* > *ES3*.
+- *Avançado* > *Ondas dos osciladores* escolhe entre as do **ES3** e as do **ES2**, sem apagar nada. A opção *ES2* fica disponível quando as ondas estão importadas, e a escolha
+  vale para todos os sons, inclusive os presets RX1, RXM, RXP, RXE e RFM2.
 - O conjunto de Digiwaves do ES2 também tem uma onda `sine`. Junto dele, ela é a Digiwave 1.
-
-### Ondas por sintetizador
-
-Se você tem as ondas do ES1, ES M, ES P, ES E ou EFM1, ponha cada conjunto em uma pasta com o nome dele (`ES1`, `ES M`, `ES P`, `ES E`, `EFM1`), com os mesmos nomes de
-arquivo da tabela acima, e importe. O nome também pode estar no arquivo: `ES1 saw.wav`. Pastas ou arquivos sem nenhum desses nomes valem como do ES2.
-
-*Avançado* > *Ondas dos osciladores* escolhe o que tocar:
-
-| Opção | O que toca |
-|---|---|
-| **Automático** | as ondas do sintetizador de onde veio o preset; se faltarem, as do ES3 |
-| **ES3** | sempre as próprias |
-| **ES2, ES1, ES M, ES P, ES E, EFM1** | sempre as desse sintetizador. A opção fica disponível quando as ondas dele estão importadas |
 
 ## Como escolher uma onda
 
