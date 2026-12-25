@@ -1,6 +1,7 @@
 // Gera imagens da interface real, sem abrir janela:
 //
 //   es3_snapshot <pasta de saida>             fotos de todas as telas
+//   es3_snapshot <pasta de saida> <texto>     so as fotos com este texto no nome
 //   es3_snapshot --desenhos <pasta resources> refaz o icone e as imagens do instalador
 //
 // O estado usado nas fotos repete os ajustes visiveis na imagem de referencia, para comparacao lado a lado.
@@ -151,8 +152,10 @@ int main (int argc, char** argv)
 
     bool ok = true;
     using Change = std::function<void (ui::Panel&)>;
+    const juce::String only = ! drawings && argc > 2 ? argv[2] : "";
     auto shoot = [&] (const char* name, bool router, float scale, const Change& change = {})
     {
+        if (! juce::String (name).contains (only)) return;
         std::unique_ptr<juce::AudioProcessorEditor> base (processor.createEditor());
         auto& editor = dynamic_cast<ES3Editor&> (*base);
         editor.getPanel().setRouterPage (router);
@@ -187,6 +190,13 @@ int main (int argc, char** argv)
     shoot ("avancado-100", false, 1.0f, advanced);
     shoot ("avancado-200", false, 2.0f, advanced);
 
+    // ---- o formato escolhido para a ressonancia, no meio dos dois botoes
+    set (P::Flt1Band, 3); set (P::Flt2Band, 1);
+    shoot ("banda-200", true, 2.0f);
+    set (P::Flt1Band, 0); set (P::Flt2Band, 2);
+    shoot ("banda-estreita-200", true, 2.0f);
+    set (P::Flt2Band, 0);
+
     // ---- filtros em paralelo e osciladores desligados, no fim e no meio do movimento
     set (P::FltSeries, 0); set (P::Osc2On, 0); set (P::Osc3On, 0);
     shoot ("paralelo-200", true, 2.0f);
@@ -212,7 +222,8 @@ int main (int argc, char** argv)
     shoot ("quadrado-200", false, 2.0f, [] (ui::Panel& p) { hold (p, { 650.0f, 166.0f }, { 664.0f, 186.0f }); });
 
     // ---- boas-vindas e janelas
-    shoot ("boas-vindas-200", false, 2.0f, [] (ui::Panel& p) { p.welcomePage().open(); });
+    shoot ("boas-vindas-200", false, 2.0f, [] (ui::Panel& p) { p.welcomePage().open (ui::WelcomePage::View::Steps); });
+    shoot ("novidades-200", false, 2.0f, [] (ui::Panel& p) { p.welcomePage().open (ui::WelcomePage::View::Changes); });
     shoot ("sobre-200", false, 2.0f, [] (ui::Panel& p) { p.commands().about(); });
     shoot ("side-chain-200", false, 2.0f, [] (ui::Panel& p) { p.commands().toggleSideChain(); });
     shoot ("versao-nova-200", false, 2.0f, [] (ui::Panel& p) { p.commands().newVersion ("9.9.9"); });
@@ -224,9 +235,44 @@ int main (int argc, char** argv)
         p.tick (now); p.tick (now + 0.1); p.tick (now + 3.0);
     });
 
+    // ---- relatar um problema: vazia e com os campos escritos
+    auto written = [] (ui::Panel& p)
+    {
+        using R = ui::ReportPage;
+        p.showReport();
+        const std::pair<int, const char*> values[] { { R::Machine, "Dell Inspiron 15 3520" }, { R::System, "Windows 11 Home" }, { R::Version, "24H2 (26100.2605)" }, { R::Processor, "Intel Core i5-1235U, 16 GB" },
+                                                     { R::Screen, "1920 x 1080, 125%" }, { R::Host, "FL Studio 24.2.2" }, { R::Audio, "48000 Hz, 512" }, { R::Title, "O som estala com acordes grandes" },
+                                                     { R::Story, "Abri o preset Pad Largo e segurei um acorde de seis notas.\nEsperava um som limpo, mas ele estala.\n\nPassos:\n1. abrir o ES3 no FL Studio\n2. escolher o preset\n3. segurar o acorde" } };
+        for (const auto& [field, value] : values) p.reportPage().field (field).setText (juce::String::fromUTF8 (value), false);
+    };
+    shoot ("relatar-200", false, 2.0f, [] (ui::Panel& p) { p.showReport(); });
+    shoot ("relatar-escrito-200", false, 2.0f, written);
+
+    // ---- o painel de cada sintetizador que o ES3 le
+    auto faces = [&] (const char* prefix)
+    {
+        for (int i = 2; i < es3::kNumSynths; ++i)
+        {
+            const auto s = (es3::Synth) i;
+            const auto keep = processor.getPatch();
+            processor.setPatch (es3::familyStart (s));
+            ES3Processor::PresetInfo info;
+            info.name = juce::String ("Preset ") + es3::synthInfo (s).name;
+            info.origin = es3::synthInfo (s).key;
+            processor.setPresetInfo (info);
+            shoot ((juce::String (prefix) + es3::synthInfo (s).name + "-200").toRawUTF8(), false, 2.0f);
+            set (P::Flt2Band, 3);
+            shoot ((juce::String ("banda-") + prefix + es3::synthInfo (s).name + "-200").toRawUTF8(), false, 2.0f);
+            processor.setPresetInfo ({});
+            processor.setPatch (keep);
+        }
+    };
+    faces ("painel-");
+
     // ---- o programa independente, em um computador de mentira
     auto program = [&] (const char* name, bool open, const std::function<void (standalone::AudioPage&, juce::AudioDeviceManager&)>& change = {})
     {
+        if (! juce::String (name).contains (only)) return;
         standalone::keyboardSource() = []
         {
             juce::Array<juce::MidiDeviceInfo> all;
@@ -270,9 +316,12 @@ int main (int argc, char** argv)
     shoot ("escura-200", true, 2.0f);
     shoot ("escura-vector-200", false, 2.0f);
     shoot ("escura-sobre-200", false, 2.0f, [] (ui::Panel& p) { p.commands().about(); });
+    faces ("escura-painel-");
     settings->change ([] (V& v) { v.language = Settings::LanguageChoice::English; });
-    shoot ("escura-welcome-200", false, 2.0f, [] (ui::Panel& p) { p.welcomePage().open(); });
+    shoot ("escura-welcome-200", false, 2.0f, [] (ui::Panel& p) { p.welcomePage().open (ui::WelcomePage::View::Steps); });
+    shoot ("escura-novidades-200", false, 2.0f, [] (ui::Panel& p) { p.welcomePage().open (ui::WelcomePage::View::Changes); });
     shoot ("escura-advanced-200", false, 2.0f, advanced);
+    shoot ("escura-report-200", false, 2.0f, written);
     shoot ("escura-help-200", false, 2.0f, [] (ui::Panel& p) { p.showHelp (false); });
     shoot ("escura-value-200", false, 2.0f, [] (ui::Panel& p) { hold (p, { 243.0f, 162.0f }, { 260.0f, 150.0f }); });
     program ("programa-escura-asio-150", true, [] (standalone::AudioPage&, juce::AudioDeviceManager& m) { standalone::Choices (m).setType ("ASIO"); });

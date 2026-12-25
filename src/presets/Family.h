@@ -1,8 +1,12 @@
-// Os outros sintetizadores da mesma familia: ES1, ES M, ES P, ES E e EFM1. Cada um e descrito por uma tabela com os controles
-// dele: onde o valor fica no arquivo .pst, a faixa e como ele se escreve nos parametros do ES3 (e se le de volta).
+// RX1, RXM, RXP, RXE e RFM2: cinco sintetizadores menores montados com as pecas do ES3. Cada um abre os presets .pst de um
+// dos outros sintetizadores do Logic, reconhecido pelo numero que vem no arquivo, e e descrito por uma tabela com os
+// controles dele: onde o valor fica, a faixa e como ele se escreve nos parametros do ES3 (e se le de volta).
 //
-// Os nomes, as faixas e a posicao dos valores vem de projetos abertos que leram arquivos do Logic (docs/PRESETS.md). O que
-// cada valor faz no som foi deduzido da documentacao publica; nada foi comparado com os sintetizadores originais.
+// As faixas e a posicao dos valores vem de projetos abertos que leram arquivos do Logic (docs/PRESETS.md) e foram conferidas
+// com 261 presets de verdade, do Logic de 2007. O que cada valor faz no som foi deduzido da documentacao publica e dos nomes
+// dos presets; nada foi comparado com os sintetizadores originais.
+//
+// Cada versao do Logic acrescenta valores no fim do arquivo. Os que um arquivo antigo nao traz ficam no valor inicial.
 #pragma once
 
 #include <functional>
@@ -12,14 +16,19 @@
 namespace es3
 {
 
-enum class Synth { Es3, Es2, Es1, EsM, EsP, EsE, Efm1, Count };
+enum class Synth { Es3, Es2, Rx1, RxM, RxP, RxE, Rfm2, Count };
 constexpr int kNumSynths = (int) Synth::Count;
 
-struct SynthInfo { const char* name; const char* key; std::uint32_t plugin; int values; };       // key: como fica gravado nos presets
+struct SynthInfo
+{
+    const char* name;
+    const char* key;                                    // como fica gravado nos presets
+    std::uint32_t plugin;                               // o numero do instrumento nos arquivos .pst
+    std::uint32_t before;                               // resumo da chave que a versao 1.5.4 gravava; 0 se nao mudou
+};
 const SynthInfo& synthInfo (Synth);
 Synth synthFromKey (const std::string&);                // Es3 se vazio ou desconhecido
 Synth synthFromPlugin (std::uint32_t);                  // Count se nao for da familia
-Synth synthFromName (const std::string&);               // nome de pasta ou de arquivo: "ES1 Waves", "es m", "ESP_saw.wav"...; Count se nenhum
 
 enum class Reading { Percent, Time, Decibels, Cents, Semitones, BendDown, Hertz, Rate, Number, Fraction, Signed, Pulse, Choice };
 

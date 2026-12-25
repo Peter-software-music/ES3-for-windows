@@ -1,10 +1,10 @@
 // Presets do ES3 em texto puro (extensao .es3). Independente do JUCE, para ser testado isoladamente.
 //
 //   ES3 preset
-//   format = 4
+//   format = 5
 //   name = Nome do som
 //   category = Baixos
-//   origin = es1           (de qual sintetizador o som foi convertido; so aparece nesses)
+//   origin = rx1           (de qual sintetizador o som foi convertido; so aparece nesses)
 //   osc1_wave = 2.0
 //   ...
 //
@@ -13,6 +13,7 @@
 // Arquivos da versao 1.0.0 nao tem a linha "format"; ao serem lidos, o ajuste de Aliasing passa para a escala nova.
 // Ate o formato 2 (versao 1.5.0), a posicao omitida no triangulo de mistura era o oscilador 1 sozinho; agora e o centro.
 // Ate o formato 3 (versao 1.5.3), sem as linhas "volume" e "sound_character" valem -3 dB e o som daquela versao.
+// Ate o formato 4 (versao 1.5.4), sem a linha "aliasing" vale 50%.
 #pragma once
 
 #include <array>
@@ -49,7 +50,7 @@ std::string writePreset (const Preset&, bool onlyChanged = false);
 // Le um arquivo com um ou mais presets. Devolve lista vazia e preenche "error" se o texto nao for do ES3.
 std::vector<Preset> readPresets (const std::string& text, std::string& error);
 
-// Aliasing da versao 1.0.0 na escala atual: 80% virou 50%, e quem nunca mexeu continua no padrao.
+// Aliasing da versao 1.0.0 na escala atual: 80% virou 50%, e quem nunca mexeu fica no que foi o padrao ate a 1.5.4.
 float aliasingFromVersion1 (float);
 
 } // namespace es3

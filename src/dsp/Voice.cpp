@@ -234,6 +234,8 @@ void Voice::makeTargets (const Shared& s)
     f.res1 = clamp01 (s[P::Flt1Res] + mod (Target::Reso1));
     f.res2 = clamp01 (s[P::Flt2Res] + mod (Target::Reso2));
     f.fm = clamp01 (s[P::Flt2Fm] + mod (Target::LpfFm));
+    f.drift = drift;
+    for (int i : { 0, 1 }) { f.knob[i] = s.cut[i]; f.band[i] = (ResonanceBand) s.integer (P::Flt1Band + i); }
 
     // ------------------------------------------------------------------ estagio dinamico
     ampTarget.sine = clamp01 (s[P::SineLevel] + mod (Target::SineLev1));

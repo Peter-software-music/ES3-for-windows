@@ -117,7 +117,9 @@ public:
     void forgetHistory()                                       { undoSteps.clear(); redoSteps.clear(); }
 
     // ---- estado da interface, salvo junto com o projeto
-    struct UiState { float scale = 0.0f; /* 0 = automatico */ bool routerPage = false; int rndGroup = 0; float rndAmount = 0.15f; bool midiStrip = false, macroOnly = false; };
+    // Um preset RX1, RXM... traz o proprio painel (Own). Ate o proximo preset, o do ES3 pode ficar no lugar dele, para editar ou de vez.
+    enum class PanelChoice { Own, Editing, Es3 };
+    struct UiState { float scale = 0.0f; /* 0 = automatico */ bool routerPage = false; int rndGroup = 0; float rndAmount = 0.15f; bool midiStrip = false, macroOnly = false; PanelChoice panel = PanelChoice::Own; };
     UiState uiState() const;
     void setUiState (UiState);
 

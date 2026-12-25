@@ -182,6 +182,11 @@ Window::Window (Host& h) : DocumentWindow ("ES3", juce::Colours::black, minimise
     auto page = std::make_unique<AudioPage> (view->getPanel(), host.devices(), [this] { host.saveAudio(); });
     audio = page.get();
     view->getPanel().setOverlay (std::move (page));
+    view->getPanel().audioSystem = [this]
+    {
+        const auto* device = host.devices().getCurrentAudioDevice();
+        return device != nullptr ? device->getTypeName() + ", " + device->getName() : say ("nenhuma saída de som", "no sound output");
+    };
 
     setConstrainer (&limits);
     setContentOwned (view, true);

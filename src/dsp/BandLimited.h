@@ -3,7 +3,8 @@
 // O controle de aliasing percorre quatro tipos de borda, misturados sem degraus:
 //   0%    a mais limpa que o ES3 sabe fazer: correcao de 32 pontos, dobras abaixo de -100 dB na faixa audivel;
 //   30%   a borda do ES2 atual, medida nas formas de onda que o proprio ES2 gera (veja docs/OSCILADORES.md);
-//   50%   padrao: correcao de dois pontos com 40% da forca, mais aspera, perto do Logic Platinum 5.5;
+//   40%   padrao, a meio caminho entre a de cima e a de baixo (ate a 1.5.4, o padrao era 50%);
+//   50%   correcao de dois pontos com 40% da forca, mais aspera, perto do Logic Platinum 5.5;
 //   65%   nenhuma correcao;
 //   100%  as dobras ficam mais fortes do que em um oscilador sem correcao.
 //

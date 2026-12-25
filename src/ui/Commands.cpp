@@ -15,7 +15,7 @@ namespace
 enum Item : int
 {
     Save = 1, SaveAs, SavePst, SaveDefault, RemoveDefault, Open, ImportFolder, ImportFiles, RestoreFactory, ShowFolder, CopySound, PasteSound, ResetSound,
-    NewSoundbank, ImportSoundbank, NextPreset, PreviousPreset, About, Help,
+    NewSoundbank, ImportSoundbank, NextPreset, PreviousPreset, About, Help, Report,
     ExportFirst = 100, SaveIntoFirst = 300, SizeFirst = 500, PresetFirst = 1000
 };
 
@@ -134,6 +134,7 @@ void Commands::presetMenu (const Options& where)
     }
     m.addItem (About, say ("Sobre", "About"));
     m.addItem (Help, say ("Ajuda", "Help"));
+    m.addItem (Report, say ("Relatar um problema…", "Report a problem…"));
 
     services.showMenu (m, where, [this, banks] (int choice)
     {
@@ -154,6 +155,7 @@ void Commands::presetMenu (const Options& where)
             case PreviousPreset:  processor.presets().step (-1); break;
             case About:           about(); break;
             case Help:            services.showHelp(); break;
+            case Report:          services.showReport(); break;
             case Open:            open(); break;
             case ImportFolder:    bringIn (What::Presets, true); break;
             case ImportFiles:     bringIn (What::Presets, false); break;
@@ -469,15 +471,6 @@ void Commands::receive (const Files& files, bool openSinglePreset)
     summary (sum, waves, library.hasEs2() && ! hadEs2);
 }
 
-String Commands::basicList() const
-{
-    juce::StringArray sets;
-    for (int i = 1; i < es3::kNumSynths; ++i)
-        if (const auto names = processor.digiwaveLibrary().basicNames ((es3::Synth) i); ! names.isEmpty())
-            sets.add ((i == (int) es3::Synth::Es2 ? String() : String (es3::synthInfo ((es3::Synth) i).name) + ": ") + names.joinIntoString (", "));
-    return sets.joinIntoString ("; ");
-}
-
 void Commands::summary (const PresetManager::ImportSummary& sum, const DigiwaveLibrary::ImportResult& waves, bool es2WavesAreNew)
 {
     juce::StringArray parts;
@@ -492,11 +485,11 @@ void Commands::summary (const PresetManager::ImportSummary& sum, const DigiwaveL
     if (waves.existing > 0)
         parts.add (counted (waves.existing, "Digiwave já estava importada.", "Digiwaves já estavam importadas.", "Digiwave was already imported.", "Digiwaves were already imported."));
     if (waves.basic > 0)
-        parts.add (say ("Ondas básicas reconhecidas: ", "Basic waves recognised: ") + basicList() + ". "
-                   + (services.settings->get().waves == Settings::Waves::Automatic
-                          ? say ("O ES3 passa a usá-las no lugar das próprias: as de um sintetizador tocam nos presets dele, e as outras, em todos. Elas não aparecem na lista de Digiwaves. Para escolher: Avançado > Ondas dos osciladores.",
-                                 "ES3 now uses them in place of its own: those of a synthesizer play in its presets, the others in every preset. They do not appear in the Digiwave list. To choose: Advanced > Oscillator waves.")
-                          : say ("Quais delas tocam se escolhe em Avançado > Ondas dos osciladores.", "Which of them play is chosen in Advanced > Oscillator waves.")));
+        parts.add (say ("Ondas básicas reconhecidas: ", "Basic waves recognised: ") + processor.digiwaveLibrary().basicNames().joinIntoString (", ") + ". "
+                   + (services.settings->get().waves == Settings::Waves::Es2
+                          ? say ("O ES3 passa a usá-las no lugar das próprias, em todos os presets. Elas não aparecem na lista de Digiwaves. Para voltar às do ES3: Avançado > Ondas dos osciladores.",
+                                 "ES3 now uses them in place of its own, in every preset. They do not appear in the Digiwave list. To go back to the ES3 ones: Advanced > Oscillator waves.")
+                          : say ("Para usá-las: Avançado > Ondas dos osciladores > ES2.", "To use them: Advanced > Oscillator waves > ES2.")));
     if (es2WavesAreNew)
         parts.add (say ("As Digiwaves do ES2 foram reconhecidas e agora são as ondas padrão neste computador. Os presets .pst, inclusive os que você já tinha convertido, passam a usar a onda certa.",
                         "The ES2 Digiwaves were recognised and are now the default waves on this computer. The .pst presets, including the ones you had already converted, now use the right wave."));
@@ -530,10 +523,48 @@ void Commands::newVersion (const String& version)
                              { say ("Ignorar esta", "Skip this one"), [version] { juce::SharedResourcePointer<UpdateNotice>()->ignore (version); } } });
 }
 
-void Commands::openPage (const char* address)
+// O Windows corta os enderecos com mais de 2083 caracteres. Os maiores vao dentro de uma pagina local, que so leva o navegador ate la.
+void Commands::openPage (const String& address)
 {
-    if (onOpenPage) onOpenPage (address);
-    else juce::URL (address).launchInDefaultBrowser();
+    if (onOpenPage) { onOpenPage (address); return; }
+    if (address.length() < 2000) { juce::Process::openDocument (address, {}); return; }
+    bridge = std::make_unique<juce::TemporaryFile> (".html");
+    const auto target = address.replace ("&", "&amp;").replace ("\"", "&quot;");
+    bridge->getFile().replaceWithText ("<!doctype html><meta charset=\"utf-8\"><title>ES3</title><meta http-equiv=\"refresh\" content=\"0; url=" + target + "\"><p><a href=\"" + target + "\">GitHub</a></p>\n");
+    bridge->getFile().startAsProcess();
+}
+
+// ==================================================================== relato de problema
+// O GitHub aceita enderecos de ate uns 8000 caracteres. Um relato maior abre a pagina com o comeco dele e o pedido para colar o resto.
+String Commands::reportAddress (const String& title, const String& report)
+{
+    auto encoded = [] (const String& s) { return juce::URL::addEscapeChars (s, true).replace ("%20", "+"); };
+    const auto start = String (UpdateNotice::kProjectPage) + "/issues/new?title=" + encoded (title.substring (0, 200)) + "&body=";
+    constexpr int kMost = 7600;
+    if (const auto whole = start + encoded (report); whole.length() <= kMost) return whole;
+    const auto rest = utf8 ("\n\n") + say ("(O relato inteiro foi copiado. Apague este texto e cole com Ctrl+V.)", "(The whole report was copied. Delete this text and paste with Ctrl+V.)");
+    int low = 0, high = report.length();
+    while (low < high)
+    {
+        const int middle = (low + high + 1) / 2;
+        if ((start + encoded (report.substring (0, middle) + rest)).length() <= kMost) low = middle; else high = middle - 1;
+    }
+    return start + encoded (report.substring (0, low) + rest);
+}
+
+void Commands::sendReport (const String& title, const String& report)
+{
+    juce::SystemClipboard::copyTextToClipboard (report);                  // quem ainda precisa entrar na conta pode cair em uma pagina vazia
+    openPage (reportAddress (title, report));
+    services.message (say ("Falta publicar no GitHub", "One step left, on GitHub"),
+                      say ("O relato está pronto no seu navegador, na página do ES3 no GitHub. Entre com a sua conta, confira o texto e publique com o botão verde. Lá também dá para arrastar imagens, vídeos e presets.\n\nO texto também foi copiado: se a página abrir vazia, cole com Ctrl+V.",
+                           "The report is ready in your browser, on the ES3 page on GitHub. Sign in with your account, check the text and publish it with the green button. You can also drag images, videos and presets there.\n\nThe text was copied too: if the page opens empty, paste it with Ctrl+V."));
+}
+
+void Commands::copyReport (const String& title, const String& report)
+{
+    juce::SystemClipboard::copyTextToClipboard (title + "\n\n" + report);
+    services.message (say ("Relato copiado", "Report copied"), say ("Cole onde quiser com Ctrl+V.", "Paste it anywhere with Ctrl+V."));
 }
 
 bool Commands::sideChainAvailable() const

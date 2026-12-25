@@ -46,13 +46,17 @@ TEST_CASE ("Preset: o Aliasing gravado pela versao 1.0.0 passa para a escala nov
     std::string error;
     auto read = [&] (const std::string& text) { const auto p = readPresets (text, error); REQUIRE (p.size() == 1); return p[0]; };
     auto old = [&] (const char* value) { return read (std::string ("ES3 preset\nname = Antigo\naliasing = ") + value + "\n").patch[P::Aliasing]; };
-    REQUIRE (old ("0.5") == 0.5f);                                 // quem nunca mexeu fica no padrao novo
+    REQUIRE (old ("0.5") == 0.5f);                                 // quem nunca mexeu ficou no padrao da 1.5.0
     REQUIRE (old ("0") == 0.0f);
     REQUIRE (old ("0.8") == Approx (0.5));                         // 80% virou 50%
     REQUIRE (old ("1") == Approx (0.65));                          // o antigo maximo, sem correcao nenhuma
     REQUIRE (old ("0.4") == Approx (0.24));
     REQUIRE (read ("ES3 preset\nformat = 2\naliasing = 0.8\n").patch[P::Aliasing] == 0.8f);        // ja na escala nova
-    REQUIRE (read ("ES3 preset\nname = Sem a linha\n").patch[P::Aliasing] == spec (P::Aliasing).def);
+    // sem a linha vale o padrao da epoca do arquivo: 50% ate a 1.5.4 e 40% depois
+    for (const char* format : { "", "format = 2\n", "format = 4\n" }) REQUIRE (read (std::string ("ES3 preset\n") + format + "name = Sem a linha\n").patch[P::Aliasing] == 0.5f);
+    REQUIRE (spec (P::Aliasing).def == 0.4f);
+    REQUIRE (read ("ES3 preset\nformat = 5\nname = Sem a linha\n").patch[P::Aliasing] == 0.4f);
+    REQUIRE (read (writePreset ({}, true)).patch.v == Patch().v);
     Preset p;
     p.patch[P::Aliasing] = 0.9f;
     REQUIRE (read (writePreset (p)).patch[P::Aliasing] == 0.9f);

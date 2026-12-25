@@ -249,7 +249,7 @@ TEST_CASE ("Todos os parametros podem ser alterados com o mouse", "[interface]")
     sweep (0, 277, 599, 361, 4);
     w.panel().setAdvancedVisible (true);
     sweep (24, 174, 340, 236, 4);
-    sweep (24, 304, 340, 370, 4);
+    sweep (24, 276, 340, 352, 4);
     w.panel().setAdvancedVisible (false);
 
     for (int i = 0; i < es3::kMaxVectorPoints; ++i)                                      // triangulo e quadrado editam o ponto selecionado
@@ -258,6 +258,12 @@ TEST_CASE ("Todos os parametros podem ser alterados com o mouse", "[interface]")
         sweep (240, 155, 262, 170, 7);
         sweep (640, 160, 662, 175, 7);
     }
+
+    w.processor.setPatch (base);
+    w.panel().refreshNow();
+    w.answer = [] (const juce::PopupMenu& m) { return idOf (m, "Shelf  ("); };            // so no botao direito: testado em "Banda da ressonancia"
+    w.click (place::res1, kRight); w.click (place::res2, kRight);
+    for (int p : { P::Flt1Band, P::Flt2Band }) if (w.value (p) != base[p]) reached.insert (p);
 
     reached.insert (P::VecCount);                                                        // Shift e Alt + clique: testado em "Vetor"
     for (int i = 0; i < es3::kNumParams; ++i)
@@ -923,8 +929,8 @@ TEST_CASE ("Idioma: muda menus, janelas e ajustes, e nao muda o que esta escrito
     CHECK (find (portuguese, utf8 ("Modulação")) != nullptr);
     CHECK (find (english, "Modulation") != nullptr);
     CHECK (find (english, "Salvar") == nullptr);
-    CHECK (find (portuguese, utf8 ("Presets de fábrica do ES3")) != nullptr);
-    CHECK (find (english, "ES3 Factory Presets") != nullptr);
+    CHECK (find (portuguese, "Factory presets 1") != nullptr);
+    CHECK (find (english, "Factory presets 1") != nullptr);
     for (const auto& i : english) for (const char* accent : { "ã", "ç", "õ", "á", "é", "í", "ó", "ú" }) { INFO (i.text.toStdString()); CHECK_FALSE (i.text.contains (utf8 (accent))); }
     CHECK (same (before, w.picture(), 40));                                          // o painel e o mesmo nos dois idiomas
     w.commands().about();
@@ -1020,7 +1026,7 @@ TEST_CASE ("Ajuda: todo controle tem explicacao, nos dois idiomas", "[interface]
         INFO ("sem ajuda sob o mouse: " << es3::spec (i).id);
         CHECK (keys.count (i) == 1);
     }
-    for (int k = ui::tip::Random; k <= ui::tip::Updates; ++k) { INFO ("ajuda numero " << k - ui::tip::Random); CHECK (keys.count (k) == 1); }
+    for (int k = ui::tip::Random; k <= ui::tip::Report; ++k) { INFO ("ajuda numero " << k - ui::tip::Random); CHECK (keys.count (k) == 1); }
     for (auto language : { Settings::LanguageChoice::Portuguese, Settings::LanguageChoice::English })
     {
         keep.settings->change ([language] (Settings::Values& v) { v.language = language; });
@@ -1132,14 +1138,14 @@ TEST_CASE ("Menu de presets: os itens na ordem combinada, as abas do usuario e a
     juce::StringArray top;
     for (const auto& i : menu) if (i.depth == 0) top.add (i.text);
     CHECK (top == expected ({ "Próximo", "Anterior", "Copiar", "Colar", "Carregar…", "Salvar", "Salvar como", "Soundbanks", "Importar", "Mostrar a pasta do usuário", "Init", "Tamanho da janela",
-                              "Colecao do forum", "Solto", "Presets de fábrica do ES3", "Factory presets 2", "Sobre", "Ajuda" }));
+                              "Colecao do forum", "Solto", "Factory presets 1", "Factory presets 2", "Sobre", "Ajuda", "Relatar um problema…" }));
     CHECK (inside ("Salvar como") == expected ({ ".es3…", ".pst (Logic)…", "Preset padrão" }));
     const auto banks = expected ({ "Importar soundbank…", "Criar soundbank…", "Guardar o som atual em", "Exportar" });
     CHECK (inside ("Soundbanks") == banks);
     CHECK (inside ("Soundbank") == banks);
     CHECK (inside ("Importar") == expected ({ "Pasta de presets…", "Arquivos ou ZIP…", "Soundbank", "Restaurar os presets de fábrica" }));
     CHECK (inside ("Colecao do forum") == expected ({ "Bass", "Pads", "Synths" }));                    // as sessoes ficam dentro das abas
-    CHECK (inside ("Presets de fábrica do ES3").contains (utf8 ("Modulação")));
+    CHECK (inside ("Factory presets 1").contains (utf8 ("Modulação")));
 
     auto pick = [&w] (const char* text) { w.answer = [text] (const juce::PopupMenu& m) { return idOf (m, utf8 (text)); }; w.click (Bar::Menu); };
     pick ("Mostrar a pasta do usuário");
@@ -1362,7 +1368,7 @@ TEST_CASE ("O que muda na pasta pelo Explorador aparece no ES3 aberto", "[interf
 }
 
 // ==================================================================== aviso de versao nova e manual
-TEST_CASE ("Versao nova: avisa uma vez por dia, abre a pagina do projeto e pode ser ignorada", "[interface][versao]")
+TEST_CASE ("Versao nova: avisa quando ela sai, mesmo com o ES3 ja aberto, abre a pagina do projeto e pode ser ignorada", "[interface][versao]")
 {
     const WithSettings keep;
     const auto saved = Settings::file().getSiblingFile ("Versao nova.xml");
@@ -1370,14 +1376,15 @@ TEST_CASE ("Versao nova: avisa uma vez por dia, abre a pagina do projeto e pode 
     int asked = 0;
     juce::String answer = "{ \"tag_name\": \"v99.2.0\", \"html_url\": \"https://exemplo.invalido/\" }";
     UpdateNotice::source() = [&] { ++asked; return answer; };
+    struct Quiet { ~Quiet() { UpdateNotice::source() = [] { return juce::String(); }; } } quiet;
     juce::SharedResourcePointer<UpdateNotice> notice;                                // continua vivo entre uma janela e outra
-    // um computador que ainda nao perguntou hoje; hoursAgo desloca o que ficou anotado
-    auto rewind = [&] (int hoursAgo)
+    // o tempo passa: desloca as horas do que ficou anotado
+    auto rewind = [&] (double hoursAgo)
     {
         auto xml = juce::parseXML (saved);
         if (xml == nullptr) return;
         for (const char* when : { "checked", "shown" })
-            if (const auto t = xml->getStringAttribute (when).getLargeIntValue(); t > 0) xml->setAttribute (when, juce::String (t - (juce::int64) hoursAgo * 3600 * 1000));
+            if (const auto t = xml->getStringAttribute (when).getLargeIntValue(); t > 0) xml->setAttribute (when, juce::String (t - (juce::int64) (hoursAgo * 3600.0 * 1000.0)));
         xml->writeTo (saved);
     };
     {
@@ -1398,11 +1405,50 @@ TEST_CASE ("Versao nova: avisa uma vez por dia, abre a pagina do projeto e pode 
         CHECK (w.page == UpdateNotice::kDownloadPage);
     }
     {
-        Window w;                                                                   // no mesmo dia, nem pergunta nem avisa de novo
+        Window w;                                                                   // logo depois, nem pergunta nem avisa de novo
         notice->finish();
         w.panel().tick (20.0);
         CHECK (asked == 1);
         CHECK_FALSE (w.dialog().isOpen());
+    }
+    rewind (1);
+    {
+        // uma janela aberta ha horas. A versao 99.3.0 sai no mesmo dia: a janela descobre sozinha, sem ser fechada
+        Window w;
+        notice->finish();
+        double clock = 1000.0;
+        int attention = 0;
+        w.panel().callAttention = [&] { ++attention; };
+        w.panel().tick (clock);
+        CHECK (asked == 2);
+        CHECK_FALSE (w.dialog().isOpen());                                          // a 99.2.0 ja foi mostrada hoje
+        answer = "{ \"tag_name\": \"v99.3.0\" }";
+        for (int minute = 0; minute < 29; ++minute) { w.panel().tick (clock += 60.0); notice->finish(); }
+        CHECK (asked == 2);                                                         // antes da meia hora, nenhuma pergunta
+        rewind (0.51);
+        for (int i = 0; i < 30; ++i) w.panel().tick (clock += 1.0);
+        CHECK (asked == 2);                                                         // olha a anotacao uma vez por minuto, nao a cada quadro
+        w.panel().tick (clock += 31.0);
+        notice->finish();
+        CHECK (asked == 3);
+        w.panel().showReport();
+        w.panel().tick (clock += 0.03);
+        CHECK_FALSE (w.dialog().isOpen());                                          // nunca por cima de quem esta escrevendo
+        w.panel().reportPage().press (ui::ReportPage::Close);
+        w.panel().tick (clock += 0.03);
+        REQUIRE (w.dialog().isOpen());
+        CHECK (w.dialog().shownText().contains ("99.3.0"));
+        CHECK (attention == 1);
+        w.dialog().press (1);                                                       // Mais tarde
+        for (int hour = 0; hour < 3; ++hour) { rewind (1); w.panel().tick (clock += 3600.0); notice->finish(); w.panel().tick (clock += 0.03); }
+        CHECK (asked == 6);
+        CHECK_FALSE (w.dialog().isOpen());                                          // a mesma versao, no mesmo dia
+        rewind (22);
+        w.panel().tick (clock += 3600.0);
+        notice->finish();
+        w.panel().tick (clock += 0.03);
+        CHECK (w.dialog().isOpen());                                                // no dia seguinte, lembra mais uma vez
+        w.dialog().press (1);
     }
     rewind (25);
     {
@@ -1433,7 +1479,6 @@ TEST_CASE ("Versao nova: avisa uma vez por dia, abre a pagina do projeto e pode 
     CHECK_FALSE (UpdateNotice::isNewer ("1.5.3", "1.5.3"));
     CHECK_FALSE (UpdateNotice::isNewer ("1.5.0", "1.5.3"));
     CHECK_FALSE (UpdateNotice::isNewer ("", "1.5.3"));
-    UpdateNotice::source() = [] { return juce::String(); };
     saved.deleteFile();
 }
 
@@ -1496,6 +1541,77 @@ TEST_CASE ("Manual e termos de uso: completos nos dois idiomas, sem letras troca
     CHECK (terms[0] != terms[1]);
 }
 
+// ==================================================================== relatar um problema
+TEST_CASE ("Relatar um problema: o computador so e lido se o usuario pedir, e tudo vai para o GitHub em um texto so", "[interface][relato]")
+{
+    OwnFolder own;
+    const WithSettings keep;
+    using R = ui::ReportPage;
+    Window w;
+    const auto panel = w.picture();
+    w.answer = [] (const juce::PopupMenu& m) { return idOf (m, utf8 ("Relatar um problema…")); };
+    w.click (Bar::Menu);
+    auto& page = w.panel().reportPage();
+    REQUIRE (page.isVisible());
+    CHECK_FALSE (same (panel, w.picture()));
+    for (int i = 0; i < R::kFields; ++i) { INFO (i); CHECK (page.field (i).isEmpty() == (i != R::Program)); }         // so a versao do proprio ES3
+
+    // sem relato, nada sai daqui
+    page.press (R::Send);
+    CHECK (page.complaining());
+    CHECK (page.isVisible());
+    CHECK (w.page.isEmpty());
+    page.field (R::Story).setText (utf8 ("Cliquei em Colar & o som sumiu.\nEsperava ouvir 100% do som, não o silêncio."));
+    deliverMessages();
+    CHECK_FALSE (page.complaining());
+
+    // o clique no botao e a permissao; cada campo continua editavel
+    page.press (R::Fill);
+    for (int i : { (int) R::System, (int) R::Processor, (int) R::Program }) { INFO (i); CHECK (page.field (i).getText().isNotEmpty()); }
+    CHECK (page.field (R::Program).getText().contains (JucePlugin_VersionString));
+    page.field (R::Machine).setText ("Marca & Modelo");
+    page.field (R::System).clear();
+    CHECK_FALSE (page.text().contains ("Sistema operacional"));                         // o que ficou vazio nao aparece
+
+    const auto text = page.text();
+    page.press (R::Send);
+    CHECK_FALSE (page.isVisible());
+    CHECK (w.page.startsWith (juce::String (UpdateNotice::kProjectPage) + "/issues/new?"));
+    CHECK (w.page.length() < 8000);
+    const juce::URL sent (w.page);
+    REQUIRE (sent.getParameterNames() == juce::StringArray ("title", "body"));
+    CHECK (sent.getParameterValues()[0] == "Cliquei em Colar & o som sumiu.");          // sem resumo, vale a primeira linha
+    CHECK (sent.getParameterValues()[1] == text);
+    for (const char* part : { "Cliquei em Colar & o som sumiu.", "100% do som, não o silêncio", "Marca & Modelo", JucePlugin_VersionString }) { INFO (part); CHECK (text.contains (utf8 (part))); }
+    REQUIRE (w.dialog().isOpen());
+    CHECK (w.dialog().shownText().contains ("GitHub"));
+    w.dialog().close();
+    CHECK (same (panel, w.picture()));
+
+    // reaberta, a pagina guarda o que foi escrito. Um relato que nao cabe no endereco avisa que o resto foi copiado
+    w.panel().showReport();
+    CHECK (page.text() == text);
+    page.field (R::Title).setText ("Resumo");
+    page.field (R::Story).setText (juce::String::repeatedString (utf8 ("palavras com acentuação; "), 700));
+    page.press (R::Send);
+    const juce::URL longer (w.page);
+    CHECK (w.page.length() < 8000);
+    CHECK (w.page.length() > 7000);
+    CHECK (longer.getParameterValues()[0] == "Resumo");
+    CHECK (longer.getParameterValues()[1].contains ("Ctrl+V"));
+    w.dialog().close();
+
+    // Avancado toma o lugar dela, e Esc fecha
+    w.panel().showReport();
+    w.click (Bar::Advanced);
+    CHECK_FALSE (page.isVisible());
+    CHECK (w.panel().advancedVisible());
+    w.click (Bar::Advanced);
+    w.panel().showReport();
+    page.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+    CHECK_FALSE (page.isVisible());
+}
+
 // ==================================================================== janelas e pagina avancada
 TEST_CASE ("O nome ES3 do painel abre as informacoes, com os criadores", "[interface][janelas]")
 {
@@ -1550,6 +1666,7 @@ TEST_CASE ("Pagina avancada: todas as opcoes fazem alguma coisa e ficam gravadas
         w.click (option.area.getCentre());
         w.panel().refreshNow();
         if (! available) { CHECK (keep.settings->get() == settingsBefore); CHECK_FALSE (w.dialog().isOpen()); continue; }
+        if (option.tipKey == ui::tip::Report) { CHECK (w.panel().reportPage().isVisible()); w.panel().reportPage().press (ui::ReportPage::Close); continue; }
         if (option.lit) { CHECK (option.lit() == (option.isLight ? ! before : true)); }
         else CHECK ((w.shown != File() || w.suggested != File() || option.tipKey == ui::tip::Panic || option.tipKey == ui::tip::SaveDefaults));
         if (w.dialog().isOpen()) w.dialog().close();
@@ -1570,7 +1687,7 @@ TEST_CASE ("Pagina avancada: todas as opcoes fazem alguma coisa e ficam gravadas
     w.click ({ 328, 182 });
     CHECK (w.value (P::Aliasing) == Approx (1).margin (0.001));
     w.doubleClick ({ 180, 182 });
-    CHECK (w.value (P::Aliasing) == Approx (0.5f));
+    CHECK (w.value (P::Aliasing) == Approx (0.4f));
 }
 
 TEST_CASE ("Silenciar tudo interrompe notas presas", "[interface][midi]")
@@ -1683,7 +1800,7 @@ TEST_CASE ("Abrir e fechar a interface enquanto o som toca", "[interface][estabi
 }
 
 // ==================================================================== boas-vindas
-TEST_CASE ("Boas-vindas: uma vez por instalacao, com as primeiras escolhas a mao", "[interface][boas-vindas][idioma]")
+TEST_CASE ("Boas-vindas: uma vez por instalacao e por versao, com as primeiras escolhas a mao e a lista do que mudou", "[interface][boas-vindas][idioma]")
 {
     OwnFolder own;
     const WithSettings keep ([] (Settings::Values& v) { v.welcomed = {}; });
@@ -1691,10 +1808,13 @@ TEST_CASE ("Boas-vindas: uma vez por instalacao, com as primeiras escolhas a mao
     auto& page = w.panel().welcomePage();
     REQUIRE (page.isVisible());
     CHECK (w.under ({ 300, 20 }) == &page);                                                             // cobre tudo, ate a barra
+    using View = ui::WelcomePage::View;
+    CHECK (page.view() == View::Steps);                                                                 // nenhum ES3 foi usado aqui antes
 
     for (size_t i = 4; i < page.all().size(); ++i)
     {
         const auto& o = page.all()[i];
+        if (! o.lit) continue;
         INFO (o.caption());
         w.click (o.area.getCentre());
         w.panel().tick (0.1 * (double) i);
@@ -1713,6 +1833,45 @@ TEST_CASE ("Boas-vindas: uma vez por instalacao, com as primeiras escolhas a mao
     w.open();
     CHECK_FALSE (w.panel().welcomePage().isVisible());
 
+    // uma versao nova: a lista do que mudou vem primeiro, e um botao leva aos primeiros passos e volta
+    REQUIRE (Settings::installation().endsWith (JucePlugin_VersionString));
+    for (auto language : { Settings::LanguageChoice::English, Settings::LanguageChoice::Portuguese })
+    {
+        keep.settings->change ([language] (Settings::Values& v) { v.welcomed = Settings::installation().replace (JucePlugin_VersionString, "1.5.4"); v.language = language; });
+        w.open();
+        auto& news = w.panel().welcomePage();
+        REQUIRE (news.isVisible());
+        CHECK (news.view() == View::Changes);
+        REQUIRE (news.news().items.size() > 5);
+        CHECK (news.news().items.front().kind == ui::HelpItem::Heading);
+        CHECK (news.news().items.front().title.endsWith (JucePlugin_VersionString));                    // toda versao tem a sua lista (Changes.cpp)
+        for (size_t i = 1; i < news.news().items.size(); ++i)
+        {
+            const auto& item = news.news().items[i];
+            INFO (item.title);
+            CHECK (item.title.isNotEmpty());
+            if (item.kind == ui::HelpItem::Entry) CHECK (item.body.length() > 20);
+        }
+        const auto listed = w.picture();
+        auto& press = news.all();
+        const auto toggle = std::find_if (press.begin(), press.end(), [] (const auto& o) { return o.caption() == say ("Primeiros passos", "Getting started"); });
+        REQUIRE (toggle != press.end());
+        CHECK (news.keyPressed (juce::KeyPress (juce::KeyPress::pageDownKey)));                         // as versoes anteriores estao mais abaixo
+        CHECK_FALSE (same (listed, w.picture()));
+        w.click (toggle->area.getCentre());
+        CHECK (news.view() == View::Steps);
+        CHECK (toggle->caption() == say ("O que mudou", "What changed"));
+        const auto page1 = w.page;
+        w.click ({ 620, 145 });                                                                         // o botao da outra tela nao fica escondido por baixo
+        CHECK (w.page == page1);
+        w.click (toggle->area.getCentre());
+        CHECK (news.view() == View::Changes);
+        CHECK (same (listed, w.picture(), 60));
+        w.click ({ 620, 145 });
+        CHECK (w.page == juce::String (UpdateNotice::kProjectPage) + "/releases");
+        for (const auto& o : press) CHECK (ui::textWidth (o.caption(), 6.6f, ui::Face::UiBold) <= o.area.getWidth() - 4.0f);
+    }
+
     keep.settings->change ([] (Settings::Values& v) { v.welcomed = "outra instalacao"; });              // o programa foi instalado de novo
     w.open();
     REQUIRE (w.panel().welcomePage().isVisible());
@@ -1721,6 +1880,8 @@ TEST_CASE ("Boas-vindas: uma vez por instalacao, com as primeiras escolhas a mao
 
     keep.settings->change ([] (Settings::Values& v) { v.welcomed = {}; });
     w.open();
+    CHECK (w.panel().welcomePage().view() == View::Changes);                                            // sem as preferencias, a pasta de presets conta que ja havia um ES3 aqui
+    w.panel().welcomePage().show (View::Steps);
     w.click (w.panel().welcomePage().all()[1].area.getCentre());                                        // ver os presets
     deliverMessages (20);
     CHECK (w.menus == 1);
@@ -1750,24 +1911,22 @@ TEST_CASE ("Valores padrao do usuario: salvos na pagina avancada, usados no dupl
     press ("Voltar aos de fábrica");
     CHECK_FALSE (Settings().get().defaults[0].has_value());
     ES3Processor again;
-    CHECK (again.param (P::Aliasing).get() == Approx (0.5f));
+    CHECK (again.param (P::Aliasing).get() == Approx (0.4f));
 }
 
 // ==================================================================== paineis alternativos
 namespace
 {
-void giveWave (Window& w, es3::Synth s)
-{
-    put (userfolder::digiwaves().getChildFile (es3::synthInfo (s).name).getChildFile ("sine.wav"), singleCycle (1));
-    w.processor.digiwaveLibrary().rescan();
-}
+// Abre um preset daquele sintetizador pelo mesmo caminho de qualquer outro.
 void load (Window& w, es3::Synth s, const char* name = "Som")
 {
-    w.processor.setPatch (es3::familyControls (s).empty() ? es3::Patch() : es3::familyStart (s));
-    ES3Processor::PresetInfo info;
-    info.name = name;
-    if (s != es3::Synth::Es3) info.origin = es3::synthInfo (s).key;
-    w.processor.setPresetInfo (info);
+    es3::Preset p;
+    p.name = name;
+    if (! es3::familyControls (s).empty()) p.patch = es3::familyStart (s);
+    if (s != es3::Synth::Es3) p.origin = es3::synthInfo (s).key;
+    juce::SystemClipboard::copyTextToClipboard (utf8 (es3::writePreset (p)));
+    w.panel().commands().pasteSound();
+    REQUIRE (w.processor.presetInfo().synth() == s);
 }
 struct Keys
 {
@@ -1778,7 +1937,7 @@ struct Keys
     void step()                             { w.panel().tick (now += 0.03); }
     void word (es3::Synth s)
     {
-        for (const char c : juce::String (es3::synthInfo (s).name).removeCharacters (" ").toStdString()) { down = { (int) c }; step(); down.clear(); step(); }
+        for (const char c : std::string (es3::synthInfo (s).name)) { down = { (int) c }; step(); down.clear(); step(); }
     }
 };
 }
@@ -1793,9 +1952,7 @@ TEST_CASE ("Paineis: todos os controles respondem ao mouse, sem textos cortados"
     {
         const auto s = (es3::Synth) i;
         INFO ("painel " << i);
-        giveWave (w, s);
         load (w, s);
-        keep.settings->change ([] (Settings::Values& v) { v.panelsAwake = true; });
         keys.step();
         auto& face = w.panel().facePanel();
         REQUIRE (face.shown() == s);
@@ -1867,6 +2024,80 @@ TEST_CASE ("Paineis: todos os controles respondem ao mouse, sem textos cortados"
     CHECK (w.processor.canUndo());
 }
 
+TEST_CASE ("Banda da ressonancia: no botao direito, com o desenho dela no botao, no painel do ES3 e nos outros", "[interface][ressonancia][paineis]")
+{
+    using es3::Synth;
+    const char* names[] { "Automática", "Pico largo", "Pico estreito", "Shelf  (" };
+    OwnFolder own;
+    const WithSettings keep;
+    Window w;
+    Keys keys (w);
+    auto pick = [&] (Point p, int band)
+    {
+        w.answer = [&, band] (const juce::PopupMenu& m) { CHECK (find (itemsOf (m), utf8 ("Banda")) != nullptr); return idOf (m, utf8 (names[band])); };
+        w.click (p, kRight);
+        w.answer = [] (const juce::PopupMenu&) { return 0; };
+    };
+    for (bool series : { true, false })
+    {
+        w.processor.param (P::FltSeries).setFromUi (series ? 1.0f : 0.0f);
+        w.panel().refreshNow();
+        for (int which : { 0, 1 })
+        {
+            const int param = which == 0 ? P::Flt1Band : P::Flt2Band, other = which == 0 ? P::Flt2Band : P::Flt1Band;
+            const auto knob = ui::turned (which == 0 ? place::res1 : place::res2, place::disc, series ? 0.0f : 90.0f);
+            INFO ("filtro " << which + 1 << (series ? ", serie" : ", paralelo"));
+            REQUIRE (w.value (param) == 0.0f);
+            // a primeira escolha do menu e a automatica, e ela comeca marcada
+            w.answer = [&] (const juce::PopupMenu& m) { const auto items = itemsOf (m); const auto* first = find (items, utf8 (names[0])); REQUIRE (first != nullptr); CHECK (first->ticked); CHECK (first->depth == 1); return 0; };
+            w.click (knob, kRight);
+            std::vector<juce::Image> pictures { w.picture (2.0f) };
+            for (int band : { 1, 2, 3 })
+            {
+                pick (knob, band);
+                CHECK (w.value (param) == (float) band);
+                CHECK (w.value (other) == 0.0f);
+                pictures.push_back (w.picture (2.0f));
+                for (size_t i = 0; i + 1 < pictures.size(); ++i) CHECK_FALSE (same (pictures[i], pictures.back(), 80));       // cada uma tem o seu desenho
+            }
+            REQUIRE (w.processor.canUndo());
+            w.processor.undo();
+            CHECK (w.value (param) == 2.0f);
+            pick (knob, 0);
+            CHECK (w.value (param) == 0.0f);
+        }
+    }
+    w.processor.param (P::FltSeries).setFromUi (1.0f);
+    w.panel().refreshNow();
+    w.answer = [] (const juce::PopupMenu& m) { CHECK (find (itemsOf (m), "Banda") == nullptr); return 0; };        // so a ressonancia tem a opcao
+    w.click (place::cut1, kRight); w.click (place::cut2, kRight); w.click (place::fm2, kRight);
+
+    for (auto s : { Synth::Rx1, Synth::RxM, Synth::RxP, Synth::RxE })
+    {
+        load (w, s);
+        keys.step();
+        auto& face = w.panel().facePanel();
+        REQUIRE (face.shown() == s);
+        int found = 0;
+        for (const auto& spot : face.spots())
+        {
+            if (spot.control == nullptr || juce::String (spot.control->name) != "Resonance") continue;
+            ++found;
+            const auto at = spot.area.getCentre() + face.getPosition().toFloat();
+            const auto before = w.picture (2.0f);
+            for (int band : { 1, 2, 3 })
+            {
+                pick (at, band);
+                keys.step();
+                CHECK (w.value (P::Flt2Band) == (float) band);
+                CHECK (w.value (P::Flt1Band) == 0.0f);
+                CHECK_FALSE (same (before, w.picture (2.0f), 80));
+            }
+        }
+        CHECK (found == 1);
+    }
+}
+
 TEST_CASE ("Paineis: quando mudam e quando voltam", "[interface][paineis]")
 {
     using es3::Synth;
@@ -1874,40 +2105,48 @@ TEST_CASE ("Paineis: quando mudam e quando voltam", "[interface][paineis]")
     const WithSettings keep;
     Window w;
     Keys keys (w);
-    const auto a = Synth::EsP, b = Synth::EsE;
+    const auto a = Synth::RxP, b = Synth::RxE;
     auto shown = [&] { return w.panel().facePanel().shown(); };
-    load (w, a);
-    keys.word (a);
-    CHECK (shown() == Synth::Es3);                                                                      // sem ondas dele, nada acontece
-    giveWave (w, a);
     keys.step();
     CHECK (shown() == Synth::Es3);
     CHECK (w.panel().topBar().areaOf (Bar::Back).isEmpty());
-    keys.word (b);
-    CHECK (shown() == Synth::Es3);                                                                      // o preset em uso nao e deste
-    keys.word (a);
+
+    // basta um preset, sem nenhuma onda importada
+    load (w, a);
+    keys.step();
     CHECK (shown() == a);
+    CHECK_FALSE (w.panel().topBar().areaOf (Bar::Back).isEmpty());
     load (w, a, "Outro");
     keys.step();
     CHECK (shown() == a);
-
     load (w, b);
-    keys.step();
-    CHECK (shown() == Synth::Es3);                                                                      // faltam as ondas deste
-    giveWave (w, b);
     keys.step();
     CHECK (shown() == b);
     load (w, Synth::Es2);
     keys.step();
     CHECK (shown() == Synth::Es3);
+    CHECK (w.panel().topBar().areaOf (Bar::Back).isEmpty());
     load (w, a);
     keys.step();
     CHECK (shown() == a);
+
+    // o que foi escolhido fica no projeto
+    auto reopened = [&]
+    {
+        juce::MemoryBlock state;
+        w.processor.getStateInformation (state);
+        Window other;
+        other.processor.setStateInformation (state.getData(), (int) state.getSize());
+        other.panel().refreshNow();
+        return other.panel().facePanel().shown();
+    };
+    CHECK (reopened() == a);
 
     // editar com o painel do ES3, so neste preset
     w.click (Bar::Edit);
     CHECK (shown() == Synth::Es3);
     CHECK_FALSE (w.panel().topBar().areaOf (Bar::Back).isEmpty());
+    CHECK (reopened() == Synth::Es3);
     w.click (Bar::Edit);
     CHECK (shown() == a);
     w.click (Bar::Edit);
@@ -1915,21 +2154,29 @@ TEST_CASE ("Paineis: quando mudam e quando voltam", "[interface][paineis]")
     keys.step();
     CHECK (shown() == b);
 
-    // voltar encerra tudo, ate o nome ser digitado de novo
+    // voltar deixa o painel do ES3 ate o proximo preset
     w.click (Bar::Back);
     CHECK (shown() == Synth::Es3);
     CHECK (w.panel().topBar().areaOf (Bar::Edit).isEmpty());
+    CHECK (reopened() == Synth::Es3);
     load (w, a);
     keys.step();
-    CHECK (shown() == Synth::Es3);
-    keys.word (a);
     CHECK (shown() == a);
     keys.word (Synth::Es3);
     CHECK (shown() == Synth::Es3);
-    CHECK_FALSE (keep.settings->get().panelsAwake);
+    keys.word (b);
+    CHECK (shown() == Synth::Es3);                                                                      // o preset em uso nao e deste
+    keys.word (a);
+    CHECK (shown() == a);
 
-    // sem acompanhar os presets, so vale para o sintetizador chamado
+    // sem acompanhar os presets, a tela e a do ES3, e o painel so aparece se for chamado
     keep.settings->change ([] (Settings::Values& v) { v.followSynth = false; });
+    load (w, Synth::Es3);
+    keys.step();
+    load (w, a);
+    keys.step();
+    CHECK (shown() == Synth::Es3);
+    CHECK (w.panel().topBar().areaOf (Bar::Back).isEmpty());
     keys.word (a);
     CHECK (shown() == a);
     load (w, a, "Mais um");
@@ -1943,14 +2190,14 @@ TEST_CASE ("Paineis: quando mudam e quando voltam", "[interface][paineis]")
     CHECK (shown() == Synth::Es3);
 
     // letras apertadas quase juntas; uma pausa longa recomeca
-    keys.down = { 'E' }; keys.step();
-    keys.down = { 'E', 'S', 'P' }; keys.step();
+    keys.down = { 'R' }; keys.step();
+    keys.down = { 'R', 'X', 'P' }; keys.step();
     CHECK (shown() == a);
     keys.down.clear(); keys.step();
     w.click (Bar::Back);
-    keys.down = { 'E' }; keys.step(); keys.down.clear(); keys.step();
+    keys.down = { 'R' }; keys.step(); keys.down.clear(); keys.step();
     keys.now += 5.0;
-    keys.down = { 'S' }; keys.step(); keys.down.clear(); keys.step();
+    keys.down = { 'X' }; keys.step(); keys.down.clear(); keys.step();
     keys.down = { 'P' }; keys.step(); keys.down.clear(); keys.step();
     CHECK (shown() == Synth::Es3);
     w.panel().keyDown = nullptr;

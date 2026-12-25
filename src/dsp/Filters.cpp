@@ -20,23 +20,75 @@ float FilterSection::openTop (float cut, float resonance, float invRate)
     return cut + 3.3f * over * over * calm * calm * amount;
 }
 
-// Carater classico: com o corte no fim do curso, a ressonancia realca de 10 a 20 kHz, em vez de formar um pico que ninguem
-// ouve no limite da taxa. Para isso, ela traz o corte ate um terco de oitava para baixo.
 static ES3_INLINE float rise (float x, float from, float to) { const float t = clamp01 ((x - from) / (to - from)); return t * t * (3.0f - 2.0f * t); }
 
-float FilterSection::classicTop (float cut, float resonance)
+// O equalizador da ressonancia. O ganho cresce com ela, ate 24 dB.
+namespace eq
 {
-    return std::min (cut, 1.0f) - 0.034f * rise (cut, 0.80f, 1.0f) * rise (resonance, 0.0f, 0.6f) + std::max (cut - 1.0f, 0.0f);
+constexpr float kMaxDb = 24.0f;
+constexpr float kShelfHz = 7600.0f;                         // aqui o shelf esta a 3 dB do topo; em 8,5 kHz, a menos de 1,5
+constexpr float kPeakTop = 0.935f;                          // 13 kHz, o meio da faixa de 8,5 a 20 kHz: dai o pico nao passa
+constexpr float kWideQ = 0.7f, kNarrowQ = 6.0f;
+constexpr float kOpenFrom = 0.975f, kOpenTo = 0.997f;       // de 17 a 20 kHz: onde o corte passa a valer como "no maximo"
+constexpr float kStrange = 0.33f;
 }
 
-FilterSection::Values FilterSection::convert (const FilterTargets& wanted, float invRate)
+FilterSection::Values FilterSection::convert (FilterTargets t, float invRate, ResonanceEq::Values (&shaped)[2])
 {
-    FilterTargets t = wanted;
-    if (t.classic) { t.cut1 = classicTop (t.cut1, t.res1); t.cut2 = classicTop (t.cut2, t.res2); }
+    const float cut[2] { t.cut1, t.cut2 }, res[2] { t.res1, t.res2 };
+    float* const own[2] { &t.res1, &t.res2 };
+    float shelf[2] {}, strange[2] {};                       // 0..1: quanto do ganho maximo e das frequencias estranhas
+    for (int f : { 0, 1 })
+    {
+        shaped[f].fill (0.0f);
+        ResonanceEq::silence (shaped[f]);
+        if (res[f] <= 0.0f) continue;
+        // "No maximo" quer dizer o botao Cut no fim do curso e nada fechando o filtro. O FM do filtro 2 o fecha a cada ciclo.
+        const float open = rise (std::min (cut[f] - t.drift, t.knob[f]), eq::kOpenFrom, eq::kOpenTo) * (f == 1 ? 1.0f - rise (t.fm, 0.0f, 0.1f) : 1.0f);
+        const float part = t.band[f] == ResonanceBand::Auto ? (t.classic ? open : 0.0f) : 1.0f, over = clamp01 ((res[f] - 0.74f) * (1.0f / 0.26f));
+        *own[f] = res[f] * (1.0f - part);
+        if (isPeak (t.band[f])) continue;
+        shelf[f] = res[f] * part;
+        strange[f] = t.classic ? over * over * open : 0.0f;
+    }
+    if (t.series)
+    {
+        // Os dois realces ficam no fim, um depois do outro: somados, nao passam do ganho de um. O Blend desvia parte do som de um dos
+        // filtros, e com ela a sua ressonancia. E o apito de um filtro que oscila nos agudos nao pode ser realcado pelo outro.
+        auto keeps = [&] (int other) { return 1.0f - rise (*own[other], 0.5f, 0.74f) * rise (cut[other], 0.75f, 0.85f); };
+        const float first = (1.0f - std::max (t.blend, 0.0f)) * keeps (1), second = (1.0f - std::max (-t.blend, 0.0f)) * keeps (0);
+        shelf[0] *= first; strange[0] *= first;
+        const float left = second * (1.0f - shelf[0]);
+        shelf[1] *= left; strange[1] *= left;
+    }
+    for (int f : { 0, 1 })
+    {
+        auto& e = shaped[f];
+        if (isPeak (t.band[f]) && res[f] > 0.0f)
+        {
+            // no corte, cada polo a mais do filtro 2 tira 3 dB: o pico devolve, para ter a mesma altura nas tres inclinacoes
+            const float a = dbToGain (0.5f * (eq::kMaxDb * res[f] + (f == 1 ? 3.0f * (float) t.slope2 * rise (res[f], 0.0f, 0.25f) : 0.0f)));
+            e[ResonanceEq::WidthA] = 1.0f / ((t.band[f] == ResonanceBand::Wide ? eq::kWideQ : eq::kNarrowQ) * a);
+            e[ResonanceEq::WidthB] = 1.0f;
+            e[ResonanceEq::MidA] = e[ResonanceEq::WidthA] * (a * a - 1.0f);
+        }
+        if (shelf[f] <= 0.0f) continue;
+        const float a = dbToGain (0.25f * eq::kMaxDb * shelf[f]);                               // cada secao da metade do ganho
+        e[ResonanceEq::G] = fastTan (kPiF * eq::kShelfHz * invRate);
+        e[ResonanceEq::WidthA] = 1.8477591f;                                                     // Butterworth de quarta ordem
+        e[ResonanceEq::WidthB] = 0.7653669f;
+        e[ResonanceEq::Top] = a * a;
+        e[ResonanceEq::MidA] = e[ResonanceEq::WidthA] * (1.0f - a) * a;
+        e[ResonanceEq::MidB] = e[ResonanceEq::WidthB] * (1.0f - a) * a;
+        e[ResonanceEq::Strange] = eq::kStrange * strange[f];
+        e[ResonanceEq::Hold] = std::exp (-invRate / 0.02f);
+    }
+
     // os cortes passam pela mesma conta usada em cada amostra quando ha FM
     float g[4] {};
-    const float cut2 = openTop (t.cut2, t.res2, invRate), cuts[4] { openTop (t.cut1, t.res1, invRate), cut2, 0.0f, 0.0f };
+    const float cut2 = openTop (t.cut2, t.res2, invRate), cuts[4] { openTop (t.cut1, t.res1, invRate), cut2, std::min (cut[0], eq::kPeakTop), std::min (cut[1], eq::kPeakTop) };
     warp (F4::load (cuts), F4 (invRate), F4 (0.47f)).store (g);
+    for (int f : { 0, 1 }) if (isPeak (t.band[f])) shaped[f][ResonanceEq::G] = g[2 + f];
 
     Values v {};
     v[G1] = g[0];
@@ -52,8 +104,8 @@ FilterSection::Values FilterSection::convert (const FilterTargets& wanted, float
         auto error = [] (float cut, float res) { const float over = clamp01 ((res - 0.74f) * (1.0f / 0.26f)); return 0.55f * over * over * rise (cut, 0.80f, 0.97f); };
         auto air = [] (float tangent) { return 0.6f / (1.0f + 4.0f * tangent * tangent); };
         v[Hard] = Overdrive::classicHard (t.drive);
-        v[Error1] = error (wanted.cut1, t.res1); v[Air1] = air (g[0]);
-        v[Error2] = error (wanted.cut2, t.res2); v[Air2] = air (g[1]);
+        v[Error1] = error (t.cut1, t.res1); v[Air1] = air (g[0]);
+        v[Error2] = error (t.cut2, t.res2); v[Air2] = air (g[1]);
     }
     v[Cut2] = cut2;
     v[Fm] = t.fm;
@@ -65,8 +117,15 @@ void FilterSection::snapTo (const FilterTargets& t, float sampleRate)
 {
     mode = t;
     invRate = 1.0f / sampleRate;
-    cur = goal = convert (t, invRate);
+    ResonanceEq::Values shaped[2];
+    cur = goal = convert (t, invRate, shaped);
     delta.fill (0.0f);
+    for (size_t f : { 0u, 1u })
+    {
+        eq[f].cur = eq[f].goal = shaped[f];
+        eq[f].delta.fill (0.0f);
+        eq[f].active = ! ResonanceEq::idle (shaped[f]);
+    }
     fmActive = t.fm > 1.0e-4f;
 }
 
@@ -89,6 +148,8 @@ void FilterSection::settle (float x)
     float u = 0.0f;
     for (int i = 0; i < 24; ++i) u = lerp (u, 2.0f * std::tanh (0.5f * (second * goal[Input] - goal[K2] * u)), 0.25f);
     state = { kick1, first, u + kick2, u, u, u };
+    const float out[2] { a, u }, end = lerp (u, a, around2);                // com a entrada parada, o equalizador nao muda nada
+    for (int f : { 0, 1 }) if (eq[(size_t) f].active) { const float v = atEnd (f) ? end : out[f]; eq[(size_t) f].state = { 0.0f, v, 0.0f, v, std::fabs (v), 0.0f }; }
 }
 
 void FilterSection::setTargets (const FilterTargets& t, int length, float sampleRate)
@@ -96,9 +157,23 @@ void FilterSection::setTargets (const FilterTargets& t, int length, float sample
     mode = t;
     invRate = 1.0f / sampleRate;
     cur = goal;
-    goal = convert (t, invRate);
+    ResonanceEq::Values shaped[2];
+    goal = convert (t, invRate, shaped);
     const float r = 1.0f / (float) length;
     for (size_t i = 0; i < cur.size(); ++i) delta[i] = (goal[i] - cur[i]) * r;
+    for (size_t f : { 0u, 1u })
+    {
+        auto& e = eq[f];
+        const bool was = ! ResonanceEq::idle (e.goal), now = ! ResonanceEq::idle (shaped[f]);
+        if (! was && ! now) { if (e.active) { e.active = false; e.state.fill (0.0f); } continue; }
+        // ao entrar e ao sair, so o ganho se move; a frequencia e a largura ja sao (ou continuam) as do realce
+        e.cur = was ? e.goal : shaped[f];
+        e.goal = now ? shaped[f] : e.goal;
+        if (! was) ResonanceEq::silence (e.cur);
+        if (! now) ResonanceEq::silence (e.goal);
+        for (size_t i = 0; i < e.cur.size(); ++i) e.delta[i] = (e.goal[i] - e.cur[i]) * r;
+        e.active = true;
+    }
     fmActive = goal[Fm] > 1.0e-4f || cur[Fm] > 1.0e-4f;
 }
 
@@ -149,8 +224,27 @@ void FilterSection::processGroup (FilterSection* const* voices, int count, int n
     f1.s1 = gather ([] (const FilterSection& f) { return f.state[0]; });
     f1.s2 = gather ([] (const FilterSection& f) { return f.state[1]; });
     for (size_t i = 0; i < 4; ++i) f2.s[i] = gather ([i] (const FilterSection& f) { return f.state[i + 2]; });
+    ResonanceEq shape[2];
+    bool shaped[2] {};
+    static const ResonanceEq::Values resting = [] { ResonanceEq::Values v {}; ResonanceEq::silence (v); return v; }();
+    for (size_t f : { 0u, 1u })
+    {
+        for (int v = 0; v < count; ++v) shaped[f] |= voices[v]->eq[f].active;
+        if (! shaped[f]) continue;
+        // a voz sem realce passa sem mudar: ganho 1 e memoria parada em zero
+        for (size_t i = 0; i < (size_t) ResonanceEq::kNumValues; ++i)
+        {
+            shape[f].now[i] = gather ([f, i] (const FilterSection& s) { return s.eq[f].active ? s.eq[f].cur[i] : resting[i]; });
+            shape[f].step[i] = gather ([f, i] (const FilterSection& s) { return s.eq[f].active ? s.eq[f].delta[i] : 0.0f; });
+        }
+        for (size_t i = 0; i < 6; ++i) shape[f].s[i] = gather ([f, i] (const FilterSection& s) { return s.eq[f].state[i]; });
+    }
     const F4 useFm = gather ([] (const FilterSection& f) { return f.fmActive ? 1.0f : 0.0f; });
     const F4 invRate = gather ([] (const FilterSection& f) { return f.invRate; });
+
+    const F4 lowest = F4 (ResonanceEq::kLowest) * invRate, range = F4 (ResonanceEq::kHighest - ResonanceEq::kLowest) * invRate;
+    const bool atEnd[2] { voices[0]->atEnd (0), voices[0]->atEnd (1) };
+    auto shapeOf = [&] (int f, bool end, F4 x) { return shaped[f] && atEnd[f] == end ? shape[f].process (x, lowest, range) : x; };
 
     auto overdrive = [&now] (F4 v)
     {
@@ -201,15 +295,15 @@ void FilterSection::processGroup (FilterSection* const* voices, int count, int n
                 // Um overdrive entre os filtros. Blend positivo contorna o filtro 1; negativo acrescenta um overdrive
                 // antes do filtro 1 e contorna o filtro 2.
                 const F4 around1 = upper (blend, 0.0f), around2 = upper (F4() - blend, 0.0f);
-                const F4 a = f1.process<classic> (dry + around2 * (overdrive (dry) - dry), now[G1], now[K1], mode.mode1, c1);
-                const F4 b = f2.process<classic> (overdrive (a + around1 * (dry - a)), g2, now[K2], now[Input], mode.slope2, c2);
-                in[s] = b + around2 * (a - b);
+                const F4 a = shapeOf (0, false, f1.process<classic> (dry + around2 * (overdrive (dry) - dry), now[G1], now[K1], mode.mode1, c1));
+                const F4 b = shapeOf (1, false, f2.process<classic> (overdrive (a + around1 * (dry - a)), g2, now[K2], now[Input], mode.slope2, c2));
+                in[s] = shapeOf (1, true, shapeOf (0, true, b + around2 * (a - b)));
             }
             else
             {
                 const F4 d = overdrive (dry);
-                const F4 a = f1.process<classic> (d, now[G1], now[K1], mode.mode1, c1);
-                const F4 b = f2.process<classic> (d, g2, now[K2], now[Input], mode.slope2, c2);
+                const F4 a = shapeOf (0, false, f1.process<classic> (d, now[G1], now[K1], mode.mode1, c1));
+                const F4 b = shapeOf (1, false, f2.process<classic> (d, g2, now[K2], now[Input], mode.slope2, c2));
                 // -1 = so filtro 1, +1 = so filtro 2; no meio, os dois com ganho 1 (e o que iguala o volume dos presets reais)
                 in[s] = a * lower (F4 (1.0f) - blend, 1.0f) + b * lower (F4 (1.0f) + blend, 1.0f);
             }
@@ -228,6 +322,12 @@ void FilterSection::processGroup (FilterSection* const* voices, int count, int n
     scatter (f1.s1, [] (FilterSection& f, float v) { f.state[0] = v; });
     scatter (f1.s2, [] (FilterSection& f, float v) { f.state[1] = v; });
     for (size_t i = 0; i < 4; ++i) scatter (f2.s[i], [i] (FilterSection& f, float v) { f.state[i + 2] = v; });
+    for (size_t f : { 0u, 1u })
+    {
+        if (! shaped[f]) continue;
+        for (size_t i = 0; i < (size_t) ResonanceEq::kNumValues; ++i) scatter (shape[f].now[i], [f, i] (FilterSection& s, float v) { if (s.eq[f].active) s.eq[f].cur[i] = v; });
+        for (size_t i = 0; i < 6; ++i) scatter (shape[f].s[i], [f, i] (FilterSection& s, float v) { if (s.eq[f].active) s.eq[f].state[i] = v; });
+    }
 }
 
 } // namespace es3

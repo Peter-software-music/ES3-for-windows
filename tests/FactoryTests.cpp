@@ -23,6 +23,7 @@ std::vector<Preset> readBank (const char* file)
     auto l = readPresets (text.str(), error);
     INFO (error);
     REQUIRE_FALSE (l.empty());
+    for (auto& p : l) p.patch[P::Aliasing] = spec (P::Aliasing).def;        // como no plugin (PresetManager)
     return l;
 }
 const std::vector<Preset>& bank()   { static const auto list = readBank (ES3_FACTORY_BANK); return list; }
@@ -100,7 +101,7 @@ TEST_CASE ("Presets de fabrica: soam sem estourar e terminam em silencio", "[pre
         CHECK (allFinite (a.right));
         const double top = std::max (peak (a.left), peak (a.right));
         CHECK (top > 0.05);
-        CHECK (top < 1.1);
+        CHECK (top < 1.12);                                    // o pulso puro chega a 1,10: com menos aliasing, a borda passa um pouco do degrau
         for (int n : { 48, 60, 67 }) s.engine.noteOff (n);
         double waited = 0;
         while (s.engine.activeVoices() > 0 && waited < 12.0) { s.render (0.25); waited += 0.25; }

@@ -126,7 +126,8 @@ String parameterText (int p)
         case P::Flt1Cut: case P::Flt2Cut:
                            return say ("Frequência de corte: onde o filtro começa a agir.", "Cutoff frequency: where the filter starts to act.");
         case P::Flt1Res: case P::Flt2Res:
-                           return say ("Ressonância: realça os sons em torno do corte.", "Resonance: emphasises the sound around the cutoff.");
+                           return say ("Ressonância: um pico no corte. Com o Cut no máximo, ela levanta por igual toda a faixa de 8,5 a 20 kHz, como a banda shelf de um equalizador. No botão direito, Banda escolhe outro formato.",
+                                       "Resonance: a peak at the cutoff. With Cut at maximum, it evenly raises the whole 8.5 to 20 kHz range, like the shelf band of an equalizer. On the right button, Band picks another shape.");
         case P::Flt2Slope: return say ("Inclinação do filtro 2, que tira agudos. Quanto mais dB, mais forte o corte.", "Slope of filter 2, which removes highs. More dB, steeper cut.");
         case P::Flt2Fat:   return say ("Preserva os graves quando a ressonância do filtro 2 está alta.", "Keeps the low end when filter 2 resonance is high.");
         case P::Flt2Fm:    return say ("Modula o corte do filtro 2 com uma senoide na altura do oscilador 1. Dá sons metálicos e ásperos.",
@@ -174,8 +175,8 @@ String parameterText (int p)
                                return say ("Intensidade deste eixo.", "Depth of this axis.");
 
         case P::Transpose:     return say ("Desloca todas as notas recebidas, em semitons.", "Shifts every incoming note, in semitones.");
-        case P::Aliasing:      return say ("Quanto dos sons \"dobrados\" dos osciladores digitais fica no timbre, também na senoide. 0%: o mais limpo possível. 30%: como nas ondas medidas do ES2. 50%: o padrão. Acima disso, mais áspero.",
-                                           "How much of the digital oscillators' folded sound stays in the timbre, on the sine too. 0%: as clean as possible. 30%: as in the measured ES2 waves. 50%: the default. Above that, harsher.");
+        case P::Aliasing:      return say ("Quanto dos sons \"dobrados\" dos osciladores digitais fica no timbre, também na senoide. 0%: o mais limpo possível. 30%: como nas ondas medidas do ES2. 40%: o padrão. Acima disso, mais áspero.",
+                                           "How much of the digital oscillators' folded sound stays in the timbre, on the sine too. 0%: as clean as possible. 30%: as in the measured ES2 waves. 40%: the default. Above that, harsher.");
         case P::Character:     return say ("Clássico: drive, ressonância, corte e agudos mais próximos do ES2. ES3 1.5.3: o som exato daquela versão, usado pelos presets e projetos antigos.",
                                            "Classic: drive, resonance, cutoff and highs closer to the ES2. ES3 1.5.3: the exact sound of that version, used by older presets and projects.");
         case P::VelVolume:     return say ("Quanto a força da tecla (o Velocity do piano roll) muda o volume da nota. Soma-se ao Vel da ENV 3. Trocar de preset não altera este ajuste.",
@@ -183,8 +184,8 @@ String parameterText (int p)
         case P::VelPan:        return say ("Leva a nota para um lado conforme a força da tecla: fraca de um lado, forte do outro, 64 no centro. Trocar de preset não altera este ajuste.",
                                            "Moves the note to one side according to key velocity: soft on one side, hard on the other, 64 in the centre. Changing presets does not alter this setting.");
         case P::LayerTriangle: case P::LayerSaw: case P::LayerSquare: case P::LayerSub1: case P::LayerSub2:
-                               return say ("Soma mais uma onda ao oscilador 1: triângulo, serra, quadrada e quadradas uma e duas oitavas abaixo. Com todas em zero, ele toca só a própria onda.",
-                                           "Adds one more wave to oscillator 1: triangle, saw, square, and squares one and two octaves down. With all of them at zero, it plays only its own wave.");
+                               return say ("O oscilador 1 pode tocar até cinco ondas juntas, cada uma com o seu volume; Sub -1 e Sub -2 são quadradas uma e duas oitavas abaixo. Acima de 0%, elas tomam o lugar da onda do botão. Com todas em 0%, vale a do botão. O RXP soa assim.",
+                                           "Oscillator 1 can play up to five waves together, each with its own level; Sub -1 and Sub -2 are squares one and two octaves down. Above 0%, they take the place of the wave on the knob. With all of them at 0%, the knob's wave plays. This is how RXP sounds.");
         default: break;
     }
     return {};
@@ -249,10 +250,11 @@ Tip tipFor (int key)
         case tip::Panic:           return { say ("Silenciar tudo", "All notes off"), say ("Interrompe qualquer nota presa.", "Stops any stuck note.") };
         case tip::Presets:         return { say ("Pasta de presets", "Preset folder"), say ("Cada pasta que você criar ali vira uma aba do menu. O que mudar no Explorador muda no ES3.", "Every folder you create there becomes a tab in the menu. Changes in Explorer show up in ES3.") };
         case tip::Digiwaves:       return { "Digiwaves", say ("As ondas importadas ficam em uma pasta sua. As do ES2, se importadas, passam a ser as Digiwaves padrão.", "Imported waves live in a folder of yours. The ES2 ones, once imported, become the default Digiwaves.") };
-        case tip::OscWaves:        return { say ("Ondas dos osciladores", "Oscillator waves"), say ("De quem são a senoide, o triângulo, a serra, a quadrada e o pulso. Automático usa as do sintetizador de onde veio o preset. Cada opção aparece quando as ondas dele são importadas.", "Whose sine, triangle, saw, square and pulse play. Automatic uses those of the synthesizer the preset came from. Each option appears once its waves are imported.") };
+        case tip::OscWaves:        return { say ("Ondas dos osciladores", "Oscillator waves"), say ("De quem são a senoide, o triângulo, a serra, a quadrada e o pulso, em todos os presets: do ES3 ou do ES2. A opção ES2 aparece quando as ondas dele são importadas.", "Whose sine, triangle, saw, square and pulse play, in every preset: ES3's or the ES2's. The ES2 option appears once its waves are imported.") };
         case tip::SaveDefaults:    return { say ("Valores padrão", "Default values"), say ("Escolhe com que valores desta página cada ES3 novo, o Init e o duplo clique começam.", "Chooses which values of this page every new ES3, Init and a double-click start from.") };
-        case tip::FollowPreset:    return { "UI", say ("Deixa a aparência acompanhar o preset em uso, quando houver motivo.", "Lets the appearance follow the preset in use, when there is a reason to.") };
-        case tip::Updates:         return { say ("Aviso de versão nova", "New version notice"), say ("Uma vez por dia, no máximo, o ES3 consulta a página do projeto no GitHub e avisa quando há uma versão nova. Nenhum dado seu é enviado.", "Once a day at most, ES3 asks the project page on GitHub and tells you when there is a new version. None of your data is sent.") };
+        case tip::FollowPreset:    return { "UI", say ("Um preset RX1, RXM, RXP, RXE ou RFM2 abre a tela daquele sintetizador. Desligado, a tela é sempre a do ES3.", "An RX1, RXM, RXP, RXE or RFM2 preset opens the screen of that synthesizer. When off, the screen is always the ES3 one.") };
+        case tip::Report:          return { say ("Relatar um problema", "Report a problem"), say ("Campos sobre o seu computador e espaço para o relato, que segue pronto para a página do ES3 no GitHub. Nada é lido nem enviado sem você pedir.", "Fields about your computer and room for your report, which goes ready-made to the ES3 page on GitHub. Nothing is read or sent unless you ask.") };
+        case tip::Updates:         return { say ("Aviso de versão nova", "New version notice"), say ("Ao abrir, e a cada meia hora enquanto a janela estiver aberta, o ES3 consulta a página do projeto no GitHub e avisa quando sai uma versão nova. Nenhum dado seu é enviado.", "When it opens, and every half hour while its window is open, ES3 asks the project page on GitHub and tells you when a new version comes out. None of your data is sent.") };
         default: break;
     }
     return {};

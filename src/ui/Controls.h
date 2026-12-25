@@ -29,6 +29,7 @@ public:
     virtual int menuRows() const = 0;                                   // quantas linhas de um menu cabem na altura da tela
     virtual void message (const String& title, const String& text) = 0;
     virtual void showHelp (bool terms = false) = 0;                     // o manual ou os termos de uso
+    virtual void showReport() = 0;                                      // a pagina de relatar um problema
     virtual void requestScale (float) = 0;                              // tamanho da janela
     virtual void stripChanged() = 0;                                    // Macro, MIDI ou "Macro only"
     virtual Commands& commands() = 0;
@@ -38,6 +39,8 @@ public:
     juce::SharedResourcePointer<Settings> settings;
     Settings::Values prefs;                                             // copia mantida em dia pelo painel
     int learning = -1;                                                  // Ctrl A a F esperando um controle MIDI se mover
+    std::function<String()> audioSystem;                                // so no programa independente: o sistema de som e a placa em uso
+    std::function<void()> callAttention;                                // so no programa independente: a janela pode estar atras das outras
 };
 
 // Movimento de duracao fixa entre duas posicoes: 0 (desligado) e 1 (ligado).
@@ -50,6 +53,10 @@ private:
     float phase = 0.0f;
     double last = 0.0;
 };
+
+// A opcao "Banda" do menu da ressonancia: o formato de cada filtro (parametro "band"). A escolha volta com kBandItem + formato.
+constexpr int kBandItem = 40;
+void addBandMenu (juce::PopupMenu&, int current);
 
 class Control : public juce::Component,
                 public TipSource

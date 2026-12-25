@@ -7,6 +7,7 @@
 
 #include <juce_gui_basics/juce_gui_basics.h>
 
+#include "params/Parameters.h"
 #include "plugin/Text.h"
 
 namespace ui
@@ -106,6 +107,7 @@ void ringTick (Graphics&, Point centre, float degrees, float from, float to);   
 
 void flatKnobSocket (Graphics&, Point centre);                             // botoes do circulo dos filtros
 void flatKnob (Graphics&, Point centre, float degrees);
+void bandMark (Graphics&, Point centre, es3::ResonanceBand, Colour ink, Colour shade);      // o formato escolhido para a ressonancia; nada no automatico
 void dialKnob (Graphics&, Point centre, float degrees);                    // botao dos mostradores de onda
 
 // As duas cortinas que fecham um oscilador desligado, vindas dos lados. Cada uma tem um recorte em volta do botao.

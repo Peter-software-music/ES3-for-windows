@@ -261,3 +261,5 @@ osc1_layer_saw 0 1
 osc1_layer_square 0 1
 osc1_layer_sub1 0 1
 osc1_layer_sub2 0 1
+flt1_band 0 3
+flt2_band 0 3

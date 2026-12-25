@@ -30,7 +30,7 @@ O código-fonte do ES3 é aberto, sob a licença GNU AGPL versão 3, que acompan
 Apple, Mac, Logic Pro e ES2 são marcas da Apple Inc. VST é marca da Steinberg Media Technologies GmbH. Elas são citadas apenas para explicar compatibilidade e inspiração.
 
 9. Privacidade
-O ES3 não coleta dados. Uma vez por dia, no máximo, ele consulta a página do projeto no GitHub para saber se há uma versão nova. Nenhum dado seu é enviado; como em qualquer acesso a um site, o GitHub vê apenas o endereço IP da conexão. A consulta pode ser desligada na tela Avançado.
+O ES3 não coleta dados. Ao abrir, e a cada meia hora enquanto a janela estiver aberta, ele consulta a página do projeto no GitHub para saber se há uma versão nova. Nenhum dado seu é enviado; como em qualquer acesso a um site, o GitHub vê apenas o endereço IP da conexão. A consulta pode ser desligada na tela Avançado.
 
 10. Direitos de terceiros
 Se você é titular de algum direito e acredita que algo no ES3 o desrespeita, escreva pela página do projeto no GitHub. O caso será analisado e, se for preciso, o conteúdo será retirado.

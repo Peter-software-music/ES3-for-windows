@@ -1,7 +1,6 @@
 #include "Family.h"
 
 #include <algorithm>
-#include <cctype>
 #include <cmath>
 #include <cstdio>
 
@@ -15,45 +14,24 @@ namespace es3
 const SynthInfo& synthInfo (Synth s)
 {
     static const SynthInfo list[] = {
-        { "ES3", "", 0, 0 }, { "ES2", "es2", 214, 145 }, { "ES1", "es1", 189, 40 }, { "ES M", "esm", 201, 16 },
-        { "ES P", "esp", 202, 27 }, { "ES E", "ese", 203, 17 }, { "EFM1", "efm1", 219, 70 }
+        { "ES3", "", 0, 0 }, { "ES2", "es2", 214, 0 }, { "RX1", "rx1", 189, 0xb39a2188u }, { "RXM", "rxm", 201, 0x5f999d4cu },
+        { "RXP", "rxp", 202, 0x7499be5bu }, { "RXE", "rxe", 203, 0x6799a9e4u }, { "RFM2", "rfm2", 219, 0x74486934u }
     };
     return list[std::clamp ((int) s, 0, kNumSynths - 1)];
 }
 
 Synth synthFromKey (const std::string& key)
 {
-    for (int i = 1; i < kNumSynths; ++i) if (key == synthInfo ((Synth) i).key) return (Synth) i;
+    std::uint32_t digest = 2166136261u;                 // FNV-1a: os sons guardados pela 1.5.4 trazem outra chave
+    for (char c : key) digest = (digest ^ (std::uint8_t) c) * 16777619u;
+    for (int i = 1; i < kNumSynths; ++i)
+        if (const auto& info = synthInfo ((Synth) i); key == info.key || (info.before != 0 && digest == info.before)) return (Synth) i;
     return Synth::Es3;
 }
 
 Synth synthFromPlugin (std::uint32_t id)
 {
     for (int i = 1; i < kNumSynths; ++i) if (id == synthInfo ((Synth) i).plugin) return (Synth) i;
-    return Synth::Count;
-}
-
-Synth synthFromName (const std::string& name)
-{
-    std::string s;                                      // maiusculas, com um espaco no lugar de qualquer separador
-    for (char c : name)
-    {
-        const bool letter = std::isalnum ((unsigned char) c) != 0;
-        if (letter) s += (char) std::toupper ((unsigned char) c);
-        else if (! s.empty() && s.back() != ' ') s += ' ';
-    }
-    static const std::pair<const char*, Synth> starts[] = {
-        { "ES1", Synth::Es1 }, { "ES 1", Synth::Es1 }, { "ES2", Synth::Es2 }, { "ES 2", Synth::Es2 }, { "ES3", Synth::Es3 }, { "ES 3", Synth::Es3 },
-        { "ESMONO", Synth::EsM }, { "ESM", Synth::EsM }, { "ES M", Synth::EsM }, { "ES MONO", Synth::EsM },
-        { "ESPOLY", Synth::EsP }, { "ESP", Synth::EsP }, { "ES P", Synth::EsP }, { "ES POLY", Synth::EsP },
-        { "ESENSEMBLE", Synth::EsE }, { "ESE", Synth::EsE }, { "ES E", Synth::EsE }, { "ES ENSEMBLE", Synth::EsE },
-        { "EFM1", Synth::Efm1 }, { "EFM 1", Synth::Efm1 }
-    };
-    for (const auto& [start, synth] : starts)
-    {
-        const std::string word = start;
-        if (s.rfind (word, 0) == 0 && (s.size() == word.size() || s[word.size()] == ' ')) return synth;
-    }
     return Synth::Count;
 }
 
@@ -96,6 +74,9 @@ Pair besideOne (float scale)
     return { [=] (Patch& p, float v) { put (p, P::point (0, P::PtMixX), 1.0f); put (p, P::point (0, P::PtMixY), 1.0f / (1.0f + clamp01 (v * scale))); },
              [=] (const Patch& p) { return (1.0f / std::max (0.5f, p[P::point (0, P::PtMixY)]) - 1.0f) / scale; } };
 }
+
+// O volume de saida. O desconto deixa os presets dos sintetizadores mais fortes perto do volume dos outros sons do ES3.
+Pair output (float below) { return { [=] (Patch& p, float v) { put (p, P::Volume, v - below); }, [=] (const Patch& p) { return p[P::Volume] + below; } }; }
 
 Pair octaves (int lowest) { return { [=] (Patch& p, float v) { put (p, P::Transpose, 12.0f * (std::round (v) + (float) lowest)); }, [=] (const Patch& p) { return std::round (p[P::Transpose] / 12.0f) - (float) lowest; } }; }
 
@@ -163,13 +144,47 @@ Pair targets (int slot, std::vector<Target> list)
 }
 
 constexpr float kVibrato = 0.76f, kWah = 0.4f, kPulseSweep = 0.9f;          // com os controles no maximo: uma oitava, quatro oitavas, quase toda a largura
+
+// A linha do LFO no RX1, que muda de escala conforme o destino: na afinacao, o maximo e uma oitava para cada lado.
+float lfoReach (const Patch& p)     { return targetOf (p, LfoSlot) == Target::Pitch123 ? kVibrato : 1.0f; }
+Pair lfoAmount (bool high)
+{
+    const int at = P::router (LfoSlot, high ? P::RViaInt : P::RInt);
+    return { [=] (Patch& p, float v) { put (p, at, 0.01f * v * lfoReach (p)); }, [=] (const Patch& p) { return 100.0f * p[at] / lfoReach (p); } };
+}
+Pair lfoTargets (std::vector<Target> list)
+{
+    const auto choice = targets (LfoSlot, std::move (list));
+    return { [=] (Patch& p, float v)
+             {
+                 const float before = lfoReach (p);
+                 choice.set (p, v);
+                 for (int field : { P::RInt, P::RViaInt }) put (p, P::router (LfoSlot, field), p[P::router (LfoSlot, field)] * lfoReach (p) / before);
+             }, choice.get };
+}
+
+// O controlador MIDI de uma linha do Router. No arquivo: -1 = nenhum, 1 = Mod Wheel, 128 = pressao da tecla, ou o numero de outro
+Pair controller (int slot, int field, int spare)
+{
+    return { [=] (Patch& p, float v)
+             {
+                 const int n = (int) std::lround (v);
+                 if (n > 1 && n < 128) put (p, P::CtrlA + spare, (float) n);
+                 put (p, P::router (slot, field), (float) (int) (n < 0 ? Source::Off : n <= 1 ? Source::ModWhl : n >= 128 ? Source::Touch : (Source) ((int) Source::CtrlA + spare)));
+             },
+             [=] (const Patch& p)
+             {
+                 const auto s = (Source) p.i (P::router (slot, field));
+                 return s == Source::Off ? -1.0f : s == Source::ModWhl ? 1.0f : s == Source::Touch ? 128.0f : p[P::CtrlA + spare];
+             } };
+}
 constexpr float kPulseStart = kOsc23ContinuousStart, kPulseRange = kWaveMax - kOsc23ContinuousStart;
 
 // largura do pulso (0,5 a 1) <-> botao do oscilador 2
 float pulseKnob (float width)  { return kPulseStart + kPulseRange * clamp01 ((width - 0.5f) / 0.49f); }
 float pulseWidth (float knob)  { return 0.5f + 0.49f * clamp01 ((knob - kPulseStart) / kPulseRange); }
 
-// ---------------------------------------------------------------- harmonicos do EFM1
+// ---------------------------------------------------------------- harmonicos do RFM2
 float intensityForCents (float cents)                    // o inverso de pitchModCents
 {
     float low = 0.0f, high = 1.0f;
@@ -204,7 +219,7 @@ Pair harmonicFine (int osc)
              [=] (const Patch& p) { const float r = ratioOf (p, osc); return r - wholeOf (harmonicOf (r)); } };
 }
 
-// A profundidade da FM cresce com o quadrado do botao do oscilador 1; a do EFM1, em linha reta.
+// A profundidade da FM cresce com o quadrado do botao do oscilador 1; a do RFM2, em linha reta.
 float fmIntensity (const Patch& p)         { const float f = clamp01 ((p[P::Osc1Wave] - kOsc1ContinuousStart) / (kWaveMax - kOsc1ContinuousStart)); return f * f; }
 float fmEnvelope (const Patch& p)
 {
@@ -257,19 +272,20 @@ struct Table
 
 constexpr float kCutoffLikeness = 0.85f, kResoLikeness = 0.75f, kEnvLikeness = 0.95f;
 
-std::vector<FamilyControl> es1Table()
+std::vector<FamilyControl> rx1Table()
 {
     Table t;
     t.tune (1);
     t.time ("Glide", 2, 0, 2, 0.95f, direct (P::Glide), 5000);
     t.percent ("Osc Mix", 3, 47, 8, 0.9f, mixTwoThree());
     t.percent ("Drive", 4, 34, 6, 0.7f, direct (P::FltDrive, 0.01f));
+    // negativo: queda; positivo: ataque; no meio, a modulacao fica parada no valor cheio, que so a velocity muda
     t.add ("Mod Env Time", 5, -5000, 5000, 0, Reading::Time, 5, 0.8f,
            { [] (Patch& p, float v)
              {
-                 put (p, P::Env1Release, v > 0.0f ? 1.0f : 0.0f);
+                 put (p, P::Env1Release, v >= 0.0f ? 1.0f : 0.0f);
                  put (p, P::Env1AtkMin, std::max (0.0f, v)); put (p, P::Env1AtkMax, std::max (0.0f, v));
-                 put (p, P::Env1Dec, v > 0.0f ? 10.0f : -v);
+                 put (p, P::Env1Dec, v >= 0.0f ? 10000.0f : -v);
              },
              [] (const Patch& p) { return p.on (P::Env1Release) ? p[P::Env1AtkMin] : -p[P::Env1Dec]; } }).skew = 0.25f;
     t.percent ("Mod Env Vel Min", 6, 0, 2, 0.7f, amount (EnvSlot, false, 0.01f));
@@ -286,17 +302,19 @@ std::vector<FamilyControl> es1Table()
     t.add ("Waveform", 17, 0, 101, 1, Reading::Pulse, 12, 0.85f,
            { [] (Patch& p, float v) { v = std::round (v); put (p, P::Osc2Wave, v < 0.5f ? 4.0f : (v < 1.5f ? 5.0f : pulseKnob (0.5f + 0.005f * (v - 2.0f)))); },
              [] (const Patch& p) { const float w = p[P::Osc2Wave]; return w < 4.5f ? 0.0f : (w < 5.5f ? 1.0f : std::round (2.0f + 200.0f * (pulseWidth (w) - 0.5f))); } });
+    // Desligado, nada entra no filtro, e ha bumbos feitos so com a ressonancia: um impulso no comeco da nota (Flt Reset) a poe
+    // para oscilar. O som de fora (Ext) nao chega aos osciladores do ES3 e fica mudo, como no original sem nada ligado a entrada.
     struct Sub { float wave, coarse; bool on; };
-    static const std::vector<Sub> subs { { 6.0f, -12, true }, { 6.0f, -24, true }, { 8.5f, -24, true }, { 8.5f, -12, true }, { 5.0f, -12, true }, { 1.0f, 0, true }, { 6.0f, 0, false } };
+    static const std::vector<Sub> subs { { 6.0f, -12, true }, { 6.0f, -24, true }, { 8.5f, -24, true }, { 8.5f, -12, true }, { 5.0f, -12, true }, { 6.0f, 0, false }, { 1.0f, 0, true }, { 6.0f, -12, false } };
     t.choice ("Sub", 18, 1, 8, 0.7f,
-              { [] (Patch& p, float v) { const auto& s = subs[(size_t) std::clamp ((int) std::lround (v), 0, (int) subs.size() - 1)]; put (p, P::Osc3On, s.on ? 1.0f : 0.0f); put (p, P::Osc3Wave, s.wave); put (p, P::Osc3Coarse, s.coarse); },
+              { [] (Patch& p, float v) { const auto& s = subs[(size_t) std::clamp ((int) std::lround (v), 0, (int) subs.size() - 1)]; put (p, P::Osc3On, s.on ? 1.0f : 0.0f); put (p, P::FltReset, s.on ? 0.0f : 1.0f); put (p, P::Osc3Wave, s.wave); put (p, P::Osc3Coarse, s.coarse); },
                 [] (const Patch& p)
                 {
-                    if (! p.on (P::Osc3On)) return 6.0f;
-                    for (size_t i = 0; i < subs.size(); ++i) if (std::fabs (p[P::Osc3Wave] - subs[i].wave) < 0.05f && p[P::Osc3Coarse] == subs[i].coarse) return (float) i;
-                    return 0.0f;
+                    for (size_t i = 0; i < subs.size(); ++i)
+                        if (p.on (P::Osc3On) == subs[i].on && std::fabs (p[P::Osc3Wave] - subs[i].wave) < 0.05f && p[P::Osc3Coarse] == subs[i].coarse) return (float) i;
+                    return p.on (P::Osc3On) ? 0.0f : 5.0f;
                 } },
-              { "Square -1", "Square -2", "Pulse -2", "Pulse -1", "Saw -1", "Noise", "Off" });
+              { "Square -1", "Square -2", "Pulse -2", "Pulse -1", "Saw -1", "Off", "Noise", "Ext" });
     t.choice ("Octave", 19, 3, 3, 0.9f, octaves (-2), { "32", "16", "8", "4", "2" });
     static const std::vector<std::pair<float, float>> slopes { { 0, 0 }, { 1, 0 }, { 2, 0 }, { 2, 1 } };
     t.choice ("Slope", 20, 2, 5, 0.75f,
@@ -315,7 +333,7 @@ std::vector<FamilyControl> es1Table()
     t.choice ("Mod Env Dest", 25, 6, 4, 0.75f,
               { [envTarget] (Patch& p, float v) { envTarget.set (p, v); put (p, P::router (LfoSlot, P::RVia), (float) (int) (v > 6.5f ? Source::Env1 : Source::ModWhl)); }, envTarget.get },
               { "Pitch", "Pulse Width", "Mix", "Cutoff", "Resonance", "Volume", "Filter FM", "LFO Amp" });
-    t.choice ("LFO Dest", 26, 0, 3, 0.8f, targets (LfoSlot, { Target::Pitch123, Target::Osc2Wave, Target::Osc3Levl, Target::Cutoff2, Target::Reso2, Target::Amp }), { "Pitch", "Pulse Width", "Mix", "Cutoff", "Resonance", "Volume" });
+    t.choice ("LFO Dest", 26, 0, 3, 0.8f, lfoTargets ({ Target::Pitch123, Target::Osc2Wave, Target::Osc3Levl, Target::Cutoff2, Target::Reso2, Target::Amp }), { "Pitch", "Pulse Width", "Mix", "Cutoff", "Resonance", "Volume" });
     static const LfoWave waves[] = { LfoWave::Triangle, LfoWave::SawUp, LfoWave::SawDown, LfoWave::SquareBi, LfoWave::RandomStep, LfoWave::RandomSmooth };
     t.choice ("LFO Wave", 27, 0, 3, 0.85f,
               { [] (Patch& p, float v)
@@ -331,20 +349,28 @@ std::vector<FamilyControl> es1Table()
                     return 0.0f;
                 } },
               { "Triangle", "Ramp", "Saw", "Square", "S & H", "S & H Lag", "Ext" });
-    t.percent ("LFO Wheel Min", 28, 2.362f, 3, 0.7f, amount (LfoSlot, false, 0.01f));
-    t.percent ("LFO Wheel Max", 29, 25.197f, 2, 0.7f, amount (LfoSlot, true, 0.01f));
+    t.percent ("LFO Wheel Min", 28, 2.362f, 3, 0.7f, lfoAmount (false));
+    t.percent ("LFO Wheel Max", 29, 25.197f, 2, 0.7f, lfoAmount (true));
     t.percent ("Analog", 30, 30, 4, 0.7f, direct (P::Analog, 0.01f));
     t.bends (31, 36, 2);
     t.add ("Out Level", 32, -40, 10, -3, Reading::Decibels, 2, 0.95f, direct (P::Volume));
-    t.add ("Voices", 33, 0, 15, 15, Reading::Choice, 1, 0.9f, { [] (Patch& p, float v) { put (p, P::Voices, v + 1.0f); }, [] (const Patch& p) { return p[P::Voices] - 1.0f; } }).choices =
-        { "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" };
+    // com uma voz so, cada tecla reinicia os envelopes; em Legato, as ligadas nao reiniciam e so elas tem portamento
+    t.add ("Voices", 33, 0, 16, 15, Reading::Choice, 1, 0.9f,
+           { [] (Patch& p, float v)
+             {
+                 const int n = (int) std::lround (v);
+                 put (p, P::KeyMode, (float) (int) (n >= 16 ? KeyMode::Legato : n == 0 ? KeyMode::Mono : KeyMode::Poly));
+                 if (n > 0 && n < 16) put (p, P::Voices, (float) n + 1.0f);
+             },
+             [] (const Patch& p) { const auto m = (KeyMode) p.i (P::KeyMode); return m == KeyMode::Legato ? 16.0f : m == KeyMode::Mono ? 0.0f : p[P::Voices] - 1.0f; } }).choices =
+        { "1", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16", "Legato" };
     t.choice ("Chorus", 34, 0, 5, 0.6f, chorusList ({ { ModFx::Chorus, 0.35f, 0.5f }, { ModFx::Chorus, 0.55f, 0.8f }, { ModFx::Chorus, 0.8f, 0.3f } }), { "Off", "C1", "C2", "Ens" });
     t.add ("LFO Rate", 35, -35, 24.5f, 7.01f, Reading::Rate, 3, 0.95f, lfoRate());
     t.choice ("Filter Boost", 38, 0, 1, 0.6f, amount (BoostSlot, false, 1.0f), { "Off", "On" });
     return t.list;
 }
 
-std::vector<FamilyControl> esmTable()
+std::vector<FamilyControl> rxmTable()
 {
     Table t;
     t.time ("Glide", 1, 22.6f, 3, 0.95f, direct (P::Glide), 5000);
@@ -358,7 +384,7 @@ std::vector<FamilyControl> esmTable()
     t.time ("Volume Decay", 9, 6050, 8, 0.9f, direct (P::Env3Dec));
     t.percent ("Volume Velo", 10, 9, 3, 0.85f, direct (P::Env3Vel, 0.01f));
     t.percent ("Overdrive", 11, 0, 7, 0.6f, direct (P::DistAmount, 0.007f));
-    t.add ("Volume", 12, -20, 0, 0, Reading::Decibels, 2, 0.95f, direct (P::Volume));
+    t.add ("Volume", 12, -20, 0, 0, Reading::Decibels, 2, 0.95f, output (3.0f));
     t.bends (13, 14, 12);
     t.tune (15);
     return t.list;
@@ -375,7 +401,7 @@ Pair vibratoOrWah()
              [] (const Patch& p) { const float x = p[P::router (LfoSlot, P::RInt)]; return targetOf (p, LfoSlot) == Target::Cutoff2 ? 100.0f * x / kWah : -100.0f * x / kVibrato; } };
 }
 
-std::vector<FamilyControl> espTable()
+std::vector<FamilyControl> rxpTable()
 {
     Table t;
     t.choice ("Octave", 1, 2, 3, 0.9f, octaves (-1), { "16", "8", "4" });
@@ -396,7 +422,7 @@ std::vector<FamilyControl> espTable()
     t.time ("Release", 18, 40.3f, 4, kEnvLikeness, shared (P::ERel));
     t.percent ("Overdrive", 19, 36, 7, 0.6f, direct (P::DistAmount, 0.007f));
     t.percent ("Chorus", 20, 0, 5, 0.6f, direct (P::ModFxIntensity, 0.01f));
-    t.add ("Volume", 21, -20, 0, 0, Reading::Decibels, 2, 0.95f, direct (P::Volume));
+    t.add ("Volume", 21, -20, 0, 0, Reading::Decibels, 2, 0.95f, output (6.0f));
     t.add ("Speed", 22, 0.02f, 20, 5, Reading::Hertz, 3, 0.95f, lfoRate()).skew = 1.0f / 3.0f;
     t.both ("Vib/Wah", 23, 0, 4, 0.7f, vibratoOrWah());
     t.bends (24, 25, 12);
@@ -404,22 +430,22 @@ std::vector<FamilyControl> espTable()
     return t.list;
 }
 
-std::vector<FamilyControl> eseTable()
+std::vector<FamilyControl> rxeTable()
 {
     Table t;
     t.choice ("Octave", 1, 1, 3, 0.9f, octaves (-1), { "16", "8", "4" });
-    // 1 dente de serra; 2 quadrada; dai em diante o pulso estreita um ponto por passo. O LFO e vibrato na serra e largura no pulso
-    t.add ("Wave", 2, 1, 52, 1, Reading::Pulse, 14, 0.85f,
+    // 1 dente de serra; 2 quadrada; dai em diante o pulso estreita meio ponto por passo. O LFO e vibrato na serra e largura no pulso
+    t.add ("Wave", 2, 1, 101, 1, Reading::Pulse, 14, 0.85f,
            { [] (Patch& p, float v)
              {
                  v = std::round (v);
                  const bool wasPulse = p[P::Osc2Wave] > 5.5f, isPulse = v > 1.5f;
                  const float depth = p[P::router (LfoSlot, P::RInt)] / (wasPulse ? kPulseSweep : kVibrato);
-                 put (p, P::Osc2Wave, isPulse ? pulseKnob (0.5f + 0.01f * (v - 2.0f)) : 5.0f);
+                 put (p, P::Osc2Wave, isPulse ? pulseKnob (0.5f + 0.005f * (v - 2.0f)) : 5.0f);
                  put (p, P::router (LfoSlot, P::RTarget), (float) (int) (isPulse ? Target::Osc2Wave : Target::Pitch123));
                  put (p, P::router (LfoSlot, P::RInt), depth * (isPulse ? kPulseSweep : kVibrato));
              },
-             [] (const Patch& p) { const float w = p[P::Osc2Wave]; return w < 5.5f ? 1.0f : std::round (2.0f + 100.0f * (pulseWidth (w) - 0.5f)); } });
+             [] (const Patch& p) { const float w = p[P::Osc2Wave]; return w < 5.5f ? 1.0f : std::round (2.0f + 200.0f * (pulseWidth (w) - 0.5f)); } });
     t.percent ("Cutoff", 3, 35.433f, 14, kCutoffLikeness, direct (P::Flt2Cut, 0.01f));
     t.percent ("Resonance", 4, 6.299f, 10, kResoLikeness, direct (P::Flt2Res, 0.01f));
     t.both ("AR Int", 5, 24, 8, 0.8f, amount (FilterSlot, false, 0.01f));
@@ -428,7 +454,7 @@ std::vector<FamilyControl> eseTable()
     t.time ("Attack", 8, 240, 5, kEnvLikeness, shared (P::EAtkMin));
     t.time ("Release", 9, 1280, 5, kEnvLikeness, shared (P::ERel));
     t.choice ("Chorus", 10, 1, 10, 0.6f, chorusList ({ { ModFx::Chorus, 0.4f, 0.5f }, { ModFx::Chorus, 0.65f, 0.7f }, { ModFx::Chorus, 0.9f, 0.35f } }), { "Off", "Chorus I", "Chorus II", "Ensemble" });
-    t.add ("Volume", 11, -20, 0, -0.8f, Reading::Decibels, 2, 0.95f, direct (P::Volume));
+    t.add ("Volume", 11, -20, 0, -0.8f, Reading::Decibels, 2, 0.95f, output (3.0f));
     t.add ("Speed", 12, 0.02f, 20, 1, Reading::Hertz, 3, 0.95f, lfoRate()).skew = 1.0f / 3.0f;
     t.percent ("Vib/PWM", 13, 6, 5, 0.75f,
                { [] (Patch& p, float v) { put (p, P::router (LfoSlot, P::RInt), 0.01f * v * (targetOf (p, LfoSlot) == Target::Osc2Wave ? kPulseSweep : kVibrato)); },
@@ -438,13 +464,13 @@ std::vector<FamilyControl> eseTable()
     return t.list;
 }
 
-std::vector<FamilyControl> efm1Table()
+std::vector<FamilyControl> rfm2Table()
 {
     Table t;
     auto unit = [&t] (const char* name, int position, float min, float start, float weight, float likeness, Pair how) -> FamilyControl&
     { return t.add (name, position, min, 1, start, min < 0.0f ? Reading::Signed : Reading::Fraction, weight, likeness, std::move (how)); };
     t.add ("Voices", 2, 0, 16, 16, Reading::Choice, 1, 1,
-           { [] (Patch& p, float v) { const int n = (int) std::lround (v); put (p, P::KeyMode, n == 0 ? 1.0f : (n == 1 ? 2.0f : 0.0f)); if (n > 1) put (p, P::Voices, (float) n); },
+           { [] (Patch& p, float v) { const int n = (int) std::lround (v); put (p, P::KeyMode, n == 0 ? 1.0f : (n == 1 ? 2.0f : 0.0f)); put (p, P::Voices, (float) std::max (2, n)); },        // com o Unison, duas por nota
              [] (const Patch& p) { const int m = p.i (P::KeyMode); return m == 1 ? 0.0f : (m == 2 ? 1.0f : std::max (2.0f, p[P::Voices])); } }).choices =
         { "Mono", "Legato", "2", "3", "4", "5", "6", "7", "8", "9", "10", "11", "12", "13", "14", "15", "16" };
     t.choice ("Unison", 3, 0, 2, 0.7f, direct (P::Unison), { "Off", "On" });
@@ -486,7 +512,9 @@ std::vector<FamilyControl> efm1Table()
     unit ("Vib/FM", 54, -1, 0, 4, 0.6f,
           { [] (Patch& p, float v) { put (p, P::router (LfoSlot, P::RTarget), (float) (int) (v > 0.0f ? Target::Osc1Wave : Target::Pitch123)); put (p, P::router (LfoSlot, P::RInt), 0.5f * std::fabs (v)); },
             [] (const Patch& p) { const float x = 2.0f * p[P::router (LfoSlot, P::RInt)]; return targetOf (p, LfoSlot) == Target::Osc1Wave ? x : -x; } });
+    t.add ("FM Controller", 63, -1, 128, 1, Reading::Number, 0.5f, 0.7f, controller (WheelFm, P::RSource, 4));
     unit ("Wheel FM", 64, 0, 0, 1, 0.6f, amount (WheelFm, false, 1.0f));
+    t.add ("Vibrato Controller", 65, -1, 128, 1, Reading::Number, 0.5f, 0.7f, controller (WheelVibrato, P::RVia, 5));
     unit ("Wheel Vibrato", 66, 0, 0.2f, 1, 0.6f, amount (WheelVibrato, true, 0.5f));
     t.add ("Bend Range", 69, 0, 24, 2, Reading::Semitones, 1, 1, { [] (Patch& p, float v) { put (p, P::BendUp, v); put (p, P::BendDown, -1.0f); }, [] (const Patch& p) { return p[P::BendUp]; } });
     return t.list;
@@ -513,7 +541,7 @@ Patch skeleton (Synth s)
     p[P::Osc1On] = 0.0f;
     switch (s)
     {
-        case Synth::Es1:
+        case Synth::Rx1:
             route (p, LfoSlot, Target::Pitch123, Source::Lfo2, Source::ModWhl);
             route (p, FilterSlot, Target::Cutoff2, Source::Env2, Source::Velo);
             route (p, EnvSlot, Target::Cutoff2, Source::Env1, Source::Velo);
@@ -521,7 +549,7 @@ Patch skeleton (Synth s)
             route (p, BoostSlot, Target::Amp, Source::Max);
             p[P::Env1Mode] = (float) (int) Env1Mode::Poly;
             break;
-        case Synth::EsM:
+        case Synth::RxM:
             p[P::KeyMode] = (float) (int) KeyMode::Legato;          // o portamento so acontece entre notas ligadas
             p[P::Osc3Wave] = 6.0f;
             p[P::Osc3Coarse] = -12.0f;
@@ -529,9 +557,9 @@ Patch skeleton (Synth s)
             p[P::Env2Sus] = p[P::Env3Sus] = 0.0f;
             p[P::Env3Rel] = 50.0f;
             break;
-        case Synth::EsP:
-        case Synth::EsE:
-            if (s == Synth::EsE) { p[P::Osc3On] = 0.0f; p[P::Voices] = 8.0f; p[P::Env2Sus] = 1.0f; p[P::Env3Sus] = 1.0f; break; }
+        case Synth::RxP:
+        case Synth::RxE:
+            if (s == Synth::RxE) { p[P::Osc3On] = 0.0f; p[P::Voices] = 8.0f; p[P::Env2Sus] = 1.0f; p[P::Env3Sus] = 1.0f; break; }
             p[P::Osc1On] = 1.0f;                        // as cinco ondas sao camadas do oscilador 1; o 3 faz o ruido
             p[P::Osc1Wave] = 2.0f;
             p[P::Osc2On] = 0.0f;
@@ -541,7 +569,7 @@ Patch skeleton (Synth s)
             p[P::Flt2Fat] = 1.0f;
             p[P::point (0, P::PtMixX)] = p[P::point (0, P::PtMixY)] = 1.0f;
             break;
-        case Synth::Efm1:
+        case Synth::Rfm2:
             p[P::FltOn] = 0.0f;
             p[P::Osc1On] = 1.0f;                        // portadora: senoide com FM pelo oscilador 2, que nao se ouve
             p[P::Osc1Wave] = kOsc1ContinuousStart;
@@ -568,7 +596,7 @@ Patch skeleton (Synth s)
 // ================================================================================================ tabelas
 const std::vector<FamilyControl>& familyControls (Synth s)
 {
-    static const std::array<std::vector<FamilyControl>, (size_t) kNumSynths> all { std::vector<FamilyControl>(), std::vector<FamilyControl>(), es1Table(), esmTable(), espTable(), eseTable(), efm1Table() };
+    static const std::array<std::vector<FamilyControl>, (size_t) kNumSynths> all { std::vector<FamilyControl>(), std::vector<FamilyControl>(), rx1Table(), rxmTable(), rxpTable(), rxeTable(), rfm2Table() };
     return all[(size_t) std::clamp ((int) s, 0, kNumSynths - 1)];
 }
 
@@ -620,7 +648,7 @@ std::string FamilyControl::text (float v) const
     switch (reading)
     {
         case Reading::Percent:   return f ("%.0f %%", std::fabs (v) < 0.5f ? 0.0f : v);
-        case Reading::Time:      return v == 0.0f && min < 0.0f ? "Off" : (std::fabs (v) >= 1000.0f ? f ("%.2f s", 0.001 * v) : f (std::fabs (v) < 10.0f ? "%.1f ms" : "%.0f ms", v));
+        case Reading::Time:      return v == 0.0f && min < 0.0f ? "Full" : (std::fabs (v) >= 1000.0f ? f ("%.2f s", 0.001 * v) : f (std::fabs (v) < 10.0f ? "%.1f ms" : "%.0f ms", v));
         case Reading::Decibels:  return f ("%.1f dB", v);
         case Reading::Cents:     return f ("%.1f ct", v);
         case Reading::Semitones: return f ("%.0f", v);
@@ -630,12 +658,7 @@ std::string FamilyControl::text (float v) const
         case Reading::Number:    return f ("%.0f", v);
         case Reading::Fraction:  return f ("%.3f", v);
         case Reading::Signed:    return f ("%+.3f", v);
-        case Reading::Pulse:
-        {
-            const float square = min + (min == 0.0f ? 2.0f : 1.0f);          // o valor da quadrada
-            if (v < square - 0.5f) return min == 0.0f && v < 0.5f ? "Triangle" : "Sawtooth";
-            return min == 0.0f ? f ("Pulse %.1f %%", 50.0 - 0.5 * (v - square)) : f ("PW %.0f %%", 50.0 + (v - square));
-        }
+        case Reading::Pulse:     return v < 0.5f ? "Triangle" : v < 1.5f ? "Sawtooth" : f ("Pulse %.1f %%", 50.0 - 0.5 * (v - 2.0f));
         case Reading::Choice:
         {
             const int n = (int) std::lround (v - min);
@@ -652,20 +675,20 @@ bool convertFamily (Synth synth, const PstFile& f, const std::string& name, Es2I
 {
     const auto& info = synthInfo (synth);
     out = {};
-    if ((int) f.values.size() < info.values)
+    if (f.values.size() < 2)                                // a posicao 0 e reservada
     {
-        error = std::string (tr ("Este preset do ", "This ")) + info.name + tr (" está incompleto: ", " preset is incomplete: ") + std::to_string (f.values.size()) + tr (" de ", " of ") + std::to_string (info.values) + tr (" valores.", " values.");
+        error = std::string (tr ("Este preset do ", "This ")) + info.name + tr (" está vazio: o arquivo não traz nenhum valor.", " preset is empty: the file carries no values.");
         return false;
     }
     out.preset.name = name;
     out.preset.origin = info.key;
-    out.preset.comment = std::string (tr ("Convertido de um preset do ", "Converted from an ")) + info.name + tr (" (.pst). Semelhança estimada: ", " preset (.pst). Estimated similarity: ") + std::to_string (familyLikeness (synth)) + "%.";
+    out.preset.comment = std::string (tr ("Convertido de um preset .pst para o ", "Converted from a .pst preset for the ")) + info.name + tr (". Semelhança estimada: ", ". Estimated similarity: ") + std::to_string (familyLikeness (synth)) + "%.";
     auto& p = out.preset.patch;
     p = familyStart (synth);
     std::string rough;
     for (const auto& c : familyControls (synth))
     {
-        if (c.position < 0) continue;
+        if (c.position < 0 || (size_t) c.position >= f.values.size()) continue;      // o controle nao existia naquela versao do Logic: fica o valor inicial
         float v = f.values[(size_t) c.position];
         if (! std::isfinite (v)) v = c.start;
         v = std::clamp (v, c.min, c.max);
@@ -684,7 +707,7 @@ bool convertPst (const PstFile& f, const std::string& name, Es2Import& out, std:
     if (synth == Synth::Es2) { const bool ok = convertEs2 (f, name, out, error); out.preset.origin = ok ? synthInfo (synth).key : ""; return ok; }
     if (synth != Synth::Count) return convertFamily (synth, f, name, out, error);
     error = tr ("Este preset é de outro instrumento ou efeito do Logic (código ", "This preset belongs to another Logic instrument or effect (code ") + std::to_string (f.pluginId)
-          + tr ("). O ES3 abre presets do ES2, ES1, ES M, ES P, ES E e EFM1.", "). ES3 opens presets from the ES2, ES1, ES M, ES P, ES E and EFM1.");
+          + tr ("). O ES3 abre os do ES2 e os dos cinco sintetizadores que viram RX1, RXM, RXP, RXE e RFM2.", "). ES3 opens those of the ES2 and of the five synthesizers that become RX1, RXM, RXP, RXE and RFM2.");
     return false;
 }
 

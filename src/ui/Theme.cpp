@@ -627,6 +627,34 @@ void flatKnob (Graphics& g, Point centre, float degrees)
     g.fillEllipse (Rect (5.8f, 5.8f).withCentre (d));
 }
 
+void bandMark (Graphics& g, Point c, es3::ResonanceBand band, Colour ink, Colour shade)
+{
+    if (band == es3::ResonanceBand::Auto) return;
+    constexpr float reach = 6.6f, low = 2.8f, high = -3.4f;
+    Path p;
+    p.startNewSubPath (c.x - reach, c.y + low);
+    if (band == es3::ResonanceBand::Shelf)
+    {
+        p.lineTo (c.x - 3.4f, c.y + low);
+        p.cubicTo (c.x - 0.4f, c.y + low, c.x - 0.8f, c.y + high, c.x + 2.2f, c.y + high);
+        p.lineTo (c.x + reach, c.y + high);
+    }
+    else
+    {
+        const float half = band == es3::ResonanceBand::Wide ? 5.4f : 2.0f;
+        p.lineTo (c.x - half, c.y + low);
+        p.cubicTo (c.x - 0.45f * half, c.y + low, c.x - 0.45f * half, c.y + high, c.x, c.y + high);
+        p.cubicTo (c.x + 0.45f * half, c.y + high, c.x + 0.45f * half, c.y + low, c.x + half, c.y + low);
+        p.lineTo (c.x + reach, c.y + low);
+    }
+    const float one = Pixels (g).line (1.0f);
+    const juce::PathStrokeType stroke (std::max (1.3f, one), juce::PathStrokeType::curved, juce::PathStrokeType::rounded);
+    g.setColour (shade);
+    g.strokePath (p, stroke, AffineTransform::translation (0.4f * one, 0.8f * one));
+    g.setColour (ink);
+    g.strokePath (p, stroke);
+}
+
 void dialKnob (Graphics& g, Point centre, float degrees)
 {
     const Pixels px (g);

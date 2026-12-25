@@ -1,6 +1,7 @@
 // Presets, soundbanks e Digiwaves do usuario: importar, organizar em pastas, exportar e acompanhar o que muda no disco.
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
+#include <catch2/generators/catch_generators.hpp>
 
 #include <complex>
 #include <thread>
@@ -45,6 +46,42 @@ File makeZip (const File& target, const std::vector<std::pair<juce::String, std:
     juce::FileOutputStream out (target);
     b.writeToStream (out, nullptr);
     return target;
+}
+
+// Tudo o que ha em uma pasta: caminhos e o resumo de cada conteudo
+std::map<juce::String, juce::int64> everythingIn (const File& folder)
+{
+    std::map<juce::String, juce::int64> all;
+    for (const auto& f : folder.findChildFiles (File::findFilesAndDirectories, true)) all[userfolder::relativePath (f, folder)] = f.isDirectory() ? 0 : f.loadFileAsString().hashCode64();
+    return all;
+}
+juce::StringArray pathsIn (const File& folder) { juce::StringArray p; for (const auto& [path, content] : everythingIn (folder)) p.add (path); return p; }
+
+const juce::String kListName ("Presets de fabrica.txt");
+const juce::String kFormerName (utf8 ("Presets de fábrica do ES3"));                          // o nome da primeira colecao ate a 1.5.4
+
+// Deixa a pasta como a 1.5.4 a deixava (ou a 1.5.3, com uma colecao so): outro nome na primeira pasta, o Aliasing em 50% e a lista ao lado das preferencias
+void asBefore (int sets)
+{
+    const auto presets = userfolder::presets();
+    presets.getChildFile ("Factory presets 1").moveFileTo (presets.getChildFile (kFormerName));
+    if (sets < 2) presets.getChildFile ("Factory presets 2").deleteRecursively();
+    juce::StringArray list (presets.getFullPathName());
+    for (const auto& f : presets.findChildFiles (File::findFiles, true, "*.es3"))
+    {
+        juce::StringArray text;
+        juce::String name;
+        for (const auto& line : juce::StringArray::fromLines (f.loadFileAsString()))
+        {
+            if (line.startsWith ("name = ")) name = line.fromFirstOccurrenceOf (" = ", false, false);
+            text.add (line.startsWith ("format = ") ? juce::String ("format = 4") : line.startsWith ("aliasing = ") ? juce::String ("aliasing = 0.5") : line);
+        }
+        const auto whole = text.joinIntoString ("\n");
+        f.replaceWithData (whole.toRawUTF8(), whole.getNumBytesAsUTF8());
+        list.add (juce::String::toHexString (whole.hashCode64()) + " " + name);
+    }
+    REQUIRE (Settings::file().getSiblingFile (kListName).replaceWithText (list.joinIntoString ("\n") + "\n"));
+    REQUIRE (userfolder::root().getChildFile (kListName).deleteFile());
 }
 
 // Qual harmonico domina o som do oscilador 1 sozinho: diz qual das ondas de "singleCycle" esta tocando.
@@ -107,7 +144,7 @@ TEST_CASE ("Presets de fabrica como arquivos: o que o usuario muda na pasta vale
     OwnFolder own;
     constexpr int kSecond = 42, kAll = 83 + kSecond;                               // Factory presets 2 e uma pasta ao lado, tratada do mesmo jeito
     const auto secondFolder = userfolder::presets().getChildFile ("Factory presets 2");
-    const auto folder = userfolder::presets().getChildFile (utf8 ("Presets de fábrica do ES3"));
+    const auto folder = userfolder::presets().getChildFile ("Factory presets 1");
     auto files = [] (const File& f) { return f.getNumberOfChildFiles (File::findFiles, "*.es3") + [&] { int n = 0; for (const auto& s : f.findChildFiles (File::findDirectories, false)) n += s.getNumberOfChildFiles (File::findFiles, "*.es3"); return n; }(); };
     auto count = [] (const PresetManager& m) { int n = 0; for (const auto& e : m.entries()) n += e.original >= 0 ? 1 : 0; return n; };
     ES3Processor p;
@@ -142,7 +179,7 @@ TEST_CASE ("Presets de fabrica como arquivos: o que o usuario muda na pasta vale
     {
         const WithSettings english ([] (Settings::Values& v) { v.language = Settings::LanguageChoice::English; });
         m.rescan();
-        CHECK (m.factory().title == "ES3 Factory Presets");                        // os nomes mudam no menu; os arquivos ficam onde estao
+        CHECK (m.factory().title == "Factory presets 1");                          // as categorias mudam no menu; os arquivos ficam onde estao
         CHECK (titles (m.factory().folders).contains ("Modulation"));
         CHECK (files (folder) == 83);
         written = 0;
@@ -179,14 +216,14 @@ TEST_CASE ("Presets de fabrica como arquivos: o que o usuario muda na pasta vale
     CHECK (p.param (P::Volume).get() == Approx (-17));
 
     // uma versao nova do ES3 atualiza so o que ninguem mexeu
-    const auto record = Settings::file().getSiblingFile ("Presets de fabrica.txt");
+    const auto record = userfolder::root().getChildFile (kListName);
     auto lines = juce::StringArray::fromLines (record.loadFileAsString());
     auto summary = [] (const juce::String& text) { return juce::String::toHexString (text.hashCode64()); };
     const juce::String old = "ES3 preset\nname = de uma versao anterior\n";
     const auto untouched = inside[1].getSiblingFile (inside[inside.size() - 1].getFileName());
     int changed = 0;
     for (auto& line : lines)
-        if (const auto name = line.fromFirstOccurrenceOf (" ", false, false); name.isNotEmpty() && ! line.contains (own.root.getFullPathName()))
+        if (const auto name = line.fromFirstOccurrenceOf (" ", false, false); name.isNotEmpty())
             if (userfolder::legalName (name) + ".es3" == untouched.getFileName() || userfolder::legalName (name) + ".es3" == edited.getFileName()) { line = summary (old) + " " + name; ++changed; }
     REQUIRE (changed == 2);
     record.replaceWithText (lines.joinIntoString ("\n"));
@@ -223,6 +260,104 @@ TEST_CASE ("Presets de fabrica como arquivos: o que o usuario muda na pasta vale
     CHECK (files (folder) + files (secondFolder) >= kAll - 2);
 }
 
+TEST_CASE ("Atualizar o ES3 nao mexe na organizacao das pastas de presets: so uma colecao nova traz uma pasta nova", "[plugin][presets][fabrica]")
+{
+    const auto oldList = [] { return Settings::file().getSiblingFile (kListName); };
+    const auto newList = [] { return userfolder::root().getChildFile (kListName); };
+    OwnFolder own;
+    oldList().deleteFile();
+    ES3Processor p;
+    auto& m = p.presets();
+    const auto presets = userfolder::presets();
+    REQUIRE (m.installFactory().wasOk());
+    CHECK (presets.getChildFile ("Factory presets 1").isDirectory());
+    CHECK (newList().existsAsFile());                                              // a lista fica junto das pastas que ela descreve
+    CHECK_FALSE (oldList().exists());
+    const auto fresh = everythingIn (presets);
+
+    SECTION ("quem nao mudou nada continua com as mesmas pastas, e os sons corrigidos")
+    {
+        asBefore (2);
+        const auto before = pathsIn (presets);
+        int written = 0;
+        REQUIRE (m.installFactory (false, &written).wasOk());
+        CHECK (pathsIn (presets) == before);
+        CHECK (presets.getChildFile (kFormerName).isDirectory());
+        CHECK_FALSE (presets.getChildFile ("Factory presets 1").exists());
+        for (const auto& [path, content] : everythingIn (presets)) { INFO (path); CHECK (content == fresh.at (path.replace (kFormerName, "Factory presets 1"))); }
+        CHECK (newList().existsAsFile());
+        CHECK (m.factory().title == kFormerName);                                  // a aba tem o nome que a pasta ja tinha
+        CHECK (titles (m.user().folders).isEmpty());
+
+        // um projeto feito onde a pasta tem outro nome, ou outro idioma, encontra o preset
+        for (const char* place : { "Presets de fábrica do ES3/Filtros/", "ES3 Factory Presets/Filters/", "Factory presets 1/Filtros/" })
+        {
+            const auto& filters = tab (m.factory(), "Filtros");
+            auto info = p.presetInfo();
+            info.factory = false;
+            info.location = utf8 (place) + m.entries()[(size_t) filters.presets[1]].file.getFileName();
+            p.setPresetInfo (info);
+            INFO (place);
+            CHECK (m.currentIndex() == filters.presets[1]);
+        }
+        written = 0;
+        REQUIRE (m.installFactory (false, &written).wasOk());
+        CHECK (written == 0);
+        REQUIRE (m.installFactory (true, &written).wasOk());                       // restaurar usa a pasta que ja existe
+        CHECK (pathsIn (presets) == before);
+    }
+    SECTION ("quem organizou do seu jeito encontra tudo como deixou")
+    {
+        asBefore (2);
+        const auto first = presets.getChildFile (kFormerName), second = presets.getChildFile ("Factory presets 2");
+        REQUIRE (first.getChildFile ("Filtros").moveFileTo (presets.getChildFile ("Meus filtros")));
+        REQUIRE (first.getChildFile ("Sync").deleteRecursively());
+        REQUIRE (first.moveFileTo (presets.getChildFile ("Exemplos")));
+        REQUIRE (second.getChildFile ("Pads").getChildFile ("Preferidos").createDirectory().wasOk());
+        for (const auto& f : second.getChildFile ("Leads").findChildFiles (File::findFiles, false)) REQUIRE (f.moveFileTo (second.getChildFile ("Pads/Preferidos").getChildFile (f.getFileName())));
+        const auto edited = second.getChildFile ("Baixos").findChildFiles (File::findFiles, false).getFirst();
+        REQUIRE (edited.replaceWithText ("ES3 preset\nformat = 4\nname = x\nvolume = -17\n"));
+
+        // com a lista, sem ela (desinstalar a 1.5.4 a apagava) e com a pasta das colecoes dentro de outra
+        const int kind = GENERATE (0, 1, 2);
+        CAPTURE (kind);
+        if (kind > 0) REQUIRE (oldList().deleteFile());
+        if (kind > 1) { REQUIRE (presets.getChildFile ("Antigos").createDirectory().wasOk()); REQUIRE (second.moveFileTo (presets.getChildFile ("Antigos/Factory presets 2"))); }
+        const auto before = pathsIn (presets);
+        for (int i = 0; i < 2; ++i)
+        {
+            REQUIRE (m.installFactory().wasOk());
+            CHECK (pathsIn (presets) == before);
+        }
+        if (kind < 2) CHECK (edited.loadFileAsString().contains ("-17"));
+        CHECK (newList().existsAsFile());
+        CHECK (titles (m.user().folders).contains ("Exemplos"));
+        CHECK (titles (m.user().folders).contains ("Meus filtros"));
+        CHECK (m.factory().folders.empty());
+
+        REQUIRE (presets.deleteRecursively());                                     // a pasta inteira apagada: comeca de novo
+        REQUIRE (m.installFactory().wasOk());
+        CHECK (everythingIn (presets) == fresh);
+    }
+    SECTION ("uma colecao que a pasta ainda nao tem vem inteira, ao lado, e o resto fica igual")
+    {
+        asBefore (1);
+        put (presets.getChildFile ("Meus sons/Um.es3"), "ES3 preset\nname = Um\n");
+        REQUIRE (presets.getChildFile (kFormerName).getChildFile ("Efeitos").deleteRecursively());
+        if (GENERATE (true, false)) REQUIRE (oldList().deleteFile());
+        const auto before = pathsIn (presets);
+        REQUIRE (m.installFactory().wasOk());
+        auto expected = before;
+        for (const auto& [path, content] : fresh) if (path.startsWith ("Factory presets 2")) expected.add (path);
+        expected.sort (false);
+        auto now = pathsIn (presets);
+        now.sort (false);
+        CHECK (now == expected);
+        CHECK (now.size() > before.size() + 40);
+        CHECK (m.factory (1).folders.size() >= 5);
+    }
+}
+
 TEST_CASE ("Menu de presets: os de fabrica com as categorias, e cada pasta do usuario em sua propria aba", "[plugin][presets]")
 {
     OwnFolder own;
@@ -233,7 +368,7 @@ TEST_CASE ("Menu de presets: os de fabrica com as categorias, e cada pasta do us
 
     ES3Processor p;
     auto& m = p.presets();
-    CHECK (m.factory().title == utf8 ("Presets de fábrica do ES3"));
+    CHECK (m.factory().title == "Factory presets 1");
     CHECK (titles (m.factory().folders).contains ("Sync"));
     CHECK (titles (m.factory().folders).contains (utf8 ("Modulação")));
     size_t factory = 0;
@@ -639,7 +774,7 @@ TEST_CASE ("Ondas basicas importadas trocam as do ES3, ficam fora do menu e pode
     CHECK (library.basicNames().size() == 2);
     CHECK (library.tree().folders[0].waves.size() == 3);
     CHECK (harmonicHeard (p, 2.0f) == 1);
-    settings->change ([] (Settings::Values& v) { v.waves = Settings::Waves::Automatic; });
+    settings->change ([] (Settings::Values& v) { v.waves = Settings::Waves::Es2; });
     library.rescan();
     deliverMessages();
     CHECK (harmonicHeard (p, 2.0f) == 4);
@@ -725,46 +860,54 @@ TEST_CASE ("Digiwaves nativas como arquivos: o que o usuario muda na pasta vale,
     CHECK (named (20).existsAsFile());
     p.setDigiwave (0, { {}, es3::digiwaveNames()[4] });
     CHECK (harmonicHeard (p) == original);
+
+    // ---- desinstalar e instalar de novo tambem nao devolve o que foi mudado de lugar
+    named (30).deleteFile();
+    REQUIRE (folder.moveFileTo (mine.getChildFile ("Do ES3")));
+    REQUIRE (userfolder::root().getChildFile ("Digiwaves de fabrica.txt").deleteFile());
+    const auto before = everythingIn (userfolder::digiwaves());
+    REQUIRE (library.installNative().wasOk());
+    CHECK (everythingIn (userfolder::digiwaves()) == before);
 }
 
-TEST_CASE ("Ondas dos osciladores por sintetizador: disponiveis so depois de importadas, e escolhidas pelo preset", "[plugin][digiwaves][ondas]")
+TEST_CASE ("Ondas dos osciladores: ES3 ou ES2, para os presets de todos os sintetizadores", "[plugin][digiwaves][ondas]")
 {
     OwnFolder own;
     const WithSettings keep;
     ES3Processor p;
     auto& library = p.digiwaveLibrary();
-    ES3Processor::PresetInfo info;
-    info.name = "Som";
-    for (int i = 1; i < es3::kNumSynths; ++i) CHECK_FALSE (library.hasWavesOf ((es3::Synth) i));
-    for (int i = 2; i < es3::kNumSynths; ++i)
-        put (userfolder::digiwaves().getChildFile (es3::synthInfo ((es3::Synth) i).name).getChildFile ("saw.wav"), singleCycle (3 + 2 * i));
-    library.rescan();
-    deliverMessages();
-    for (int i = 2; i < es3::kNumSynths; ++i)
+    auto choose = [&] (Settings::Waves w) { keep.settings->change ([w] (Settings::Values& v) { v.waves = w; }); library.rescan(); deliverMessages(); p.updateDigiwaves(); };
+    auto play = [&] (es3::Synth s)
     {
-        const auto s = (es3::Synth) i;
-        INFO (es3::synthInfo (s).name);
-        CHECK (library.hasWavesOf (s));
-        CHECK (library.basicNames (s).size() == 1);
+        ES3Processor::PresetInfo info;
+        info.name = "Som";
         info.origin = es3::synthInfo (s).key;
         p.setPresetInfo (info);
         p.updateDigiwaves();
-        CHECK (harmonicHeard (p, 2.0f) == 3 + 2 * i);                                       // automatico: as do sintetizador do preset
-    }
-    keep.settings->change ([] (Settings::Values& v) { v.waves = Settings::Waves::EsM; });  // as mesmas para tudo
-    library.rescan();
-    p.updateDigiwaves();
-    CHECK (harmonicHeard (p, 2.0f) == 3 + 2 * (int) es3::Synth::EsM);
-    keep.settings->change ([] (Settings::Values& v) { v.waves = Settings::Waves::Es3; });
-    library.rescan();
-    p.updateDigiwaves();
-    CHECK (harmonicHeard (p, 2.0f) == 1);
+        return harmonicHeard (p, 2.0f);
+    };
+    choose (Settings::Waves::Es2);
+    for (int i = 1; i < es3::kNumSynths; ++i) CHECK (play ((es3::Synth) i) == 1);               // nada importado: as do ES3
 
-    juce::MemoryBlock state;                                                                // a origem acompanha o projeto
+    put (userfolder::digiwaves().getChildFile ("Minhas").getChildFile ("saw.wav"), singleCycle (4));
+    choose (Settings::Waves::Es2);
+    for (int i = 1; i < es3::kNumSynths; ++i) CHECK (play ((es3::Synth) i) == 4);
+    choose (Settings::Waves::Es3);
+    for (int i = 1; i < es3::kNumSynths; ++i) CHECK (play ((es3::Synth) i) == 1);
+
+    juce::MemoryBlock state;                                                                    // a origem acompanha o projeto
     p.getStateInformation (state);
     ES3Processor q;
     q.setStateInformation (state.getData(), (int) state.getSize());
-    CHECK (q.presetInfo().synth() == es3::Synth::Efm1);
+    CHECK (q.presetInfo().synth() == es3::Synth::Rfm2);
+
+    // a 1.5.4 tinha uma opcao por sintetizador (0 = automatico, 1 = ES3, 2 = ES2, 3 a 7 = os outros)
+    for (int old = 0; old < 8; ++old)
+    {
+        put (Settings::file(), std::string ("<ES3Preferencias waves=\"") + std::to_string (old) + "\"/>");
+        INFO ("opcao " << old);
+        CHECK (Settings().get().waves == (old == 1 ? Settings::Waves::Es3 : Settings::Waves::Es2));
+    }
 }
 
 TEST_CASE ("Projeto com uma onda que falta neste computador: o nome fica guardado e volta com a onda", "[plugin][digiwaves][estado]")

@@ -49,6 +49,7 @@ juce::MemoryBlock nativeFile (const es3::DigiwaveSource& wave)
     return out.getMemoryBlock();
 }
 constexpr juce::int64 kNativeSize = 44 + 3 * 512;
+constexpr const char* kRecord = "Digiwaves de fabrica.txt";
 
 juce::String printOf (const juce::MemoryBlock& data)
 {
@@ -56,33 +57,22 @@ juce::String printOf (const juce::MemoryBlock& data)
     for (char c : data) h = (h ^ (juce::uint8) c) * 1099511628211ull;
     return juce::String::toHexString ((juce::int64) h);
 }
-
-// O sintetizador de onde vem uma onda, pelo nome do arquivo ou da pasta mais proxima. Es2: nenhum outro nome.
-es3::Synth ownerOf (const DigiwaveLibrary::Folder& folder, const DigiwaveLibrary::Wave& w)
-{
-    auto known = [] (es3::Synth s) { return s != es3::Synth::Count && s != es3::Synth::Es3; };
-    if (const auto s = es3::synthFromName (w.file.getFileNameWithoutExtension().toStdString()); known (s)) return s;
-    auto parts = juce::StringArray::fromTokens (folder.path, "/", "");
-    for (int i = parts.size(); --i >= 0;) if (const auto s = es3::synthFromName (parts[i].toStdString()); known (s)) return s;
-    return es3::Synth::Es2;
-}
 }
 
 DigiwaveLibrary::DigiwaveLibrary() { readNativeRecord(); rescan(); }
 
 DigiwaveLibrary::Folder DigiwaveLibrary::tree() const { const juce::ScopedLock l (lock); return root; }
 DigiwaveLibrary::Folder DigiwaveLibrary::native() const { const juce::ScopedLock l (lock); return nativeFolder; }
-bool DigiwaveLibrary::hasWavesOf (es3::Synth s) const    { const juce::ScopedLock l (lock); return present[(size_t) s]; }
+bool DigiwaveLibrary::hasEs2() const                     { const juce::ScopedLock l (lock); return ! es2.empty(); }
 
-juce::StringArray DigiwaveLibrary::basicNames (es3::Synth synth) const
+juce::StringArray DigiwaveLibrary::basicNames() const
 {
     const juce::ScopedLock l (lock);
     const juce::String names[] { say ("senoide", "sine"), say ("triângulo", "triangle"), say ("dente de serra", "sawtooth"), say ("quadrada", "square"), say ("pulso", "pulse") };
     juce::StringArray found;
-    for (size_t i = 0; i < std::size (names); ++i) if (basic[(size_t) synth][i].name.isNotEmpty()) found.add (names[i]);
+    for (size_t i = 0; i < std::size (names); ++i) if (basic[i].name.isNotEmpty()) found.add (names[i]);
     return found;
 }
-bool DigiwaveLibrary::hasEs2() const                  { const juce::ScopedLock l (lock); return ! es2.empty(); }
 
 // ==================================================================== leitura da pasta
 void DigiwaveLibrary::scan (const juce::File& where, Folder& into, int depth)
@@ -110,16 +100,12 @@ void DigiwaveLibrary::scan (const juce::File& where, Folder& into, int depth)
 }
 
 // ==================================================================== ondas nativas como arquivos
-juce::File DigiwaveLibrary::nativeRecord() const { return Settings::file().getSiblingFile ("Digiwaves de fabrica.txt"); }
-
-// A pasta na primeira linha; em cada uma das outras, o resumo, a data e o nome de uma onda entregue.
+// Cada linha da lista tem o resumo, a data e o nome de uma onda entregue.
 void DigiwaveLibrary::readNativeRecord()
 {
     delivered.clear();
-    const auto lines = juce::StringArray::fromLines (nativeRecord().loadFileAsString());
-    if (lines[0] != userfolder::digiwaves().getFullPathName() || ! userfolder::digiwaves().isDirectory()) return;
-    for (int i = 1; i < lines.size(); ++i)
-        if (const auto parts = juce::StringArray::fromTokens (lines[i], " ", ""); parts.size() == 3) delivered[parts[2]] = { parts[0], parts[1].getLargeIntValue() };
+    for (const auto& line : userfolder::deliveries (userfolder::digiwaves(), kRecord))
+        if (const auto parts = juce::StringArray::fromTokens (line, " ", ""); parts.size() == 3) delivered[parts[2]] = { parts[0], parts[1].getLargeIntValue() };
 }
 
 int DigiwaveLibrary::nativeContent (const juce::File& f)
@@ -142,12 +128,17 @@ juce::Result DigiwaveLibrary::installNative (bool restore, int* written)
     const juce::ScopedLock l (lock);
     readNativeRecord();
     const auto before = delivered;
-    if (! restore && (int) before.size() == es3::kNumDigiwaves) return juce::Result::ok();
+    if (! restore && userfolder::hasDeliveries (kRecord) && (int) before.size() == es3::kNumDigiwaves) return juce::Result::ok();
+    // sem a lista, as proprias ondas contam que ja foram gravadas, em qualquer pasta onde estejam agora
+    bool fresh = before.empty();
+    if (fresh && userfolder::digiwaves().isDirectory())
+        for (const auto& e : juce::RangedDirectoryIterator (userfolder::digiwaves(), true, "*.wav", juce::File::findFiles))
+            if (const int n = nativeNumber (e.getFile().getFileNameWithoutExtension()); n >= 0 && e.getFileSize() == kNativeSize)
+                if (const auto data = nativeFile (es3::nativeDigiwaves()[(size_t) n]); userfolder::sameContent (e.getFile(), data.getData(), data.getSize())) { fresh = false; break; }
     const auto other = userfolder::digiwaves().getChildFile (nativeTitle (! es3::english()));
     const auto folder = other.isDirectory() ? other : userfolder::digiwaves().getChildFile (nativeTitle (es3::english()));
     auto failed = [] (const juce::File& f) { return juce::Result::fail (say ("Não foi possível gravar:\n", "Could not write:\n") + f.getFullPathName()); };
-    if (folder.createDirectory().failed()) return failed (folder);
-    juce::StringArray record (userfolder::digiwaves().getFullPathName());
+    juce::StringArray record;
     const auto newest = juce::Time::getCurrentTime().toMilliseconds() / 1000 * 1000;
     for (int i = 0; i < es3::kNumDigiwaves; ++i)
     {
@@ -155,8 +146,9 @@ juce::Result DigiwaveLibrary::installNative (bool restore, int* written)
         const auto file = folder.getChildFile (name + ".wav");
         const auto data = nativeFile (es3::nativeDigiwaves()[(size_t) i]);
         const bool same = userfolder::sameContent (file, data.getData(), data.getSize());
-        if (! same && (restore || (before.count (name) == 0 && ! file.exists())))
+        if (! same && (restore || (fresh && ! file.exists())))
         {
+            if (folder.createDirectory().failed()) return failed (folder);
             if (! file.replaceWithData (data.getData(), data.getSize())) return failed (file);
             file.setLastModificationTime (juce::Time (newest - 4000 * i));
             if (written != nullptr) ++*written;
@@ -164,7 +156,7 @@ juce::Result DigiwaveLibrary::installNative (bool restore, int* written)
         const auto time = file.existsAsFile() && userfolder::sameContent (file, data.getData(), data.getSize()) ? file.getLastModificationTime().toMilliseconds() : 0;
         record.add (printOf (data) + " " + juce::String (time) + " " + name);
     }
-    if (! nativeRecord().getParentDirectory().createDirectory().wasOk() || ! nativeRecord().replaceWithText (record.joinIntoString ("\n") + "\n")) return failed (nativeRecord());
+    if (! userfolder::setDeliveries (kRecord, record)) return failed (userfolder::root().getChildFile (kRecord));
     contents.clear();
     readNativeRecord();
     print = 0;
@@ -225,52 +217,42 @@ DigiwaveLibrary::Tables DigiwaveLibrary::nativeTables()
 
 // ==================================================================== ondas basicas
 // Em cada pasta, os arquivos com nome de onda basica. "sine" tambem e a primeira Digiwave do ES2: sozinha no meio delas, e
-// uma Digiwave; junto de "saw", "square"... serve para as duas coisas. Se ha mais de um conjunto do mesmo sintetizador, vale
-// o mais completo.
+// uma Digiwave; junto de "saw", "square"... serve para as duas coisas. Se ha mais de um conjunto, vale o mais completo.
 void DigiwaveLibrary::findBasicWaves (const std::vector<Folder*>& all)
 {
     basic = {};
-    present = {};
     hidden.clear();
     recognised.clear();
-    const bool inUse = settings->get().waves != Settings::Waves::Es3;
-    std::array<int, (size_t) es3::kNumSynths> most {};
+    const bool inUse = settings->get().waves == Settings::Waves::Es2;
+    int most = 0;
     for (auto* f : all)
     {
-        std::array<std::array<const Wave*, (size_t) es3::kNumBasicWaves>, (size_t) es3::kNumSynths> here {};
-        std::array<int, (size_t) es3::kNumSynths> found {};
-        int es2Waves = 0;
+        std::array<const Wave*, (size_t) es3::kNumBasicWaves> here {};
+        int found = 0, es2Waves = 0;
         for (const auto& w : f->waves)
         {
             if (w.own) continue;
             const auto stem = w.file.getFileNameWithoutExtension().toStdString();
-            const auto owner = (size_t) ownerOf (*f, w);
-            present[owner] = true;
             es2Waves += es3::es2DigiwaveNumber (stem) > 0 ? 1 : 0;
-            if (const int b = es3::basicWaveNumber (stem); b >= 0 && here[owner][(size_t) b] == nullptr) { here[owner][(size_t) b] = &w; ++found[owner]; }
+            if (const int b = es3::basicWaveNumber (stem); b >= 0 && here[(size_t) b] == nullptr) { here[(size_t) b] = &w; ++found; }
         }
         const auto sine = (size_t) es3::BasicWave::Sine;
         const bool withDigiwaves = es2Waves >= 10;
-        juce::Array<juce::File> taken;
-        for (size_t s = 0; s < here.size(); ++s)
-        {
-            if (found[s] == 0 || (found[s] == 1 && here[s][sine] != nullptr && withDigiwaves)) continue;
-            for (size_t b = 0; b < here[s].size(); ++b)
-                if (here[s][b] != nullptr)
-                {
-                    recognised.add (here[s][b]->file);
-                    if (basic[s][b].name.isEmpty() || found[s] > most[s]) basic[s][b] = *here[s][b];
-                }
-            most[s] = juce::jmax (most[s], found[s]);
-            for (const auto& w : f->waves)
-                if (! w.own && (size_t) ownerOf (*f, w) == s && es3::basicWaveNumber (w.file.getFileNameWithoutExtension().toStdString()) >= 0) taken.add (w.file);
-        }
+        if (found == 0 || (found == 1 && here[sine] != nullptr && withDigiwaves)) continue;
+        for (size_t b = 0; b < here.size(); ++b)
+            if (here[b] != nullptr)
+            {
+                recognised.add (here[b]->file);
+                if (basic[b].name.isEmpty() || found > most) basic[b] = *here[b];
+            }
+        most = juce::jmax (most, found);
         if (inUse)
             std::erase_if (f->waves, [&] (const Wave& w)
             {
-                if (! taken.contains (w.file)) return false;
+                const int b = w.own ? -1 : es3::basicWaveNumber (w.file.getFileNameWithoutExtension().toStdString());
+                if (b < 0) return false;
                 hidden.push_back (w);
-                return ! (es3::basicWaveNumber (w.file.getFileNameWithoutExtension().toStdString()) == (int) sine && withDigiwaves);
+                return ! (b == (int) sine && withDigiwaves);
             });
     }
 }
@@ -404,34 +386,27 @@ DigiwaveLibrary::Found DigiwaveLibrary::find (const es3::DigiwaveRef& ref)
     return {};
 }
 
-DigiwaveLibrary::Basic DigiwaveLibrary::basicWaves (es3::Synth origin)
+DigiwaveLibrary::Basic DigiwaveLibrary::basicWaves()
 {
     const juce::ScopedLock l (lock);
-    auto any = [this] (es3::Synth s) { return std::any_of (basic[(size_t) s].begin(), basic[(size_t) s].end(), [] (const Wave& w) { return w.name.isNotEmpty(); }); };
-    const auto choice = settings->get().waves;
-    auto synth = choice == Settings::Waves::Automatic ? origin : Settings::synthOf (choice);
-    if (choice == Settings::Waves::Automatic && (synth == es3::Synth::Es3 || ! any (synth))) synth = es3::Synth::Es2;
-    if (synth == es3::Synth::Es3 || ! any (synth)) return nullptr;
-
-    const auto& shapes = basic[(size_t) synth];
-    auto& [last, tables] = basicTables[(size_t) synth];
+    if (settings->get().waves != Settings::Waves::Es2) return nullptr;
     juce::uint64 now = 0;
-    for (const auto& w : shapes)
+    for (const auto& w : basic)
         now = now * 31 + (w.name.isEmpty() ? 7 : (juce::uint64) (w.file.getFullPathName().hashCode64() ^ w.file.getLastModificationTime().toMilliseconds() ^ (w.file.getSize() << 40)));
-    if (now == last) return tables;
-    last = now;
+    if (now == basicPrint) return basicTables;
+    basicPrint = now;
 
     es3::BasicWaves::Sources sources;
     bool some = false;
-    for (size_t i = 0; i < shapes.size(); ++i)
+    for (size_t i = 0; i < basic.size(); ++i)
     {
         juce::MemoryBlock data;
         std::string error;
-        if (shapes[i].name.isEmpty() || ! shapes[i].file.loadFileAsData (data) || ! readSource (data.getData(), data.getSize(), shapes[i].name.toStdString(), sources[i], error)) sources[i] = {};
+        if (basic[i].name.isEmpty() || ! basic[i].file.loadFileAsData (data) || ! readSource (data.getData(), data.getSize(), basic[i].name.toStdString(), sources[i], error)) sources[i] = {};
         else some = true;
     }
-    tables = some ? std::make_shared<const es3::BasicWaves> (sources) : nullptr;
-    return tables;
+    basicTables = some ? std::make_shared<const es3::BasicWaves> (sources) : nullptr;
+    return basicTables;
 }
 
 // ==================================================================== importacao

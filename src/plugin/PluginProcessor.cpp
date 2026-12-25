@@ -21,8 +21,8 @@ const char* groupName (es3::Group g)
     return "Other";
 }
 
-constexpr int kStateVersion = 4;       // 1 = versao 1.0.0: escala antiga do Aliasing, so Digiwaves nativas; 2 = ate a 1.5.0: outro padrao da mistura;
-                                       // 3 = ate a 1.5.3: Volume em -3 dB e o carater de som daquela versao
+constexpr int kStateVersion = 5;       // 1 = versao 1.0.0: escala antiga do Aliasing, so Digiwaves nativas; 2 = ate a 1.5.0: outro padrao da mistura;
+                                       // 3 = ate a 1.5.3: Volume em -3 dB e o carater de som daquela versao; 4 = ate a 1.5.4: Aliasing em 50%
 }
 
 ES3Processor::ES3Processor()
@@ -202,10 +202,8 @@ juce::AudioProcessorEditor* ES3Processor::createEditor() { return new ES3Editor 
 ES3Processor::PresetInfo ES3Processor::presetInfo() const      { const juce::ScopedLock l (infoLock); return currentPreset; }
 void ES3Processor::setPresetInfo (PresetInfo p)
 {
-    const auto synth = p.synth();
-    { const juce::ScopedLock l (infoLock); currentPreset = std::move (p); }
-    const juce::ScopedLock l (waveLock);                       // as ondas basicas podem ser as do sintetizador de onde o preset veio
-    banks.publish (library->basicWaves (synth));
+    const juce::ScopedLock l (infoLock);
+    currentPreset = std::move (p);
 }
 ES3Processor::UiState ES3Processor::uiState() const            { const juce::ScopedLock l (infoLock); return ui; }
 void ES3Processor::setUiState (UiState s)                      { const juce::ScopedLock l (infoLock); ui = s; }
@@ -336,7 +334,7 @@ void ES3Processor::updateDigiwaves()
 {
     {
         const juce::ScopedLock l (waveLock);
-        banks.publish (library->basicWaves (presetInfo().synth()));
+        banks.publish (library->basicWaves());
     }
     const auto patch = getPatch();
     Waves waves;
@@ -499,6 +497,7 @@ ES3Processor::Sound ES3Processor::read (const juce::XmlElement& xml, int version
     Sound s;        // parametros ausentes no projeto salvo ficam no valor padrao (o da epoca dele)
     if (version < 3) s.patch.useOldMix();
     if (version < 4) s.patch.useOldSound();
+    if (version < 5) s.patch.useOldAliasing();
     if (const auto* params = xml.getChildByName ("params"))
         for (int i = 0; i < es3::kNumParams; ++i)
             if (params->hasAttribute (juce::String (es3::spec (i).id)))
@@ -551,6 +550,7 @@ void ES3Processor::getStateInformation (juce::MemoryBlock& dest)
     u->setAttribute ("rnd_amount", view.rndAmount);
     u->setAttribute ("midi_strip", view.midiStrip);
     u->setAttribute ("macro_only", view.macroOnly);
+    u->setAttribute ("panel", (int) view.panel);
     copyXmlToBinary (xml, dest);
 }
 
@@ -593,7 +593,8 @@ void ES3Processor::setStateInformation (const void* data, int size)
         const UiState d;
         setUiState ({ juce::jlimit (0.0f, 4.0f, (float) u->getDoubleAttribute ("scale", d.scale)), u->getBoolAttribute ("router", d.routerPage),
                       u->getIntAttribute ("rnd_group", d.rndGroup), juce::jlimit (0.0f, 1.0f, (float) u->getDoubleAttribute ("rnd_amount", d.rndAmount)),
-                      u->getBoolAttribute ("midi_strip", d.midiStrip), u->getBoolAttribute ("macro_only", d.macroOnly) });
+                      u->getBoolAttribute ("midi_strip", d.midiStrip), u->getBoolAttribute ("macro_only", d.macroOnly),
+                      (PanelChoice) juce::jlimit (0, 2, u->getIntAttribute ("panel")) });
     }
 }
 

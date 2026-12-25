@@ -163,6 +163,9 @@ TEST_CASE ("Quatro vozes filtradas juntas dao o mesmo resultado de uma por vez",
                 t.blend = -1.0f + 0.5f * (float) v; t.drive = 0.2f * (float) v;
                 t.cut1 = 0.3f + 0.1f * (float) v; t.cut2 = 0.9f - 0.1f * (float) v; t.res1 = 0.2f * (float) v; t.res2 = 0.15f * (float) v;
                 t.fm = v == 2 ? 0.4f : 0.0f;
+                t.classic = v != 3;
+                t.band[0] = (ResonanceBand) ((v + mode) % 4); t.band[1] = (ResonanceBand) ((2 * v + mode) % 4);
+                if (v == 0) t.cut2 = 1; else if (v == 1) t.cut1 = 1;                                // com e sem o shelf do corte no maximo
                 for (auto* f : { &one[v], &group[v] })
                 {
                     f->snapTo (t, 48000.0f);

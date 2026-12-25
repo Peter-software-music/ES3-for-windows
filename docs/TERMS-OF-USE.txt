@@ -30,7 +30,7 @@ The source code of ES3 is open, under the GNU AGPL version 3 licence, which come
 Apple, Mac, Logic Pro and ES2 are trademarks of Apple Inc. VST is a trademark of Steinberg Media Technologies GmbH. They are mentioned only to explain compatibility and inspiration.
 
 9. Privacy
-ES3 does not collect data. Once a day at most, it asks the project page on GitHub whether there is a new version. None of your data is sent; as with any website, GitHub only sees the IP address of the connection. The request can be turned off on the Advanced page.
+ES3 does not collect data. When it opens, and every half hour while its window is open, it asks the project page on GitHub whether there is a new version. None of your data is sent; as with any website, GitHub only sees the IP address of the connection. The request can be turned off on the Advanced page.
 
 10. Rights of third parties
 If you hold a right and believe that something in ES3 infringes it, write through the project page on GitHub. The case will be reviewed and, if necessary, the content will be removed.

@@ -95,6 +95,9 @@ enum Index : int
     // 1.5.4: carater do som, resposta a velocidade e camadas do oscilador 1 (docs/OSCILADORES.md)
     Character, VelVolume, VelPan,
     LayerTriangle, LayerSaw, LayerSquare, LayerSub1, LayerSub2,
+
+    // 1.5.6: o formato da ressonancia de cada filtro, no menu do botao Res
+    Flt1Band, Flt2Band,
     Count
 };
 
@@ -102,6 +105,7 @@ constexpr int router (int slot, int field) { return Router0 + slot * kRouterFiel
 constexpr int point (int index, int field) { return Point0 + index * kPointFields + field; }
 constexpr int osc (int index, int field)   { return Osc1On + index * kOscFields + field; }
 constexpr int env23 (int which, int field) { return (which == 2 ? Env2AtkMin : Env3AtkMin) + field; }
+constexpr int bandOf (int resonance)       { return resonance == Flt1Res ? Flt1Band : (resonance == Flt2Res ? Flt2Band : -1); }      // -1: nao e uma ressonancia
 } // namespace P
 
 constexpr int kNumParams = P::Count;
@@ -111,6 +115,7 @@ enum class KeyMode { Poly, Mono, Legato };
 enum class SoundCharacter { Classic, Version153 };          // o segundo e o som das versoes ate a 1.5.3
 enum class OscStart { Free, Soft, Hard };
 enum class Filter1Mode { Lo, Hi, Peak, BR, BP };
+enum class ResonanceBand { Auto, Wide, Narrow, Shelf };    // Auto: um pico no corte; com o corte no maximo, um shelf de 8,5 a 20 kHz
 enum class Env1Mode { Poly, Mono, Retrig };
 enum class VectorMode { Off, Mix, XY, MixXY };
 enum class VectorLoop { Off, Forward, Backward, Alternate };
@@ -209,6 +214,7 @@ struct Patch
     Patch();   // valores padrao
     void useOldSound(); // ate a versao 1.5.3: volume inicial de -3 dB e o carater daquela versao
     void useOldMix();   // ate a versao 1.5.0, o padrao do triangulo de mistura era o oscilador 1 sozinho
+    void useOldAliasing();      // ate a versao 1.5.4, o padrao era 50%
     float operator[] (int i) const { return v[(size_t) i]; }
     float& operator[] (int i)      { return v[(size_t) i]; }
     bool on (int i) const          { return v[(size_t) i] >= 0.5f; }

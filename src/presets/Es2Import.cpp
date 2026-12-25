@@ -335,6 +335,8 @@ std::vector<std::uint8_t> exportEs2 (const Preset& preset, std::vector<std::stri
         note (tr ("O ES2 não tem os ajustes de velocity da página Avançado; eles ficaram de fora.", "The ES2 does not have the velocity settings of the Advanced page; they were left out."));
     if (std::any_of (p.v.begin() + P::LayerTriangle, p.v.begin() + P::LayerTriangle + kNumLayers, [] (float v) { return v > 0.0f; }))
         note (tr ("As camadas do oscilador 1 não existem no ES2 e ficaram de fora.", "The oscillator 1 layers do not exist in the ES2 and were left out."));
+    if (p.i (P::Flt1Band) != 0 || p.i (P::Flt2Band) != 0)
+        note (tr ("A Banda da ressonância não existe no ES2; lá, ela é sempre um pico no corte.", "The resonance Band does not exist in the ES2; there, resonance is always a peak at the cutoff."));
 
     // parametros sem significado conhecido: o valor mais comum nos arquivos publicos
     for (auto [n, v] : { std::pair { 132, 500.0f }, { 137, 500.0f }, { 147, 1.0f }, { 150, 500.0f }, { 182, 120.0f }, { 183, 1.0f }, { 184, 0.3f }, { 185, -1.0f }, { 186, 48.0f } })

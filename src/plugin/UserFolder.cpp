@@ -1,5 +1,8 @@
 #include "UserFolder.h"
 
+#include "Settings.h"
+#include "Text.h"
+
 namespace
 {
 juce::CriticalSection& rootLock() { static juce::CriticalSection c; return c; }
@@ -64,6 +67,24 @@ Listing list (const juce::File& folder)
     for (auto* some : { &l.folders, &l.files })
         std::sort (some->begin(), some->end(), [] (const juce::File& a, const juce::File& b) { return a.getFileName().compareNatural (b.getFileName()) < 0; });
     return l;
+}
+
+juce::StringArray deliveries (const juce::File& folder, const juce::String& list)
+{
+    if (! folder.isDirectory()) return {};                              // apagada inteira: a entrega recomeca
+    const bool here = hasDeliveries (list);
+    auto lines = juce::StringArray::fromLines ((here ? root().getChildFile (list) : Settings::file().getSiblingFile (list)).loadFileAsString());
+    if (! here && lines[0] != folder.getFullPathName()) return {};
+    lines.remove (0);
+    lines.removeEmptyStrings();
+    return lines;
+}
+
+bool setDeliveries (const juce::String& list, juce::StringArray lines)
+{
+    lines.insert (0, say ("Com esta lista o ES3 sabe o que já gravou aqui, para não trazer de volta o que você apagou, moveu ou mudou.",
+                          "With this list ES3 knows what it has already written here, so it does not bring back what you deleted, moved or changed."));
+    return root().createDirectory().wasOk() && root().getChildFile (list).replaceWithText (lines.joinIntoString ("\n") + "\n");
 }
 }
 

@@ -3,7 +3,7 @@
 > Arquivo gerado por `es3_parameter_doc` a partir de `src/params/Parameters.cpp`. Não edite à mão: um teste
 > automático falha se ele não corresponder ao código.
 
-O ES3 tem **262 parâmetros automatizáveis**, mais o Bypass. Todos aparecem no FL Studio e em outros
+O ES3 tem **264 parâmetros automatizáveis**, mais o Bypass. Todos aparecem no FL Studio e em outros
 programas de música com o nome da segunda coluna.
 
 O **ID** é a identidade permanente do parâmetro. Ele é usado nos projetos salvos e nos arquivos `.es3`, e por isso
@@ -68,6 +68,8 @@ Nos presets `.es3`, os valores podem ser escritos como aparecem no painel (`30%`
 | `flt2_cutoff` | Filter 2 Cutoff | 0.000 (20 Hz) a 1.000 (20480 Hz) | 1.000 |
 | `flt2_res` | Filter 2 Resonance | 0.00 a 1.00 | 0.00 |
 | `flt2_fm` | Filter 2 FM | 0.00 a 1.00 | 0.00 |
+| `flt1_band` | Filter 1 Resonance Band | Auto, Wide Peak, Narrow Peak, High Shelf | Auto |
+| `flt2_band` | Filter 2 Resonance Band | Auto, Wide Peak, Narrow Peak, High Shelf | Auto |
 
 ## Saída
 
@@ -173,7 +175,7 @@ Nos presets `.es3`, os valores podem ser escritos como aparecem no painel (`30%`
 | ID | Nome no programa de música | Faixa | Padrão |
 |---|---|---|---|
 | `transpose` | Transpose | -24 s a 24 s | 0 s |
-| `aliasing` | Aliasing | 0% a 100% | 50% |
+| `aliasing` | Aliasing | 0% a 100% | 40% |
 | `sound_character` | Sound Character | Classic, ES3 1.5.3 | Classic |
 | `vel_volume` | Velocity to Volume | 0% a 100% | 0% |
 | `vel_pan` | Velocity to Pan | -100% a +100% | 0% |

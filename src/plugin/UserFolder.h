@@ -23,6 +23,13 @@ juce::String relativePath (const juce::File&, const juce::File& from);  // sempr
 
 struct Listing { juce::Array<juce::File> folders, files; };             // sem arquivos ocultos, em ordem natural ("2" antes de "10")
 Listing list (const juce::File& folder);
+
+// O que o ES3 ja gravou em uma das pastas acima, uma linha para cada arquivo: e por aqui que ele sabe o que o usuario apagou, moveu ou mudou.
+// A lista fica em Documentos\ES3, junto do que ela descreve: continua valendo depois de desinstalar e instalar de novo. Ate a 1.5.4 ela ficava
+// ao lado das preferencias, com o caminho da pasta na primeira linha, e ainda e lida de la.
+juce::StringArray deliveries (const juce::File& folder, const juce::String& list);
+bool setDeliveries (const juce::String& list, juce::StringArray lines);
+inline bool hasDeliveries (const juce::String& list) { return root().getChildFile (list).existsAsFile(); }
 }
 
 // Confere as duas pastas a cada dois segundos, em segundo plano, enquanto houver uma janela do ES3 aberta.

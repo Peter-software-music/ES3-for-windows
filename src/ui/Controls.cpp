@@ -64,8 +64,18 @@ void Control::typeValue (int p, Rect area)
 
 void Control::showValueOf (int p) { services.showValue (onPanel (valueArea (p)), { { String (spec (p).name), textOf (p) } }); }
 
+void addBandMenu (juce::PopupMenu& m, int current)
+{
+    const String names[] { say ("Automática  (shelf só com o Cut no máximo)", "Automatic  (shelf only with Cut at maximum)"), say ("Pico largo", "Wide peak"),
+                           say ("Pico estreito", "Narrow peak"), say ("Shelf  (tudo acima de 8 kHz)", "Shelf  (everything above 8 kHz)") };
+    juce::PopupMenu bands;
+    for (int i = 0; i < (int) std::size (names); ++i) bands.addItem (kBandItem + i, names[i], true, i == current);
+    m.addSubMenu (say ("Banda", "Band"), bands);
+}
+
 void Control::paramMenu (int p, Rect area)
 {
+    const int band = es3::P::bandOf (p);
     juce::PopupMenu m;
     const auto& s = spec (p);
     auto& parameter = services.processor.param (p);
@@ -77,6 +87,11 @@ void Control::paramMenu (int p, Rect area)
     float pasted = 0.0f;
     const bool canPaste = parameter.parse (juce::SystemClipboard::getTextFromClipboard().substring (0, 40), pasted);
     m.addItem (5, say ("Colar valor", "Paste value"), canPaste);
+    if (band >= 0)
+    {
+        m.addSeparator();
+        addBandMenu (m, index (band));
+    }
     m.addSeparator();
     auto& processor = services.processor;
     m.addItem (6, say ("Desfazer", "Undo") + (processor.canUndo() ? ": " + processor.undoName() : String()), processor.canUndo());
@@ -86,9 +101,10 @@ void Control::paramMenu (int p, Rect area)
         m.addSeparator();
         m.addSubMenu (say ("Automação (host)", "Automation (host)"), host);
     }
-    services.showMenu (m, menuOptions (area), [this, p, area, pasted, safe = juce::Component::SafePointer<Control> (this)] (int choice)
+    services.showMenu (m, menuOptions (area), [this, p, area, pasted, band, safe = juce::Component::SafePointer<Control> (this)] (int choice)
     {
         if (safe == nullptr) return;
+        if (choice >= kBandItem && band >= 0) setOnce (band, (float) (choice - kBandItem));
         if (choice == 2) setOnce (p, services.prefs.defaultOf (p));
         if (choice == 3) typeValue (p, area);
         if (choice == 4) juce::SystemClipboard::copyTextToClipboard (textOf (p));

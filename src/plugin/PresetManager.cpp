@@ -23,14 +23,30 @@ juce::String categoryTitle (const juce::String& portuguese, bool english)
     return portuguese;
 }
 
-// A pasta dos presets de fabrica recebe o nome no idioma em uso quando e criada. O menu a reconhece nos dois. A da segunda
-// colecao tem o mesmo nome em qualquer idioma.
-juce::String factoryTitle (int set, bool english) { return set == 1 ? juce::String ("Factory presets 2") : english ? juce::String ("ES3 Factory Presets") : utf8 ("Presets de fábrica do ES3"); }
+// As colecoes de fabrica, na ordem em que foram lancadas. Para lancar mais presets, acrescente uma no fim (com o arquivo em cmake/Plugin.cmake e
+// kFactorySets): quem ja tem o ES3 recebe so a pasta nova, "Factory presets 3". Uma colecao ja lancada nao ganha presets.
+std::string factoryBank (int set)
+{
+    const std::pair<const char*, int> banks[] { { ES3Assets::fabrica_es3bank, ES3Assets::fabrica_es3bankSize }, { ES3Assets::fabrica2_es3bank, ES3Assets::fabrica2_es3bankSize } };
+    static_assert (std::size (banks) == PresetManager::kFactorySets);
+    return { banks[set].first, (size_t) banks[set].second };
+}
+
+// Ate a 1.5.4 a pasta da primeira colecao tinha outro nome, um em cada idioma. Quem ja a tem continua com ela.
+juce::String factoryTitle (int set)       { return "Factory presets " + juce::String (set + 1); }
+juce::String formerTitle (bool english)   { return english ? juce::String ("ES3 Factory Presets") : utf8 ("Presets de fábrica do ES3"); }
+juce::StringArray factoryTitles (int set) { return set > 0 ? juce::StringArray (factoryTitle (set)) : juce::StringArray (formerTitle (es3::english()), formerTitle (! es3::english()), factoryTitle (0)); }
 int factorySetNamed (const juce::String& folder)
 {
-    for (int set = 0; set < PresetManager::kFactorySets; ++set) for (bool english : { false, true }) if (folder == factoryTitle (set, english)) return set;
+    for (int set = 0; set < PresetManager::kFactorySets; ++set) if (factoryTitles (set).contains (folder, true)) return set;
     return -1;
 }
+juce::File factoryFolder (int set)                                       // a que ja existe, ou a que vai ser criada
+{
+    for (const auto& name : factoryTitles (set)) if (const auto f = userfolder::presets().getChildFile (name); f.isDirectory()) return f;
+    return userfolder::presets().getChildFile (factoryTitle (set));
+}
+constexpr const char* kRecord = "Presets de fabrica.txt";
 juce::String nameIn (const es3::Preset& p, bool english) { return utf8 (english ? p.englishName : p.name); }
 
 juce::Result cannotOpen (const juce::File& f)  { return juce::Result::fail (say ("Não foi possível abrir o arquivo:\n", "Could not open the file:\n") + f.getFullPathName()); }
@@ -50,6 +66,9 @@ juce::String safeFolder (const juce::String& path)
         if (const auto clean = userfolder::legalName (part); clean.isNotEmpty()) parts.add (clean);
     return parts.joinIntoString ("/");
 }
+
+juce::String fileNameIn (const es3::Preset& p, bool english)               { return safeName (nameIn (p, english)) + ".es3"; }
+juce::File fileIn (const juce::File& folder, const es3::Preset& p, bool english) { return folder.getChildFile (safeName (categoryTitle (utf8 (p.category), english))).getChildFile (fileNameIn (p, english)); }
 
 juce::String joined (const juce::String& a, const juce::String& b) { return a.isEmpty() ? b : (b.isEmpty() ? a : a + "/" + b); }
 
@@ -78,19 +97,31 @@ juce::Result convertPst (const juce::MemoryBlock& data, const juce::String& name
 
 PresetManager::PresetManager (ES3Processor& p) : processor (p)
 {
-    std::string error;
-    factoryPresets = es3::readPresets (std::string (ES3Assets::fabrica_es3bank, (size_t) ES3Assets::fabrica_es3bankSize), error);
-    jassert (error.empty());
-    firstOfSet = { 0, factoryPresets.size() };
-    for (auto& p : es3::readPresets (std::string (ES3Assets::fabrica2_es3bank, (size_t) ES3Assets::fabrica2_es3bankSize), error)) factoryPresets.push_back (std::move (p));
-    jassert (error.empty());
+    for (int set = 0; set < kFactorySets; ++set)
+    {
+        std::string error;
+        firstOfSet[(size_t) set] = factoryPresets.size();
+        for (auto& p : es3::readPresets (factoryBank (set), error))
+        {
+            p.patch[es3::P::Aliasing] = es3::spec (es3::P::Aliasing).def;          // os de fabrica seguem o padrao atual, seja qual for o formato
+            factoryPresets.push_back (std::move (p));
+        }
+        jassert (error.empty());
+    }
     for (size_t i = 0; i < factoryPresets.size(); ++i)
         for (bool category : { false, true })
             for (bool name : { false, true })
-                originals[(size_t) setOf (i)][safeName (categoryTitle (utf8 (factoryPresets[i].category), category)) + "/" + safeName (nameIn (factoryPresets[i], name)) + ".es3"] = (int) i;
+                originals[(size_t) setOf (i)][safeName (categoryTitle (utf8 (factoryPresets[i].category), category)) + "/" + fileNameIn (factoryPresets[i], name)] = (int) i;
     rescan();
     start();
     processor.forgetHistory();
+}
+
+int PresetManager::setOf (size_t factoryPreset) const
+{
+    int set = kFactorySets - 1;
+    while (set > 0 && factoryPreset < firstOfSet[(size_t) set]) --set;
+    return set;
 }
 
 void PresetManager::start()
@@ -124,16 +155,21 @@ void PresetManager::rescan()
 
     for (int set = 0; set < kFactorySets; ++set)
     {
-        auto& root = factoryRoots[(size_t) set] = { factoryTitle (set, es3::english()), {}, {} };
-        juce::StringArray names (factoryTitle (set, es3::english()));
-        names.addIfNotAlreadyThere (factoryTitle (set, ! es3::english()));
-        for (const auto& name : names)
-            if (const auto folder = userfolder::presets().getChildFile (name); folder.isDirectory()) scanFactory (folder, name, root);
+        auto& root = factoryRoots[(size_t) set] = { factoryTitle (set), {}, {} };
+        for (const auto& name : factoryTitles (set))
+            if (const auto folder = userfolder::presets().getChildFile (name); folder.isDirectory())
+            {
+                if (name != factoryTitle (set)) root.title = formerTitle (es3::english());
+                scanFactory (folder, name, root);
+            }
     }
     if (! delivered().empty()) return;                                 // os arquivos ja foram entregues: vale o que estiver na pasta
 
+    std::array<bool, kFactorySets> onDisk {};
+    for (int set = 0; set < kFactorySets; ++set) onDisk[(size_t) set] = factoryFolder (set).isDirectory();
     for (size_t i = 0; i < factoryPresets.size(); ++i)
     {
+        if (onDisk[(size_t) setOf (i)]) continue;
         const auto& p = factoryPresets[i];
         const auto title = categoryTitle (utf8 (p.category), es3::english());
         auto& root = factoryRoots[(size_t) setOf (i)];
@@ -186,7 +222,7 @@ void PresetManager::scanFactory (const juce::File& where, const juce::String& pa
     list.insert (list.end(), sorted.begin(), sorted.end());
 }
 
-// "Presets de fábrica do ES3/Filtros/Baixo Ácido.es3", em qualquer um dos idiomas
+// "Factory presets 1/Filtros/Baixo Ácido.es3", em qualquer um dos idiomas e com qualquer um dos nomes da pasta
 const es3::Preset* PresetManager::originalOf (const juce::String& location) const
 {
     const int set = factorySetNamed (location.upToFirstOccurrenceOf ("/", false, false));
@@ -196,54 +232,93 @@ const es3::Preset* PresetManager::originalOf (const juce::String& location) cons
 }
 
 // ==================================================================== presets de fabrica como arquivos
-// Um arquivo de texto: a pasta na primeira linha e, em cada uma das outras, o resumo e o nome de um preset entregue. Se a
-// pasta do usuario passar a ser outra, ou for apagada inteira, a entrega recomeca.
-juce::File PresetManager::factoryRecord() const { return Settings::file().getSiblingFile ("Presets de fabrica.txt"); }
-
+// Cada linha da lista tem o resumo e o nome de um preset entregue.
 std::map<juce::String, juce::String> PresetManager::delivered() const
 {
     std::map<juce::String, juce::String> found;
-    auto lines = juce::StringArray::fromLines (factoryRecord().loadFileAsString());
-    if (lines[0] != userfolder::presets().getFullPathName() || ! userfolder::presets().isDirectory()) return found;
-    lines.remove (0);
-    for (const auto& line : lines)
+    for (const auto& line : userfolder::deliveries (userfolder::presets(), kRecord))
         if (line.containsChar (' ')) found[line.fromFirstOccurrenceOf (" ", false, false)] = line.upToFirstOccurrenceOf (" ", false, false);
     return found;
+}
+
+// Quem recebeu uma colecao recebeu tambem as anteriores. Sem a lista, que desinstalar a 1.5.4 apagava, os proprios arquivos contam, em qualquer pasta
+// onde estejam agora: so os de fabrica trazem o nome em ingles.
+int PresetManager::lastDelivered (const std::map<juce::String, juce::String>& record) const
+{
+    int last = -1;
+    std::map<juce::String, size_t> names;
+    for (size_t i = 0; i < factoryPresets.size(); ++i)
+    {
+        if (record.count (utf8 (factoryPresets[i].name)) > 0) last = setOf (i);
+        for (bool english : { false, true }) names[fileNameIn (factoryPresets[i], english)] = i;
+    }
+    if (record.empty() && userfolder::presets().isDirectory())
+        for (const auto& e : juce::RangedDirectoryIterator (userfolder::presets(), true, "*.es3", juce::File::findFiles))
+            if (const auto known = names.find (e.getFile().getFileName()); known != names.end() && setOf (known->second) > last)
+                if (juce::StringArray::fromLines (e.getFile().loadFileAsString()).contains ("name_en = " + utf8 (factoryPresets[known->second].englishName))) last = setOf (known->second);
+    return last;
 }
 
 juce::Result PresetManager::installFactory (bool restore, int* count)
 {
     auto summaryOf = [] (const std::string& text) { return juce::String::toHexString (juce::String::fromUTF8 (text.data(), (int) text.size()).hashCode64()); };
     const auto before = delivered();
-    juce::StringArray record (userfolder::presets().getFullPathName());
-    bool changed = false;
+    const int last = lastDelivered (before);
+
+    // o idioma dos arquivos de cada pasta: o dos que ja estao nela, o da colecao anterior ou, na falta dos dois, o atual
+    std::array<juce::File, kFactorySets> folders;
+    std::array<bool, kFactorySets> inEnglish {};
+    bool english = es3::english();
+    for (int set = 0; set < kFactorySets; ++set)
+    {
+        folders[(size_t) set] = factoryFolder (set);
+        int balance = 0;
+        if (folders[(size_t) set].isDirectory())
+            for (size_t i = 0; i < factoryPresets.size(); ++i)
+                if (setOf (i) == set) for (bool e : { false, true }) if (fileIn (folders[(size_t) set], factoryPresets[i], e).existsAsFile()) balance += e ? 1 : -1;
+        inEnglish[(size_t) set] = english = balance == 0 ? english : balance > 0;
+    }
+
+    // Esta versao mudou o som de um preset: o arquivo so e trocado se continua no lugar e ninguem mexeu nele. Sem a lista, vale o que so difere
+    // no que a versao mudou.
+    auto untouched = [&] (const juce::File& f, const es3::Preset& p, const juce::String& summary)
+    {
+        const auto text = f.loadFileAsString().toStdString();
+        if (summary.isNotEmpty()) return summaryOf (text) == summary;
+        std::string error;
+        auto found = es3::readPresets (text, error);
+        if (found.size() != 1) return false;
+        found[0].patch[es3::P::Aliasing] = p.patch[es3::P::Aliasing];
+        return es3::writePreset (found[0]) == es3::writePreset (p);
+    };
+
+    juce::StringArray record;
+    bool changed = ! userfolder::hasDeliveries (kRecord);
     for (size_t i = 0; i < factoryPresets.size(); ++i)
     {
         const auto& p = factoryPresets[i];
-        const int set = setOf (i);
-        const auto existing = userfolder::presets().getChildFile (factoryTitle (0, ! es3::english()));
-        const bool english = existing.isDirectory() ? ! es3::english() : es3::english();              // as duas pastas usam o mesmo idioma
-        const auto root = userfolder::presets().getChildFile (factoryTitle (set, english));
+        const auto set = (size_t) setOf (i);
         const auto text = es3::writePreset (p);
         const auto name = utf8 (p.name), summary = summaryOf (text);
         const auto old = before.find (name);
-        const auto file = root.getChildFile (safeName (categoryTitle (utf8 (p.category), english))).getChildFile (safeName (nameIn (p, english)) + ".es3");
-        bool write = restore ? ! userfolder::sameContent (file, text.data(), text.size()) : old == before.end() && ! file.exists();
-        if (! restore && old != before.end() && old->second != summary)                          // esta versao mudou o preset: troca so se ninguem mexeu nele
-            write = file.existsAsFile() && summaryOf (file.loadFileAsString().toStdString()) == old->second;
+        const bool known = old != before.end() && old->second == summary;
+        const auto file = fileIn (folders[set], p, inEnglish[set]);
+        bool write = false;
+        if (restore) write = ! userfolder::sameContent (file, text.data(), text.size());
+        else if ((int) set > last) write = ! file.exists();
+        else if (! known) write = file.existsAsFile() && ! userfolder::sameContent (file, text.data(), text.size()) && untouched (file, p, old != before.end() ? old->second : juce::String());
         if (write)
         {
             if (const auto r = file.getParentDirectory().createDirectory(); r.failed()) return r;
             if (! file.replaceWithData (text.data(), text.size())) return cannotWrite (file);
             if (count != nullptr) ++*count;
         }
-        changed = changed || write || old == before.end() || old->second != summary;
+        changed = changed || write || ! known;
         record.add (summary + " " + name);
     }
     if (changed)
     {
-        const auto file = factoryRecord();
-        if (! file.getParentDirectory().createDirectory().wasOk() || ! file.replaceWithText (record.joinIntoString ("\n") + "\n")) return cannotWrite (file);
+        if (! userfolder::setDeliveries (kRecord, record)) return cannotWrite (userfolder::root().getChildFile (kRecord));
         rescan();
     }
     return juce::Result::ok();
@@ -330,6 +405,9 @@ int PresetManager::currentIndex() const
     const auto info = processor.presetInfo();
     for (size_t i = 0; i < list.size(); ++i)
         if (list[i].factory == info.factory && list[i].location == info.location) return (int) i;
+    if (const auto* p = originalOf (info.location))                          // a pasta de fabrica deste computador tem outro nome ou outro idioma
+        for (size_t i = 0; i < list.size(); ++i)
+            if (list[i].original == (int) (p - factoryPresets.data())) return (int) i;
     if (info.factory)                                                        // guardado antes de os presets de fabrica serem arquivos
         for (size_t i = 0; i < list.size(); ++i)
             if (list[i].original >= 0 && utf8 (factoryPresets[(size_t) list[i].original].name) == info.name) return (int) i;
@@ -366,6 +444,9 @@ void PresetManager::apply (const es3::Preset& p, const juce::String& name, const
     for (int i : { es3::P::VelVolume, es3::P::VelPan }) patch[i] = processor.param (i).get();
     processor.setSound (patch, processor.withDefaultBank (patch, p.digiwaves));
     processor.markAsLoaded();
+    auto view = processor.uiState();                                         // cada preset aberto comeca pelo proprio painel
+    view.panel = ES3Processor::PanelChoice::Own;
+    processor.setUiState (view);
 }
 
 juce::Result PresetManager::load (int index)

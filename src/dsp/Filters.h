@@ -110,20 +110,61 @@ struct Filter2
     }
 };
 
+// A ressonancia em forma de equalizador: um realce plano dos agudos (shelf de 24 dB por oitava, em duas secoes) ou um pico de
+// largura fixa (uma secao so), com ganho 1 nos graves. Enquanto ela age, o filtro fica sem ressonancia propria. O pico fica logo
+// depois do seu filtro. O shelf de dois filtros em serie fica no fim: antes do overdrive, ele seria achatado pela saturacao.
+// "Strange" sao as frequencias estranhas da ressonancia no fim do curso: um tom que corre por toda a faixa realcada, levado pela
+// propria onda, em vez de um apito parado em um ponto so.
+struct ResonanceEq
+{
+    enum Value { G, WidthA, WidthB, Top, MidA, MidB, Strange, Hold, kNumValues };
+    using Values = std::array<float, (size_t) kNumValues>;
+    using State = std::array<float, 6>;                     // duas secoes (4), o nivel da entrada e a fase do tom
+    static bool idle (const Values& v) { return v[Top] == 1.0f && v[MidA] == 0.0f && v[MidB] == 0.0f && v[Strange] == 0.0f; }
+    static void silence (Values& v)    { v[Top] = 1.0f; v[MidA] = v[MidB] = v[Strange] = 0.0f; }
+
+    static constexpr float kLowest = 8500.0f, kHighest = 20000.0f;          // por onde o tom corre
+
+    F4 now[kNumValues], step[kNumValues], s[6];
+
+    ES3_INLINE F4 section (F4 x, F4& s1, F4& s2, F4 width, F4 mid) const
+    {
+        const F4 d = F4 (1.0f) / (F4 (1.0f) + now[G] * (now[G] + width));
+        const F4 bp = d * (s1 + now[G] * (x - s2)), lp = s2 + now[G] * bp;
+        s1 = bp + bp - s1;
+        s2 = lp + lp - s2;
+        return now[Top] * x + mid * bp + (F4 (1.0f) - now[Top]) * lp;
+    }
+    ES3_INLINE F4 process (F4 x, F4 lowest, F4 range)
+    {
+        for (int i = 0; i < kNumValues; ++i) now[i] += step[i];
+        const F4 y = section (section (x, s[0], s[1], now[WidthA], now[MidA]), s[2], s[3], now[WidthB], now[MidB]);
+        const F4 level = upper (upper (x, F4() - x), s[4] * now[Hold]);                                          // o pico recente da onda
+        const F4 way = x / (level + F4 (1.0e-9f));                                                              // -1..1, em qualquer volume
+        const F4 turned = s[5] + lowest + range * (F4 (0.5f) + F4 (0.5f) * way);
+        s[4] = level;
+        s[5] = whereAbove (turned, 0.5f, turned - F4 (1.0f), turned);
+        return y + now[Strange] * level * s[5] * (F4 (8.0f) - F4 (16.0f) * upper (s[5], F4() - s[5]));          // seno por parabolas
+    }
+};
+
 struct FilterTargets
 {
     bool on = true, series = true, fat = true, classic = false;
+    ResonanceBand band[2] { ResonanceBand::Auto, ResonanceBand::Auto };
     Filter1Mode mode1 = Filter1Mode::Lo;
     int slope2 = 2;
     float blend = 0.0f, drive = 0.0f;
     float cut1 = 1.0f, res1 = 0.0f, cut2 = 1.0f, res2 = 0.0f, fm = 0.0f;    // cortes em 0..1 (10 oitavas)
+    float knob[2] { 1.0f, 1.0f };           // so os botoes Cut: um envelope que passa do maximo por um instante nao os deixa "no maximo"
+    float drift = 0.0f;                     // quanto dos cortes vem do botao Analog: com o Cut no maximo, o acaso nao conta
 };
 
 // Filtros de uma voz. O calculo e feito para ate quatro vozes juntas, com resultado identico ao de uma por vez.
 class FilterSection
 {
 public:
-    void reset (float kick = 0.0f) { state.fill (0.0f); state[0] = state[2] = kick; }
+    void reset (float kick = 0.0f) { state.fill (0.0f); state[0] = state[2] = kick; for (auto& e : eq) e.state.fill (0.0f); }
     void snapTo (const FilterTargets&, float sampleRate);
 
     // Deixa os filtros como se a entrada ja estivesse parada em "level" ha algum tempo: a saida comeca nesse nivel.
@@ -141,18 +182,23 @@ public:
 private:
     enum Value { G1, K1, G2, K2, Blend, Drive, Cut2, Fm, Saturated, Clean, Input, Hard, Error1, Air1, Error2, Air2, kNumValues };
     using Values = std::array<float, (size_t) kNumValues>;
-    static Values convert (const FilterTargets&, float invRate);
+    // Reparte a ressonancia de cada filtro entre ele proprio (o que fica em res1 e res2) e o equalizador (shaped).
+    static Values convert (FilterTargets, float invRate, ResonanceEq::Values (&shaped)[2]);
     static float openTop (float cut, float resonance, float invRate);
     bool sameSwitches (const FilterSection& o) const
     {
-        return mode.on == o.mode.on && mode.series == o.mode.series && mode.classic == o.mode.classic && mode.mode1 == o.mode.mode1 && mode.slope2 == o.mode.slope2;
+        return mode.on == o.mode.on && mode.series == o.mode.series && mode.classic == o.mode.classic && mode.mode1 == o.mode.mode1 && mode.slope2 == o.mode.slope2
+            && atEnd (0) == o.atEnd (0) && atEnd (1) == o.atEnd (1);
     }
-    static float classicTop (float cut, float resonance);
+    static bool isPeak (ResonanceBand b) { return b == ResonanceBand::Wide || b == ResonanceBand::Narrow; }
+    bool atEnd (int f) const             { return mode.series && ! isPeak (mode.band[f]); }        // onde fica o equalizador da ressonancia
     template <bool classic> static void processGroup (FilterSection* const* voices, int count, int n, float* const* x, const float* const* sine);
 
     std::array<float, 6> state {};      // memoria do filtro 1 (2) e do filtro 2 (4)
     FilterTargets mode;                 // chaves e modos (mudam sem rampa)
     Values cur {}, goal {}, delta {};
+    struct Eq { ResonanceEq::Values cur, goal, delta; ResonanceEq::State state {}; bool active = false; };
+    std::array<Eq, 2> eq;
     float invRate = 1.0f / 44100.0f;
     bool fmActive = false;
 };

@@ -45,13 +45,14 @@ private:
     void drawBackdrop (Graphics&);
     void drawOptions (Graphics&);
     String defaultsText() const;
+    bool es2Waves() const                                           { return seen.basic > 0 && services.prefs.waves == Settings::Waves::Es2; }
     template <typename E> void choice (int tipKey, Rect area, std::function<String()> caption, E Settings::Values::* field, E value);
     void light (int tipKey, Point, std::function<String()> caption, bool Settings::Values::* field);
     void button (int tipKey, Rect area, std::function<String()> caption, std::function<void()> action);
 
     std::vector<Option> options;
     Backdrop backdrop { [this] (Graphics& g) { drawBackdrop (g); } };
-    struct Seen { int voices = 0, size = 0, presets = 0, waves = 0, rate = 0, load = 0; bool es2 = false; std::array<bool, (size_t) es3::kNumSynths> basic {}; es3::Quality quality = es3::Quality::Default; bool operator== (const Seen&) const = default; } seen;
+    struct Seen { int voices = 0, size = 0, presets = 0, waves = 0, rate = 0, load = 0; int basic = 0; bool es2 = false; es3::Quality quality = es3::Quality::Default; bool operator== (const Seen&) const = default; } seen;
     int waveRevision = -1;
 };
 

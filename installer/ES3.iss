@@ -1,6 +1,6 @@
 ﻿; Instalador do ES3 para Windows 10 e 11 de 64 bits. Feito com o Inno Setup 6.
 ;
-;   ISCC /DVersao=1.5.4 /DOrigem=..\build\ES3_artefacts\Release /DPreparo=..\dist\preparo /O..\dist installer\ES3.iss
+;   ISCC /DVersao=1.5.6 /DOrigem=..\build\ES3_artefacts\Release /DPreparo=..\dist\preparo /O..\dist installer\ES3.iss
 ;
 ; tools\empacotar.ps1 chama este arquivo depois de encher a pasta "preparo": as imagens de resources\installer em .bmp, os termos de uso de
 ; docs\ em .rtf e a traducao do proprio Inno Setup, corrigida.
@@ -11,7 +11,7 @@
 ; Atualizacoes: AppId nunca muda. E ele que faz cada instalador novo reconhecer o ES3 ja instalado e se sobrepor a ele.
 
 #ifndef Versao
-  #define Versao "1.5.4"
+  #define Versao "1.5.6"
 #endif
 #ifndef Origem
   #define Origem "..\build\ES3_artefacts\Release"

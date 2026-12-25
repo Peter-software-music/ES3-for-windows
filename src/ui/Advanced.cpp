@@ -15,8 +15,8 @@ namespace
 const Rect kSound { 14, 54, 332, 416 }, kLooks { 354, 54, 332, 256 }, kFiles { 354, 320, 332, 150 };
 const Rect kTrack { 32, 178, 296, 8 };
 const Rect kGroove = kTrack.withSizeKeepingCentre (kTrack.getWidth(), 2.0f);       // a linha do trilho
-constexpr float kCharacterRow = 222.0f, kWavesRow = 243.0f, kVelocityRow = 311.0f, kLayersRow = 340.0f;
-const Rect kVoices { 122, 374.5f, 44, 11 }, kLoad { 122, 392.5f, 44, 11 };
+constexpr float kCharacterRow = 223.0f, kWavesRow = 244.0f, kVelocityRow = 284.0f, kLayersRow = 315.0f, kTransposeRow = 341.0f, kVoicesRow = 360.0f, kLoadRow = 379.0f;
+const Rect kVoices { 122, kVoicesRow - 5.5f, 44, 11 }, kLoad { 122, kLoadRow - 5.5f, 44, 11 };
 
 // visores que alteram um parametro
 struct Field { int param; Rect area; };
@@ -24,7 +24,7 @@ const Field kFields[] {
     { P::VelVolume, { 148, kVelocityRow - 5.5f, 44, 11 } }, { P::VelPan, { 288, kVelocityRow - 5.5f, 44, 11 } },
     { P::LayerTriangle, { 122, kLayersRow - 5.5f, 38, 11 } }, { P::LayerSaw, { 165, kLayersRow - 5.5f, 38, 11 } }, { P::LayerSquare, { 208, kLayersRow - 5.5f, 38, 11 } },
     { P::LayerSub1, { 251, kLayersRow - 5.5f, 38, 11 } }, { P::LayerSub2, { 294, kLayersRow - 5.5f, 38, 11 } },
-    { P::Transpose, { 122, 356.5f, 44, 11 } }
+    { P::Transpose, { 122, kTransposeRow - 5.5f, 44, 11 } }
 };
 
 int countWaves (const DigiwaveLibrary::Folder& f)
@@ -73,26 +73,26 @@ AdvancedPage::AdvancedPage (Services& s) : ParamControl (s, { 0, 0, kWidth, kHei
                              [this, q = qualities[i].first] { return services.processor.quality() == q; },
                              [this, q = qualities[i].first] { services.processor.setQuality (q); services.settings->change ([q] (V& v) { v.quality = q; }); }, {} });
     light (tip::HqOffline, { 34, 145 }, [] { return say ("Exportar a música sempre em HQ", "Always export the song in HQ"); }, &V::hqOffline);
-    button (tip::Panic, { 232, 389, 100, 15 }, [] { return say ("Silenciar tudo", "All notes off"); }, [this] { services.processor.silence(); });
+    button (tip::Panic, { 212, kVoicesRow - 7.5f, 120, 15 }, [] { return say ("Silenciar tudo", "All notes off"); }, [this] { services.processor.silence(); });
+    button (tip::Report, { 212, kLoadRow - 7.5f, 120, 15 }, [] { return say ("Relatar um problema…", "Report a problem…"); }, [this] { services.showReport(); });
     for (int c = 0; c < 2; ++c)
         options.push_back ({ P::Character, { 148.0f + 94.0f * (float) c, kCharacterRow - 7.5f, 90, 15 }, false, [c] { return c == 0 ? say ("Clássico", "Classic") : String ("ES3 1.5.3"); },
                              [this, c] { return index (P::Character) == c; }, [this, c] { setOnce (P::Character, (float) c); }, {} });
 
-    // as ondas basicas de cada sintetizador: a escolha aparece quando elas sao importadas
-    using Set = Settings::Waves;
-    for (int i = 0; i < 8; ++i)
-        options.push_back ({ tip::OscWaves, { 28.0f + 77.0f * (float) (i % 4), kWavesRow + 8.0f + 18.0f * (float) (i / 4), 73, 15 }, false,
-                             [i] { return i == 0 ? say ("Automático", "Automatic") : String (es3::synthInfo ((es3::Synth) (i - 1)).name); },
-                             [this, i] { return services.prefs.waves == (Set) i; }, [this, i] { services.settings->change ([i] (V& v) { v.waves = (Set) i; }); },
-                             [this, i] { return i < 2 || seen.basic[(size_t) (i - 1)]; } });
+    // as ondas basicas: sem as do ES2 neste computador tocam as do ES3, e a outra opcao espera por elas
+    for (bool es2 : { false, true })
+        options.push_back ({ tip::OscWaves, { es2 ? 242.0f : 148.0f, kWavesRow - 7.5f, 90, 15 }, false, [es2] { return String (es2 ? "ES2" : "ES3"); },
+                             [this, es2] { return es2 == es2Waves(); },
+                             [this, es2] { if (seen.basic > 0) services.settings->change ([es2] (V& v) { v.waves = es2 ? Settings::Waves::Es2 : Settings::Waves::Es3; }); },
+                             [this, es2] { return ! es2 || seen.basic > 0; } });
 
-    button (tip::SaveDefaults, { 28, 419, 150, 15 }, [] { return say ("Salvar como padrão", "Save as default"); }, [this]
+    button (tip::SaveDefaults, { 28, 412, 150, 15 }, [] { return say ("Salvar como padrão", "Save as default"); }, [this]
     {
         services.settings->change ([this] (V& v) { for (size_t i = 0; i < Settings::kDefaults.size(); ++i) v.defaults[i] = value (Settings::kDefaults[i]); });
         services.message (say ("Novo padrão salvo", "New default saved"),
                           say ("Os próximos ES3, o Init e o duplo clique em cada controle passam a usar estes valores:\n", "New ES3 instances, Init and a double-click on each control now use these values:\n") + defaultsText());
     });
-    button (tip::SaveDefaults, { 182, 419, 150, 15 }, [] { return say ("Voltar aos de fábrica", "Back to factory defaults"); }, [this] { services.settings->change ([] (V& v) { v.defaults = {}; }); });
+    button (tip::SaveDefaults, { 182, 412, 150, 15 }, [] { return say ("Voltar aos de fábrica", "Back to factory defaults"); }, [this] { services.settings->change ([] (V& v) { v.defaults = {}; }); });
     options.back().enabled = [this] { return std::any_of (services.prefs.defaults.begin(), services.prefs.defaults.end(), [] (const auto& d) { return d.has_value(); }); };
 
     // ---- aparencia
@@ -153,7 +153,7 @@ void AdvancedPage::refresh()
         waveRevision = r;
         s.waves = countWaves (processor.digiwaveLibrary().tree());
         s.es2 = processor.digiwaveLibrary().hasEs2();
-        for (int i = 1; i < es3::kNumSynths; ++i) s.basic[(size_t) i] = ! processor.digiwaveLibrary().basicNames ((es3::Synth) i).isEmpty();
+        s.basic = processor.digiwaveLibrary().basicNames().size();
     }
     if (s == seen) return;
     seen = s;
@@ -248,14 +248,15 @@ void AdvancedPage::drawBackdrop (Graphics& g)
     {
         const float tx = px.mid (kTrack.getX() + kTrack.getWidth() * 0.1f * (float) i);
         g.setColour (ink (0xff37515b));
-        g.fillRect (Rect (tx - 0.5f * one, px (kTrack.getBottom() + 7.0f), one, i % 5 == 0 ? 5.0f : 3.0f));
+        g.fillRect (Rect (tx - 0.5f * one, px (kTrack.getBottom() + 7.0f), one, i % 10 == 0 || i == juce::roundToInt (10.0f * spec (P::Aliasing).def) ? 5.0f : 3.0f));
     }
     const float under = kTrack.getBottom() + 17.0f;
     text (g, say ("0%  mais limpo", "0%  cleanest"), { kTrack.getX() - 6.0f, under }, 6.0f, ink (0xff1b3039), Face::Ui, Align::Left);
-    text (g, say ("50%  padrão", "50%  default"), { kTrack.getCentreX(), under }, 6.0f, ink (0xff1b3039), Face::Ui);
+    const float usual = spec (P::Aliasing).def;
+    text (g, String (juce::roundToInt (100.0f * usual)) + say ("%  padrão", "%  default"), { kTrack.getX() + kTrack.getWidth() * usual, under }, 6.0f, ink (0xff1b3039), Face::Ui);
     text (g, say ("100%  mais áspero", "100%  harshest"), { kTrack.getRight() + 6.0f, under }, 6.0f, ink (0xff1b3039), Face::Ui, Align::Right);
     label (g, say ("Caráter do som", "Sound character"), 28, kCharacterRow, 114);
-    label (g, say ("Ondas dos osciladores", "Oscillator waves"), 28, kWavesRow);
+    label (g, say ("Ondas dos osciladores", "Oscillator waves"), 28, kWavesRow, 114);
     label (g, say ("Velocidade da tecla  >  volume", "Key velocity  >  volume"), 28, kVelocityRow, 116);
     label (g, say (">  panorama", ">  pan"), 200, kVelocityRow, 84);
     label (g, say ("Camadas do Osc 1", "Osc 1 layers"), 28, kLayersRow, 90);
@@ -271,7 +272,7 @@ void AdvancedPage::drawBackdrop (Graphics& g)
     lcd (g, kLoad);
     paragraph (g, say ("Guarda Aliasing, caráter, velocidade, transposição e número de vozes como o ponto de partida dos novos ES3 e do Init.",
                        "Keeps Aliasing, character, velocity, transpose and number of voices as the starting point of new ES3 instances and of Init."),
-               { 28, 439, 304, 0 }, 6.0f, 11.6f, ink (0xff3c5661));
+               { 28, 433, 304, 0 }, 6.0f, 11.6f, ink (0xff3c5661));
 
     // ---- aparencia
     card (g, kLooks, say ("Aparência, avisos e mouse", "Appearance, notices and mouse"));
@@ -284,8 +285,8 @@ void AdvancedPage::drawBackdrop (Graphics& g)
     // ---- pastas
     card (g, kFiles, say ("Presets e Digiwaves", "Presets and Digiwaves"));
     text (g, say ("Ou arraste arquivos, pastas e ZIPs para a janela do ES3.", "Or drag files, folders and ZIPs onto the ES3 window."), { 368, 430 }, 6.0f, ink (0xff3c5661), Face::Ui, Align::Left, 0.0f, 304);
-    paragraph (g, say ("Ondas básicas: arquivos sine, triangle, saw, square e pulse, em uma pasta com o nome do sintetizador (ES1, ES2, ES M, ES P, ES E ou EFM1).",
-                       "Basic waves: files called sine, triangle, saw, square and pulse, in a folder with the synthesizer's name (ES1, ES2, ES M, ES P, ES E or EFM1)."),
+    paragraph (g, say ("Ondas básicas: arquivos chamados sine, triangle, saw, square e pulse tomam o lugar das ondas do ES3 em todos os presets.",
+                       "Basic waves: files called sine, triangle, saw, square and pulse take the place of the ES3 waves in every preset."),
                { 368, 438, 304, 0 }, 6.0f, 11.6f, ink (0xff3c5661));
 
     text (g, "ES3 " JucePlugin_VersionString, { 16, 484 }, 6.4f, ink (0xff1b3039), Face::UiBold, Align::Left);
@@ -328,13 +329,11 @@ void AdvancedPage::drawOptions (Graphics& g)
     text (g, String (seen.load) + "%", kLoad.getCentre(), 7.0f, col::lcdText, Face::Lcd);
 
     // ---- o que a escolha das ondas esta fazendo
-    const auto chosen = services.prefs.waves;
-    const auto origin = services.processor.presetInfo().synth();
-    auto playing = chosen == Settings::Waves::Automatic ? (origin != es3::Synth::Es3 && seen.basic[(size_t) origin] ? origin : es3::Synth::Es2) : Settings::synthOf (chosen);
-    if (playing != es3::Synth::Es3 && ! seen.basic[(size_t) playing]) playing = es3::Synth::Es3;
-    const auto shapes = playing == es3::Synth::Es3 ? say ("todas são as do ES3", "all of them are ES3's own")
-                                                   : services.processor.digiwaveLibrary().basicNames (playing).joinIntoString (", ") + say (" importadas", " imported");
-    text (g, say ("Tocando agora: ", "Playing now: ") + (playing == es3::Synth::Es3 ? String() : String (es3::synthInfo (playing).name) + ", ") + shapes, { 28, kWavesRow + 49.0f }, 6.0f, ink (0xff3c5661), Face::Ui, Align::Left, 0.0f, 304);
+    const auto names = services.processor.digiwaveLibrary().basicNames();
+    const auto waveLine = names.isEmpty() ? say ("Tocando as do ES3. A opção ES2 espera as ondas importadas.", "Playing the ES3 ones. The ES2 option waits for imported waves.")
+                        : ! es2Waves()    ? say ("Tocando as do ES3 em todos os presets.", "Playing the ES3 ones in every preset.")
+                                          : say ("Importadas: ", "Imported: ") + names.joinIntoString (", ") + (names.size() < es3::kNumBasicWaves ? say (". As outras são do ES3.", ". The others are ES3's.") : String ("."));
+    text (g, waveLine, { 28, kWavesRow + 16.0f }, 6.0f, ink (0xff3c5661), Face::Ui, Align::Left, 0.0f, 304);
 
     // ---- pastas
     const auto presets = seen.presets == 0 ? say ("Seus presets: nenhum ainda", "Your presets: none yet") : say ("Seus presets: ", "Your presets: ") + String (seen.presets);

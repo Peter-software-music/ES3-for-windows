@@ -6,8 +6,7 @@
 // Quem usa as ondas (cada ES3 aberto) e avisado quando a pasta muda, mesmo com a janela fechada.
 //
 // Arquivos com o nome de uma onda basica (sine, triangle, saw, square, pulse) nao sao Digiwaves: eles tomam o lugar das
-// ondas do proprio ES3 e ficam fora do menu. Pastas ou arquivos com o nome de outro sintetizador da familia ("ES1", "ES M",
-// "ESP saw.wav"...) formam um conjunto para cada um. Qual deles toca se escolhe em Avancado > Som.
+// ondas do proprio ES3, em todos os presets, e ficam fora do menu. A escolha fica em Avancado > Ondas dos osciladores.
 //
 // As ondas nativas tambem sao arquivos, gravados uma vez em "Digiwaves do ES3". Trocar o conteudo de um deles troca a onda;
 // apagar, mover ou renomear muda o menu. Um preset nunca fica sem som: o que falta no disco vem de dentro do programa.
@@ -22,7 +21,6 @@
 #include "Settings.h"
 #include "dsp/BasicWaves.h"
 #include "dsp/DigiwaveImport.h"
-#include "presets/Family.h"
 
 class DigiwaveLibrary final : public juce::ChangeBroadcaster
 {
@@ -52,9 +50,8 @@ public:
     bool hasEs2() const;
     Found find (const es3::DigiwaveRef&);   // le e analisa as ondas na primeira vez; nunca no thread de audio
     using Basic = std::shared_ptr<const es3::BasicWaves>;
-    Basic basicWaves (es3::Synth origin = es3::Synth::Es3);     // para um preset desta origem; vazio: as do proprio ES3
-    juce::StringArray basicNames (es3::Synth = es3::Synth::Es2) const;      // as formas encontradas, em uso ou nao, no idioma atual. Es2: as sem outro nome
-    bool hasWavesOf (es3::Synth) const;     // qualquer onda dele, basica ou nao
+    Basic basicWaves();                     // vazio: as do proprio ES3
+    juce::StringArray basicNames() const;   // as formas encontradas, em uso ou nao, no idioma atual
     int revision() const noexcept           { return counter.load (std::memory_order_acquire); }
     void rescan();                          // so muda a revisao se algo mudou na pasta
 
@@ -76,7 +73,6 @@ private:
     void scan (const juce::File&, Folder&, int depth);
     void findBasicWaves (const std::vector<Folder*>&);
     void takeNative();
-    juce::File nativeRecord() const;
     void readNativeRecord();
     int nativeContent (const juce::File&);                       // de qual onda nativa este arquivo e uma copia intacta, ou -1
     void settle (ImportResult&);
@@ -93,12 +89,11 @@ private:
     std::map<juce::String, std::pair<juce::int64, int>> contents;       // arquivos ja conferidos: caminho -> data e onda nativa
     Tables nativeBank;
     juce::uint64 nativePrint = 0;
-    using Shapes = std::array<Wave, (size_t) es3::kNumBasicWaves>;
-    std::array<Shapes, (size_t) es3::kNumSynths> basic;         // a escolhida para cada forma; sem nome = nenhuma
-    std::array<bool, (size_t) es3::kNumSynths> present {};
+    std::array<Wave, (size_t) es3::kNumBasicWaves> basic;       // a escolhida para cada forma; sem nome = nenhuma
     std::vector<Wave> hidden;                                   // ondas basicas fora do menu; um preset antigo pode usa-las como Digiwave
     juce::Array<juce::File> recognised;                         // todos os arquivos de ondas basicas, em uso ou nao
-    std::array<std::pair<juce::uint64, Basic>, (size_t) es3::kNumSynths> basicTables;
+    juce::uint64 basicPrint = 0;
+    Basic basicTables;
     std::vector<Wave> es2;                              // as reconhecidas, em qualquer pasta
     std::map<std::string, std::vector<Wave>> banks;     // caminho da pasta -> as demais ondas dela
     std::map<juce::String, Cached> cache;

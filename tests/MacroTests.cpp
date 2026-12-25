@@ -170,7 +170,7 @@ TEST_CASE ("Triangulo de mistura: o padrao e o centro, e os presets antigos cont
     CHECK (old[0].patch[P::point (0, P::PtMixX)] == 1.0f);
     CHECK (old[0].patch[P::point (0, P::PtMixY)] == 1.0f);
     CHECK (old[0].patch[P::point (1, P::PtMixY)] == 0.25f);
-    const auto recent = readPresets ("ES3 preset\nformat = 4\nname = Novo\n", error);
+    const auto recent = readPresets ("ES3 preset\nformat = 5\nname = Novo\n", error);
     REQUIRE (recent.size() == 1);
     CHECK (recent[0].patch.v == fresh.v);
 

@@ -25,6 +25,7 @@ float valueAt (const FamilyControl& c, float x)
     return std::round (x <= turn ? c.min + (square - c.min) * x / turn : square + (c.max - square) * (x - turn) / (1.0f - turn));
 }
 float centreOf (const FamilyControl& c) { return c.min < 0.0f && c.max > 0.0f && c.reading != es3::Reading::BendDown && c.reading != es3::Reading::Decibels && c.reading != es3::Reading::Rate ? placeOf (c, 0.0f) : 0.0f; }
+bool isResonance (const FamilyControl& c) { return String (c.name) == "Resonance"; }                  // nos quatro paineis que a tem, e a do filtro 2
 bool isStepped (const FamilyControl& c) { return c.isStepped() || c.reading == es3::Reading::Pulse || (c.reading == es3::Reading::Number && c.max > 9.0f); }
 
 // ==================================================================== pecas
@@ -227,10 +228,10 @@ FacePanel::Style FacePanel::style() const
     {
         switch (synth)          //    chapa em cima, embaixo       rebaixos             letras               letras fracas        luz                  botoes              contorno
         {
-            case Synth::Es1:  return { Colour (0xff5d7a6c), Colour (0xff31463d), Colour (0xff16231e), Colour (0xffe3f1e6), Colour (0xffa4bfae), Colour (0xffa6f24f), Colour (0xff87938c), Colour (0xff47604f) };
-            case Synth::EsM:  return { Colour (0xff963b32), Colour (0xff4b1613), Colour (0xff210a0a), Colour (0xfffbe6da), Colour (0xffdba491), Colour (0xffffb236), Colour (0xff57504e), Colour (0xff7c2f28) };
-            case Synth::EsP:  return { Colour (0xff6d8fae), Colour (0xff304a63), Colour (0xff101d2a), Colour (0xffeaf4fc), Colour (0xffaac5dc), Colour (0xff63d3ff), Colour (0xffa3afba), Colour (0xff4b6b88) };
-            case Synth::EsE:  return { Colour (0xff8b8a55), Colour (0xff46472a), Colour (0xff1c1d11), Colour (0xfff8f5dd), Colour (0xffcfcb9d), Colour (0xffffe05a), Colour (0xff6a6552), Colour (0xff6d6c40) };
+            case Synth::Rx1:  return { Colour (0xff5d7a6c), Colour (0xff31463d), Colour (0xff16231e), Colour (0xffe3f1e6), Colour (0xffa4bfae), Colour (0xffa6f24f), Colour (0xff87938c), Colour (0xff47604f) };
+            case Synth::RxM:  return { Colour (0xff963b32), Colour (0xff4b1613), Colour (0xff210a0a), Colour (0xfffbe6da), Colour (0xffdba491), Colour (0xffffb236), Colour (0xff57504e), Colour (0xff7c2f28) };
+            case Synth::RxP:  return { Colour (0xff6d8fae), Colour (0xff304a63), Colour (0xff101d2a), Colour (0xffeaf4fc), Colour (0xffaac5dc), Colour (0xff63d3ff), Colour (0xffa3afba), Colour (0xff4b6b88) };
+            case Synth::RxE:  return { Colour (0xff8b8a55), Colour (0xff46472a), Colour (0xff1c1d11), Colour (0xfff8f5dd), Colour (0xffcfcb9d), Colour (0xffffe05a), Colour (0xff6a6552), Colour (0xff6d6c40) };
             default:          return { Colour (0xff5b5a77), Colour (0xff2a2940), Colour (0xff12111e), Colour (0xffeeecfb), Colour (0xffb3b0d2), Colour (0xffff8b4a), Colour (0xff7a798c), Colour (0xff48466a) };
         }
     }();
@@ -259,7 +260,7 @@ void FacePanel::arrange()
 
     switch (synth)
     {
-        case Synth::Es1:
+        case Synth::Rx1:
             keys ("Octave", 24, 82, 28, 17, 22);
             knob ("Waveform", 116, 122, 25, "");
             knob ("Sub", 116, 215, 18, "");
@@ -293,7 +294,7 @@ void FacePanel::arrange()
             row ("Chorus", 396, 452, 160, 15, "Chorus");
             knob ("Out Level", 640, 460, 16, "Out Level");
             break;
-        case Synth::EsM:
+        case Synth::RxM:
             row ("Octave", 36, 98, 168, 17, "Octave");
             put (Kind::Fader, "Mix", { 36, 160, 168, 20 });
             knob ("Glide", 78, 262, 25, "Glide");
@@ -310,7 +311,7 @@ void FacePanel::arrange()
             screen ("Bend Down", 520, 456, 50, "Bender -");
             screen ("Tune", 602, 456, 58, "Tune");
             break;
-        case Synth::EsP:
+        case Synth::RxP:
             row ("Octave", 28, 82, 230, 16);
             {
                 const char* waves[] { "Triangle", "Sawtooth", "Square", "-1 Octave", "-2 Octaves", "Noise" };
@@ -337,7 +338,7 @@ void FacePanel::arrange()
             screen ("Bend Down", 520, 456, 50, "Bender -");
             screen ("Tune", 602, 456, 58, "Tune");
             break;
-        case Synth::EsE:
+        case Synth::RxE:
             knob ("Wave", 128, 156, 38, "");
             row ("Octave", 58, 262, 140, 16, "Octave");
             knob ("Cutoff", 350, 156, 38, "");
@@ -355,7 +356,7 @@ void FacePanel::arrange()
             screen ("Bend Down", 520, 456, 50, "Bender -");
             screen ("Tune", 602, 456, 58, "Tune");
             break;
-        case Synth::Efm1:
+        case Synth::Rfm2:
             screen ("Transpose", 36, 62, 52, "Transpose");
             screen ("Tune", 126, 62, 58, "Tune");
             screen ("Glide", 222, 62, 62, "Glide");
@@ -453,11 +454,17 @@ void FacePanel::menu (const Spot& s, const FamilyControl& c)
     auto& processor = services.processor;
     const bool choices = ! c.choices.empty();
     constexpr int kFirst = 100;
+    const bool resonance = isResonance (c);
     if (! choices || s.kind != Kind::Screen)
     {
         m.addItem (1, String (c.name) + "  =  " + utf8 (c.text (value (c))), false);
         m.addSeparator();
         m.addItem (2, say ("Restaurar valor padrão  (", "Reset to default  (") + utf8 (c.text (c.start)) + ")");
+        if (resonance)
+        {
+            m.addSeparator();
+            addBandMenu (m, juce::roundToInt (processor.param (es3::P::Flt2Band).get()));
+        }
         m.addSeparator();
         m.addItem (3, say ("Desfazer", "Undo"), processor.canUndo());
         m.addItem (4, say ("Refazer", "Redo"), processor.canRedo());
@@ -471,7 +478,15 @@ void FacePanel::menu (const Spot& s, const FamilyControl& c)
         if (choice == 2) once (c, c.start);
         if (choice == 3) services.processor.undo();
         if (choice == 4) services.processor.redo();
-        if (choice >= kFirst) once (c, c.min + (float) (choice - kFirst));
+        if (choice >= kFirst) { once (c, c.min + (float) (choice - kFirst)); return; }
+        if (choice >= kBandItem)
+        {
+            auto& p = services.processor.param (es3::P::Flt2Band);
+            services.processor.aboutToChange (String (es3::spec (es3::P::Flt2Band).name));
+            p.beginChangeGesture();
+            p.setFromUi ((float) (choice - kBandItem));
+            p.endChangeGesture();
+        }
     });
 }
 
@@ -656,11 +671,11 @@ void FacePanel::paintBackdrop (Graphics& g)
         text (g, name, { x, y - (float) kHeader }, size, st.lit, Face::Heavy, align);
     };
     const float corner = 10.0f;
-    for (auto [x, y] : { std::pair { corner, 50.0f }, { kWidth - corner, 50.0f }, { corner, 504.0f }, { kWidth - corner, 504.0f } }) if (synth != Synth::Es1) screw (g, { x, y - (float) kHeader }, st.knob, 20.0f + x * 0.3f + y);
+    for (auto [x, y] : { std::pair { corner, 50.0f }, { kWidth - corner, 50.0f }, { corner, 504.0f }, { kWidth - corner, 504.0f } }) if (synth != Synth::Rx1) screw (g, { x, y - (float) kHeader }, st.knob, 20.0f + x * 0.3f + y);
 
     switch (synth)
     {
-        case Synth::Es1:
+        case Synth::Rx1:
         {
             well ({ 12, 50, 196, 214 }); well ({ 214, 50, 272, 214 }); well ({ 492, 50, 196, 214 });
             well ({ 12, 270, 536, 156 }); well ({ 12, 432, 676, 72 });
@@ -684,7 +699,7 @@ void FacePanel::paintBackdrop (Graphics& g)
             discLogo (g, { 621, 400 - (float) kHeader }, 9.0f);
             break;
         }
-        case Synth::EsM:
+        case Synth::RxM:
         {
             for (float side : { -1.0f, 1.0f })                                      // duas asas em volta do disco
             {
@@ -708,7 +723,7 @@ void FacePanel::paintBackdrop (Graphics& g)
             }
             break;
         }
-        case Synth::EsP:
+        case Synth::RxP:
         {
             raise (g, rounded (at ({ 16, 58, 256, 256 }), 9.0f), st.high.brighter (0.12f), st.edge);
             raise (g, rounded (at ({ 280, 58, 222, 256 }), 9.0f), st.high.brighter (0.12f), st.edge);
@@ -727,7 +742,7 @@ void FacePanel::paintBackdrop (Graphics& g)
             text (g, "Poly", { 118, 471 - (float) kHeader }, 10.0f, st.ink, Face::Heavy, Align::Left);
             break;
         }
-        case Synth::EsE:
+        case Synth::RxE:
         {
             juce::Path body;                                                        // a chapa curva, com tres mostradores
             body.startNewSubPath (20, 66 - (float) kHeader);
@@ -852,6 +867,8 @@ void FacePanel::paintMoving (Graphics& g, const Spot& s, const Style& st)
             break;
         }
     }
+    if (s.control != nullptr && isResonance (*s.control))                                         // embaixo do nome
+        bandMark (g, { r.getCentreX(), r.getBottom() + (s.kind == Kind::Slider ? 20.0f : 24.0f) }, (es3::ResonanceBand) juce::roundToInt (patch[es3::P::Flt2Band]), st.lit, juce::Colours::black.withAlpha (0.5f));
 }
 
 void FacePanel::paintOverChildren (Graphics& g)

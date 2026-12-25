@@ -287,7 +287,8 @@ TEST_CASE ("Botao Filter desligado deixa o som dos osciladores intacto", "[filtr
 TEST_CASE ("Filtros continuam estaveis com modulacao violenta", "[filtros][estabilidade]")
 {
     Random rng (77);
-    for (double fs : { 44100.0, 192000.0 })
+    for (bool bands : { false, true })                  // com a ressonancia automatica e com os formatos fixos, que somam ate 30 dB
+        for (double fs : { 44100.0, 192000.0 })
         for (int trial = 0; trial < 60; ++trial)
         {
             FilterSection f;
@@ -303,12 +304,14 @@ TEST_CASE ("Filtros continuam estaveis com modulacao violenta", "[filtros][estab
                     t.mode1 = (Filter1Mode) (int) (rng.uni() * 5); t.slope2 = (int) (rng.uni() * 3);
                     t.blend = rng.bi(); t.drive = rng.uni(); t.cut1 = rng.bi() * 1.5f; t.cut2 = rng.bi() * 1.5f;
                     t.res1 = rng.uni(); t.res2 = rng.uni(); t.fm = rng.uni();
+                    t.classic = rng.uni() > 0.5f;
+                    if (bands) for (auto& b : t.band) b = (ResonanceBand) (int) (rng.uni() * 4);
                 }
                 for (int k = 0; k < kTick; ++k) { x[k] = 4.0f * rng.bi(); s[k] = rng.bi(); }
                 f.setTargets (t, kTick, (float) fs);
                 f.process (kTick, x, s);
                 for (float v : x) { REQUIRE (std::isfinite (v)); top = std::max (top, (double) std::fabs (v)); }
             }
-            REQUIRE (top < 130);       // entrada quatro vezes maior que a dos osciladores, com drive e ressonancia no maximo
+            REQUIRE (top < (bands ? 400 : 130));        // entrada quatro vezes maior que a dos osciladores, com drive e ressonancia no maximo
         }
 }

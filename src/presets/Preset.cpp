@@ -12,7 +12,7 @@ namespace es3
 namespace
 {
 constexpr const char* kHeader = "ES3 preset";
-constexpr int kFormat = 4;
+constexpr int kFormat = 5;
 
 std::string trimmed (const std::string& s)
 {
@@ -101,6 +101,7 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
             list.emplace_back();
             list.back().patch.useOldMix();
             list.back().patch.useOldSound();
+            list.back().patch.useOldAliasing();
             format = 1;
             hasAliasing = false;
             continue;
@@ -124,6 +125,7 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
             float v = 1.0f;
             parse (value, v);
             format = (int) v;
+            if (format >= 5) p.patch[P::Aliasing] = spec (P::Aliasing).def;
             if (format >= 4) for (int f : { P::Volume, P::Character }) p.patch[f] = spec (f).def;
             if (format >= 3)
                 for (int i = 0; i < kMaxVectorPoints; ++i)

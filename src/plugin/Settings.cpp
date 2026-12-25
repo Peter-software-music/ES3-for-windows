@@ -26,15 +26,16 @@ juce::File Settings::file()
 
 void Settings::setFile (const juce::File& f) { custom() = f; }
 
-// O instalador grava "instalado.txt" ao lado do programa a cada instalacao. Na versao portatil o arquivo nao existe: vale a pasta.
+// O instalador grava "ES3-instalado.txt" ao lado do programa a cada instalacao. Na versao portatil o arquivo nao existe, e so a versao conta.
 juce::String Settings::installation()
 {
+    const juce::String version = juce::String (" ") + JucePlugin_VersionString;
     const auto program = juce::File::getSpecialLocation (juce::File::currentApplicationFile);
     for (auto folder = program.isDirectory() ? program : program.getParentDirectory(), last = juce::File(); folder != last; last = folder, folder = folder.getParentDirectory())
-        if (const auto stamp = folder.getChildFile ("ES3-instalado.txt"); stamp.existsAsFile()) return stamp.loadFileAsString().trim();
+        if (const auto stamp = folder.getChildFile ("ES3-instalado.txt"); stamp.existsAsFile()) return stamp.loadFileAsString().trim() + version;
     // o plugin fica longe da pasta do programa, onde o instalador grava o carimbo
     const auto stamp = juce::File::getSpecialLocation (juce::File::globalApplicationsDirectory).getChildFile ("ES3").getChildFile ("ES3-instalado.txt");
-    return stamp.existsAsFile() ? stamp.loadFileAsString().trim() : juce::String ("portatil");
+    return (stamp.existsAsFile() ? stamp.loadFileAsString().trim() : juce::String ("portatil")) + version;
 }
 
 Settings::Settings() { read(); apply(); }
@@ -53,12 +54,12 @@ void Settings::read()
     v.knobSpeed = choice (*xml, "knobSpeed", v.knobSpeed, 2);
     v.quality = choice (*xml, "quality", v.quality, 2);
     v.hqOffline = xml->getBoolAttribute ("hqOffline", v.hqOffline);
-    v.waves = choice (*xml, "waves", xml->getBoolAttribute ("basicWaves", true) ? Waves::Automatic : Waves::Es3, 7);      // basicWaves: ate a 1.5.3
+    // ate a 1.5.3, "basicWaves"; na 1.5.4 havia mais opcoes, e so a do ES3 (1) continua sendo outra coisa
+    v.waves = xml->getIntAttribute ("waves", xml->getBoolAttribute ("basicWaves", true) ? 0 : 1) == (int) Waves::Es3 ? Waves::Es3 : Waves::Es2;
     for (size_t i = 0; i < kDefaults.size(); ++i)
         if (const auto name = "default_" + juce::String (es3::spec (kDefaults[i]).id); xml->hasAttribute (name))
             v.defaults[i] = es3::constrain (es3::spec (kDefaults[i]), (float) xml->getDoubleAttribute (name));
     v.followSynth = xml->getBoolAttribute ("followSynth", v.followSynth);
-    v.panelsAwake = xml->getBoolAttribute ("panelsAwake", v.panelsAwake);
     v.welcomed = xml->getStringAttribute ("welcomed");
     v.updates = xml->getBoolAttribute ("updates", v.updates);
     const auto scale = xml->getDoubleAttribute ("scale", 0.0);
@@ -96,7 +97,6 @@ void Settings::set (const Values& v)
     xml.setAttribute ("waves", (int) v.waves);
     for (size_t i = 0; i < kDefaults.size(); ++i) if (v.defaults[i]) xml.setAttribute (juce::Identifier ("default_" + juce::String (es3::spec (kDefaults[i]).id)), *v.defaults[i]);
     xml.setAttribute ("followSynth", v.followSynth);
-    xml.setAttribute ("panelsAwake", v.panelsAwake);
     xml.setAttribute ("welcomed", v.welcomed);
     xml.setAttribute ("updates", v.updates);
     xml.setAttribute ("scale", v.scale);

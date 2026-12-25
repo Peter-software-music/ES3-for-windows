@@ -51,12 +51,17 @@ protected:
 class FlatKnobControl final : public DiscControl
 {
 public:
-    FlatKnobControl (Services& s, int p, Point c) : DiscControl (s, p, Rect (42, 42).withCentre (c)), centre (c) {}
+    FlatKnobControl (Services& s, int p, Point c) : DiscControl (s, p, Rect (42, 42).withCentre (c)), centre (c) { if (band >= 0) watch (band); }
 protected:
     bool holds (Point p) const override { return p.getDistanceFrom (centre) < 20.0f; }
-    void draw (Graphics& g) override    { flatKnob (g, here (centre), -138.0f + 276.0f * normalised (param)); }
+    void draw (Graphics& g) override
+    {
+        flatKnob (g, here (centre), -138.0f + 276.0f * normalised (param));
+        if (band >= 0) bandMark (g, here (centre), (es3::ResonanceBand) index (band), Colour (0xff233b45), juce::Colours::white.withAlpha (0.75f));      // gravado no meio do botao
+    }
 private:
     Point centre;
+    const int band = es3::P::bandOf (param);
 };
 
 class DiscRadio final : public DiscControl

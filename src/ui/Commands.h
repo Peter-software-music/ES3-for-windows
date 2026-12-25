@@ -44,6 +44,10 @@ public:
     void showFolder (const juce::File&);                         // no Explorador de Arquivos
     void about();
     void newVersion (const String& version);        // o aviso, com o botao que abre a pagina para baixar
+    void sendReport (const String& title, const String& report);          // abre o relato pronto no GitHub, para o usuario publicar
+    void copyReport (const String& title, const String& report);
+    static String reportAddress (const String& title, const String& report);
+    void openPage (const String& address);          // no navegador
     void toggleSideChain();                         // Nenhum / Entrada
     bool sideChainActive() const                    { return sideChainAvailable() && processor.sideChainWanted(); }
 
@@ -63,14 +67,13 @@ private:
     juce::PopupMenu soundbankMenu (const juce::StringArray& banks) const;
     bool sideChainAvailable() const;                // o host ligou a entrada auxiliar
     void explainSideChain();
-    void openPage (const char* address);
     void openPst (const juce::File&);
-    String basicList() const;                       // as formas basicas importadas, por sintetizador
     void summary (const PresetManager::ImportSummary&, const DigiwaveLibrary::ImportResult&, bool es2WavesAreNew);
 
     Services& services;
     ES3Processor& processor;
     std::unique_ptr<juce::FileChooser> chooser;
+    std::unique_ptr<juce::TemporaryFile> bridge;    // a pagina local que leva o navegador a um endereco longo
     juce::File lastFolder;
 };
 

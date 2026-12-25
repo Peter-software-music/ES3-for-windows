@@ -7,6 +7,7 @@
 #include <new>
 
 #include "PluginTestTools.h"
+#include "plugin/Machine.h"
 
 namespace P = es3::P;
 using Catch::Approx;
@@ -75,6 +76,24 @@ struct Host
     void on (int note, float v = 0.8f, int at = 0) { midi.addEvent (juce::MidiMessage::noteOn (1, note, v), at); }
     void off (int note, int at = 0)                { midi.addEvent (juce::MidiMessage::noteOff (1, note), at); }
 };
+}
+
+TEST_CASE ("O nome do computador em um relato: marca, linha e modelo, sem repetir nem usar textos de exemplo", "[plugin][relato]")
+{
+    using machine::describe;
+    CHECK (describe ({ "Dell Inc.", "Inspiron", "Inspiron 15 3520", "", "Dell Inc.", "0ABCDE" }) == "Dell Inc. Inspiron 15 3520");
+    CHECK (describe ({ "LENOVO", "IdeaPad 3 15IML05", "81WB", "IdeaPad 3 15IML05", "LENOVO", "LNVNB161216" }) == "LENOVO IdeaPad 3 15IML05 (81WB)");
+    CHECK (describe ({ "HP", "103C_5335KV HP Pavilion", "HP Pavilion Laptop 15-eg0xxx", "Type1ProductConfigId", "HP", "87CB" }) == "HP Pavilion Laptop 15-eg0xxx");
+    CHECK (describe ({ "ASUSTeK COMPUTER INC.", "VivoBook", "VivoBook_ASUSLaptop X512FA", "1.0", "", "" }) == "ASUSTeK COMPUTER INC. VivoBook_ASUSLaptop X512FA");
+    CHECK (describe ({ "Acer", "Aspire 5", "A515-54", "V1.10", "", "" }) == "Acer Aspire 5 A515-54");
+    CHECK (describe ({ "System manufacturer", "To be filled by O.E.M.", "System Product Name", "System Version", "ASUSTeK COMPUTER INC.", "PRIME B450M-GAMING/BR" }).endsWith ("ASUSTeK COMPUTER INC. PRIME B450M-GAMING/BR"));
+    CHECK (describe ({ "To Be Filled By O.E.M.", "Default string", "Default string", "Default string", "Default string", "Default string" }).isEmpty());
+    CHECK (describe ({}).isEmpty());
+    CHECK (machine::edition ("Core") == "Home");
+    CHECK (machine::edition ("Professional") == "Pro");
+    CHECK (machine::edition ("Outra") == "Outra");
+    CHECK (machine::system().isNotEmpty());
+    CHECK (machine::processor().contains ("GB"));
 }
 
 TEST_CASE ("O estado do plugin e salvo e restaurado", "[plugin][estado]")

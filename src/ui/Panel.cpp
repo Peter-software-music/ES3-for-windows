@@ -194,12 +194,15 @@ Panel::Panel (ES3Processor& p, ScaleRequest onScale) : Services (p), scaleReques
     addChildComponent (*advanced);
     addChildComponent (help);
     help.setBounds (getLocalBounds());
+    addChildComponent (report);
+    report.setBounds (getLocalBounds());
     header = std::make_unique<Header> (*this, [this] { setAdvancedVisible (! advancedVisible()); });
     addAndMakeVisible (*header);
     header->onExtra = [this] (Header::Button b)
     {
-        if (b == Header::Edit) editing = ! editing;
-        else settings->change ([] (Settings::Values& v) { v.panelsAwake = false; });
+        using Choice = ES3Processor::PanelChoice;
+        if (b == Header::Back) called = es3::Synth::Es3;
+        setPanelChoice (b == Header::Back ? Choice::Es3 : processor.uiState().panel == Choice::Editing ? Choice::Own : Choice::Editing);
         refreshNow();
     };
     addChildComponent (welcome);
@@ -208,13 +211,14 @@ Panel::Panel (ES3Processor& p, ScaleRequest onScale) : Services (p), scaleReques
     window.onOpenOrClose = [this] { arrange(); };
     stripChanged();
 
+    const bool newcomer = prefs.welcomed.isEmpty() && ! userfolder::presets().isDirectory();       // nenhum ES3 foi usado aqui antes
     processor.presets().installFactory();                        // se a pasta nao puder ser gravada, o menu usa os de dentro do programa
     processor.digiwaveLibrary().installNative();
     settingsSeen = settings->revision();
     presetsSeen = watcher->presetsRevision();
     wavesSeen = watcher->digiwavesRevision();
     foldersChanged();                                            // algo pode ter mudado enquanto a janela estava fechada
-    if (prefs.welcomed != Settings::installation()) { welcome.open(); arrange(); }
+    if (prefs.welcomed != Settings::installation()) { welcome.open (newcomer ? WelcomePage::View::Steps : WelcomePage::View::Changes); arrange(); }
     refreshNow();
     updates->look();
     startTimerHz (30);
@@ -298,6 +302,7 @@ void Panel::settingsChanged()
     header->redraw();
     advanced->redraw();
     help.redraw();
+    report.redraw();
     welcome.redraw();
     face.redraw();
     tipView.setVisible (false);
@@ -363,6 +368,7 @@ void Panel::setAdvancedVisible (bool b)
 {
     advanced->setVisible (b);
     help.setVisible (false);
+    report.setVisible (false);
     arrange();
     editor.reset();
     tipView.setVisible (false);
@@ -404,6 +410,16 @@ void Panel::showHelp (bool terms)
     arrange();
 }
 
+void Panel::showReport()
+{
+    editor.reset();
+    tipView.setVisible (false);
+    valueView.setVisible (false);
+    help.setVisible (false);
+    report.open();
+    arrange();
+}
+
 // So depois de fechadas as boas-vindas contam como vistas nesta instalacao.
 void Panel::leaveWelcome (WelcomePage::Next next)
 {
@@ -416,30 +432,33 @@ void Panel::leaveWelcome (WelcomePage::Next next)
 }
 
 // ==================================================================== paineis alternativos
-Header::Extra Panel::extra() const { return face.isVisible() ? Header::Extra::Shown : editing ? Header::Extra::Editing : Header::Extra::None; }
+Header::Extra Panel::extra() const { return face.isVisible() ? Header::Extra::Shown : hasFace ? Header::Extra::Editing : Header::Extra::None; }
 
+void Panel::setPanelChoice (ES3Processor::PanelChoice c)
+{
+    auto s = processor.uiState();
+    s.panel = c;
+    processor.setUiState (s);
+}
+
+// Um preset RX1, RXM, RXP, RXE ou RFM2 traz o painel dele. Sem acompanhar os presets, o painel so aparece quando chamado pelo
+// nome, e fica enquanto os presets forem do mesmo sintetizador.
 void Panel::chooseFace()
 {
-    const auto info = processor.presetInfo();
-    const auto origin = info.synth();
-    if (const auto now = info.location + "/" + info.name + "/" + info.origin; now != faceOf) { faceOf = now; editing = false; }
-    if (! prefs.panelsAwake) called = es3::Synth::Es3;
-    else if (prefs.followSynth) called = origin;
-    else if (called != es3::Synth::Es3 && called != origin)                     // sem acompanhar os presets, outro sintetizador encerra
-    {
-        called = es3::Synth::Es3;
-        settings->change ([] (Settings::Values& v) { v.panelsAwake = false; });
-    }
-    const bool available = called == origin && ! es3::familyControls (origin).empty() && processor.digiwaveLibrary().hasWavesOf (origin);
-    if (! available) editing = false;
-    face.show (available && ! editing ? origin : es3::Synth::Es3);
+    using Choice = ES3Processor::PanelChoice;
+    const auto origin = processor.presetInfo().synth();
+    const auto choice = processor.uiState().panel;
+    if (prefs.followSynth) called = origin;
+    else if (called != origin) called = es3::Synth::Es3;
+    hasFace = called == origin && choice != Choice::Es3 && ! es3::familyControls (origin).empty();
+    face.show (hasFace && choice == Choice::Own ? origin : es3::Synth::Es3);
     face.refresh();
 }
 
 // So consulta o estado das teclas, sem pedir o teclado para si: as notas e os atalhos do programa de musica continuam funcionando.
 void Panel::listen (double seconds)
 {
-    static const char* letters = "ESMPF123";
+    static const char* letters = "ERSXMPF123";                  // as que formam os nomes
     const bool here = keyDown != nullptr || (isShowing() && editor == nullptr && menusOpen == 0 && ! covered() && (isMouseOver (true) || hasKeyboardFocus (true)));
     if (typed.isNotEmpty() && seconds - typedAt > 2.0) typed = {};
     String now;
@@ -455,7 +474,7 @@ void Panel::listen (double seconds)
     typedAt = seconds;
 
     // teclas apertadas quase juntas chegam no mesmo passo do relogio: vale a ordem que continua um nome
-    auto name = [] (es3::Synth s) { return String (es3::synthInfo (s).name).removeCharacters (" "); };
+    auto name = [] (es3::Synth s) { return String (es3::synthInfo (s).name); };
     auto continues = [&] (const String& text)
     {
         for (int length = juce::jmin (4, text.length()); length > 0; --length)
@@ -470,23 +489,25 @@ void Panel::listen (double seconds)
         typed = (typed + now.substring (best, best + 1)).getLastCharacters (8);
         now = now.substring (0, best) + now.substring (best + 1);
         const auto origin = processor.presetInfo().synth();
-        if (typed.endsWith (name (es3::Synth::Es3))) { typed = {}; settings->change ([] (Settings::Values& v) { v.panelsAwake = false; }); }
-        else if (typed.endsWith (name (origin)) && ! es3::familyControls (origin).empty() && processor.digiwaveLibrary().hasWavesOf (origin))
-        {
-            typed = {};
-            editing = false;
-            settings->change ([] (Settings::Values& v) { v.panelsAwake = true; });
-            prefs = settings->get();
-            called = origin;
-        }
+        const bool home = typed.endsWith (name (es3::Synth::Es3));
+        if (! home && (es3::familyControls (origin).empty() || ! typed.endsWith (name (origin)))) continue;
+        typed = {};
+        called = home ? es3::Synth::Es3 : origin;
+        setPanelChoice (home ? ES3Processor::PanelChoice::Es3 : ES3Processor::PanelChoice::Own);
     }
-    if (settings->revision() != settingsSeen) settingsChanged();
 }
 
+// Uma versao pode sair com o ES3 aberto ha horas: a consulta se repete enquanto a janela existir.
 void Panel::announceUpdate()
 {
+    if (nextLook == 0.0) nextLook = clock + UpdateNotice::kEverySeconds;                  // a primeira foi feita ao abrir
+    if (clock >= nextLook) { nextLook = clock + UpdateNotice::kEverySeconds; updates->look(); }
     if (! updates->waiting() || covered() || menusOpen > 0 || editor != nullptr || juce::ModifierKeys::currentModifiers.isAnyMouseButtonDown()) return;
-    if (const auto version = updates->take(); version.isNotEmpty()) actions.newVersion (version);
+    if (const auto version = updates->take(); version.isNotEmpty())
+    {
+        actions.newVersion (version);
+        if (callAttention) callAttention();
+    }
 }
 
 // ==================================================================== janela de ajuda

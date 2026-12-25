@@ -2,7 +2,8 @@
 
 namespace
 {
-constexpr juce::int64 kHour = 60 * 60 * 1000, kDay = 24 * kHour;
+constexpr juce::int64 kMinute = 60 * 1000, kDay = 24 * 60 * kMinute;
+constexpr juce::int64 kBetweenQuestions = 30 * kMinute, kAfterFailure = 10 * kMinute;       // o GitHub aceita 60 perguntas por hora de cada endereco
 constexpr const char* kQuestion = "https://api.github.com/repos/Peter-software-music/ES3-for-windows/releases/latest";
 
 juce::int64 now() { return juce::Time::currentTimeMillis(); }
@@ -18,7 +19,7 @@ juce::String cleanVersion (const juce::String& tag)
 
 std::function<juce::String()>& UpdateNotice::source() { static std::function<juce::String()> f; return f; }
 
-UpdateNotice::UpdateNotice() : juce::Thread ("ES3 versao nova"), state (read()) {}
+UpdateNotice::UpdateNotice() : juce::Thread ("ES3 versao nova") { read(); }
 
 UpdateNotice::~UpdateNotice()
 {
@@ -42,10 +43,10 @@ void UpdateNotice::look()
 {
     if (! settings->get().updates || isThreadRunning()) return;
     const juce::ScopedLock l (lock);
-    state = read();                                          // outro programa com o ES3 pode ter perguntado hoje
+    read();
     ready.store (true, std::memory_order_release);
-    if (now() < nextTry || recent (state.checked, kDay)) return;
-    nextTry = now() + kHour;                                 // sem internet, tenta de novo mais tarde
+    if (now() < nextTry || recent (state.checked, kBetweenQuestions)) return;
+    nextTry = now() + kAfterFailure;                         // sem internet, tenta de novo mais tarde
     startThread (juce::Thread::Priority::low);
 }
 
@@ -56,6 +57,7 @@ void UpdateNotice::run()
     const juce::ScopedLock l (lock);
     state.latest = version;
     state.checked = now();
+    nextTry = 0;
     write();
     ready.store (true, std::memory_order_release);
 }
@@ -83,10 +85,12 @@ juce::String UpdateNotice::newer() const
 juce::String UpdateNotice::take()
 {
     if (! ready.exchange (false, std::memory_order_acq_rel) || ! settings->get().updates) return {};
-    const auto version = newer();
     const juce::ScopedLock l (lock);
-    if (version.isEmpty() || version == state.ignored || recent (state.shown, kDay)) return {};
+    read();
+    const auto version = newer();
+    if (version.isEmpty() || version == state.ignored || (version == state.told && recent (state.shown, kDay))) return {};
     state.shown = now();
+    state.told = version;
     write();
     return version;
 }
@@ -98,17 +102,15 @@ void UpdateNotice::ignore (const juce::String& version)
     write();
 }
 
-UpdateNotice::State UpdateNotice::read()
+void UpdateNotice::read()
 {
-    State s;
-    if (const auto xml = juce::parseXMLIfTagMatches (file(), "ES3Versao"))
-    {
-        s.checked = xml->getStringAttribute ("checked").getLargeIntValue();
-        s.shown = xml->getStringAttribute ("shown").getLargeIntValue();
-        s.latest = cleanVersion (xml->getStringAttribute ("latest"));
-        s.ignored = cleanVersion (xml->getStringAttribute ("ignored"));
-    }
-    return s;
+    const auto xml = juce::parseXMLIfTagMatches (file(), "ES3Versao");
+    if (xml == nullptr) return;                              // sem o arquivo, vale o que este programa sabe
+    state.checked = xml->getStringAttribute ("checked").getLargeIntValue();
+    state.shown = xml->getStringAttribute ("shown").getLargeIntValue();
+    state.latest = cleanVersion (xml->getStringAttribute ("latest"));
+    state.told = cleanVersion (xml->getStringAttribute ("told"));
+    state.ignored = cleanVersion (xml->getStringAttribute ("ignored"));
 }
 
 void UpdateNotice::write() const
@@ -117,6 +119,7 @@ void UpdateNotice::write() const
     xml.setAttribute ("checked", juce::String (state.checked));
     xml.setAttribute ("shown", juce::String (state.shown));
     xml.setAttribute ("latest", state.latest);
+    xml.setAttribute ("told", state.told);
     xml.setAttribute ("ignored", state.ignored);
     if (const auto f = file(); f.getParentDirectory().createDirectory().wasOk()) xml.writeTo (f);
 }

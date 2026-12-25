@@ -4,7 +4,8 @@
 // Os presets de fabrica vem dentro do programa e sao gravados uma vez nessa pasta, como arquivos comuns: podem ser
 // editados, renomeados, movidos e apagados, e nada volta sozinho. Se a pasta nao puder ser gravada, o menu usa os de dentro.
 //
-// Sao duas colecoes, cada uma com a sua pasta: os exemplos de cada recurso e os sons para musica pop e dance.
+// Eles vem em colecoes, cada uma com a sua pasta: "Factory presets 1" mostra cada recurso, "Factory presets 2" traz sons para musica pop e dance.
+// Uma versao nova do ES3 nunca muda a organizacao que o usuario deu a pasta: presets novos vem sempre em uma colecao nova, em outra pasta abaixo.
 //
 // Um "soundbank" e uma pasta de presets. Exportado, vira um unico arquivo .es3bank; importado, volta a ser uma pasta.
 #pragma once
@@ -55,8 +56,8 @@ public:
     void step (int direction);                // proximo / anterior, dando a volta no fim
     void reset();                             // som inicial
 
-    // Grava os presets de fabrica que ainda nao foram entregues a esta pasta. Os que o usuario apagou ou mudou de lugar nao
-    // voltam, a nao ser com restore = true, que tambem desfaz as alteracoes feitas neles.
+    // Grava as colecoes de fabrica que esta pasta ainda nao recebeu. Nas que ja recebeu, nenhuma pasta e nenhum arquivo aparece de novo: so
+    // muda o conteudo de um arquivo em que ninguem mexeu, quando esta versao corrigiu o som. Com restore = true, tudo volta a ser como veio.
     juce::Result installFactory (bool restore = false, int* written = nullptr);
 
     // ---- preset padrao: o som com que cada ES3 novo comeca. Fica na pasta do usuario, como os outros sons dele
@@ -95,7 +96,7 @@ private:
     void start();                                                          // preset padrao ou som inicial
     const es3::Preset* originalOf (const juce::String& location) const;
     void scanFactory (const juce::File&, const juce::String& path, Folder&);
-    int setOf (size_t factoryPreset) const                                 { return factoryPreset < firstOfSet[1] ? 0 : 1; }
+    int setOf (size_t factoryPreset) const;
     void startWith (es3::Preset, const juce::String& name, const juce::String& category, bool factory, const juce::String& location);
     void add (const ImportSource&, const ImportSource::Item&, const juce::String& folder, ImportSummary&);
     void addPresets (const juce::MemoryBlock&, const juce::String& what, const juce::String& folder, const juce::String& stem, bool isBank, ImportSummary&);
@@ -104,8 +105,8 @@ private:
     void scanBank (const juce::File&, const juce::String& path, Folder&);
     const std::vector<es3::Preset>& bankFile (const juce::File&);
     es3::Preset currentPreset (const juce::String& name, const juce::String& category) const;
-    juce::File factoryRecord() const;
     std::map<juce::String, juce::String> delivered() const;                // o que esta pasta ja recebeu: nome -> resumo do conteudo
+    int lastDelivered (const std::map<juce::String, juce::String>&) const; // a ultima colecao que esta pasta ja recebeu, ou -1
 
     ES3Processor& processor;
     std::vector<es3::Preset> factoryPresets;                               // as duas colecoes, uma depois da outra

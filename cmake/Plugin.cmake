@@ -45,6 +45,7 @@ target_sources(ES3 PRIVATE
     src/ui/Advanced.h
     src/ui/Background.cpp
     src/ui/Background.h
+    src/ui/Changes.cpp
     src/ui/Commands.cpp
     src/ui/Commands.h
     src/ui/Controls.cpp
@@ -69,6 +70,8 @@ target_sources(ES3 PRIVATE
     src/ui/Look.h
     src/ui/Panel.cpp
     src/ui/Panel.h
+    src/ui/Report.cpp
+    src/ui/Report.h
     src/ui/Strip.cpp
     src/ui/Strip.h
     src/ui/Theme.cpp
@@ -90,6 +93,8 @@ target_sources(ES3 PRIVATE
     src/plugin/DigiwaveLibrary.h
     src/plugin/ImportSource.cpp
     src/plugin/ImportSource.h
+    src/plugin/Machine.cpp
+    src/plugin/Machine.h
     src/plugin/PluginParameter.h
     src/plugin/PluginProcessor.cpp
     src/plugin/PluginProcessor.h

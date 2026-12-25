@@ -10,6 +10,7 @@
 #include "Header.h"
 #include "Help.h"
 #include "Look.h"
+#include "Report.h"
 #include "Strip.h"
 #include "VectorRouter.h"
 #include "Welcome.h"
@@ -60,6 +61,7 @@ public:
     juce::PopupMenu hostMenu (int param) override;
     void message (const String& title, const String& text) override;
     void showHelp (bool terms) override;
+    void showReport() override;
     void requestScale (float s) override      { if (scaleRequest) scaleRequest (juce::jlimit (0.5f, 4.0f, s)); }
     void stripChanged() override;
     Commands& commands() override             { return actions; }
@@ -72,6 +74,7 @@ public:
     float filterAngle() const                 { return discAngle; }
     AdvancedPage& advancedPage()              { return *advanced; }
     HelpPage& helpPage()                      { return help; }
+    ReportPage& reportPage()                  { return report; }
     WelcomePage& welcomePage()                { return welcome; }
     FacePanel& facePanel()                    { return face; }
     Header& topBar()                          { return *header; }
@@ -95,8 +98,9 @@ private:
     void leaveWelcome (WelcomePage::Next);
     void listen (double seconds);                               // nomes digitados no teclado do computador
     void chooseFace();
+    void setPanelChoice (ES3Processor::PanelChoice);
     Header::Extra extra() const;
-    bool covered() const                      { return window.isOpen() || welcome.isVisible() || (overlay != nullptr && overlay->isVisible()); }
+    bool covered() const                      { return window.isOpen() || welcome.isVisible() || report.isVisible() || (overlay != nullptr && overlay->isVisible()); }
     void updateTip (double seconds);
     const TipSource* tipSourceAt (Point) const;
     int tipKeyAt (Point) const;
@@ -124,6 +128,7 @@ private:
     DrawingCache drawings;                                      // letras e pecas: ficam na memoria enquanto houver um painel aberto
     juce::SharedResourcePointer<FolderWatcher> watcher;
     juce::SharedResourcePointer<UpdateNotice> updates;
+    double nextLook = 0.0;
     Look lookAndFeel;
     ScaleRequest scaleRequest;
     Commands actions { *this };
@@ -137,6 +142,7 @@ private:
     std::unique_ptr<Header> header;
     std::unique_ptr<AdvancedPage> advanced;
     HelpPage help { [this] { help.setVisible (false); arrange(); } };
+    ReportPage report { *this, [this] { report.setVisible (false); arrange(); } };
     WelcomePage welcome { *this, [this] (WelcomePage::Next next) { leaveWelcome (next); } };
     FacePanel face { *this };
     StripPlate strip;
@@ -163,10 +169,9 @@ private:
 
     String typed;                                               // as ultimas letras
     double typedAt = 0.0;
-    std::array<bool, 8> pressed {};
-    bool editing = false;                                       // o painel do ES3 no lugar do alternativo, para editar
-    es3::Synth called = es3::Synth::Es3;                        // o que foi chamado pelo nome
-    String faceOf;                                              // o preset para o qual a escolha foi feita
+    std::array<bool, 10> pressed {};
+    es3::Synth called = es3::Synth::Es3;                        // de quem e o painel, se o preset em uso for dele
+    bool hasFace = false;                                       // o preset em uso tem um painel proprio, a mostra ou nao
 };
 
 } // namespace ui

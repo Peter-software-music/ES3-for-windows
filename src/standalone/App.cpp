@@ -24,6 +24,20 @@ void renewIcon()
    #endif
 }
 
+// Com a janela atras das outras ou minimizada, o botao dela na barra de tarefas pisca ate alguem olhar.
+void callAttention (juce::Component& window)
+{
+   #if JUCE_WINDOWS
+    if (const auto handle = static_cast<HWND> (window.getWindowHandle()); handle != nullptr && GetForegroundWindow() != handle)
+    {
+        FLASHWINFO flash { sizeof (FLASHWINFO), handle, FLASHW_TRAY | FLASHW_TIMERNOFG, 0, 0 };
+        FlashWindowEx (&flash);
+    }
+   #else
+    juce::ignoreUnused (window);
+   #endif
+}
+
 // O instalador abre o ES3 so para isto: dados pelo processo dele, os mesmos avisos nao mudam a barra de tarefas (conferido no servidor de testes).
 constexpr const char* kRenewIcon = "--renovar-figura";
 
@@ -59,6 +73,7 @@ public:
         if (juce::Desktop::getInstance().getDisplays().displays.isEmpty()) { quit(); return; }
         host = std::make_unique<Host> (properties.getUserSettings());
         window = std::make_unique<Window> (*host);
+        window->editor().getPanel().callAttention = [this] { callAttention (*window); };
         window->setVisible (true);
 
         // cada usuario do computador tem as proprias figuras guardadas, e o pacote portatil nao tem instalador: a primeira abertura

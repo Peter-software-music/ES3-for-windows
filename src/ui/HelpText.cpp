@@ -124,6 +124,13 @@ HelpTopic filters()
      .control ("Cut", P::Flt2Cut)
      .control ("Res", P::Flt2Res)
      .control ("FM", P::Flt2Fm);
+    t.head ("Banda da ressonância", "Resonance band")
+     .text ("Clique em Res com o botão direito e abra Banda. Cada filtro tem a sua, e o desenho dela aparece no meio do botão.", "Right-click Res and open Band. Each filter has its own, and its drawing shows in the middle of the knob.")
+     .entry (say ("Automática", "Automatic"), "Um pico no corte. Só com o Cut no máximo, vira um shelf: toda a faixa de 8,5 a 20 kHz sobe por igual, até 24 dB. Perto do fim do curso surgem os erros digitais.",
+             "A peak at the cutoff. Only with Cut at maximum, it becomes a shelf: the whole 8.5 to 20 kHz range rises evenly, up to 24 dB. Near the end of its travel come the digital errors.")
+     .entry (say ("Pico largo", "Wide peak"), "Uma montanha larga em torno do corte, até 13 kHz.", "A wide hill around the cutoff, up to 13 kHz.")
+     .entry (say ("Pico estreito", "Narrow peak"), "Uma montanha estreita em torno do corte, até 13 kHz.", "A narrow hill around the cutoff, up to 13 kHz.")
+     .entry ("Shelf", "Tudo acima de 8 kHz sobe por igual, em qualquer posição do Cut.", "Everything above 8 kHz rises evenly, wherever Cut is.");
     t.head ("Correntes", "Chains")
      .text ("Os desenhos de corrente entre os botões movem dois controles de uma vez.", "The chain drawings between the knobs move two controls at once.")
      .control ("Cut 1 + Cut 2", tip::ChainCuts)
@@ -304,10 +311,14 @@ HelpTopic presets()
     t.head ("Presets do ES2", "ES2 presets")
      .text ("O ES3 abre arquivos .pst que você salvou no seu Mac e converte o som para o mais próximo que consegue. Ele avisa quando algo não tem equivalente e grava um relatório em Documentos > ES3. No Mac, eles costumam ficar em Música > Audio Music Apps > Plug-In Settings > ES2.",
             "ES3 opens .pst files you saved on your Mac and converts the sound as closely as it can. It tells you when something has no equivalent and writes a report in Documents > ES3. On the Mac they are usually in Music > Audio Music Apps > Plug-In Settings > ES2.");
-    t.head ("Presets do ES1, ES M, ES P, ES E e EFM1", "ES1, ES M, ES P, ES E and EFM1 presets")
-     .text ("Os .pst desses sintetizadores também abrem, do mesmo jeito. A porcentagem estima quanto do comportamento de cada um o ES3 reproduz. Ela vem da comparação dos controles, um a um, com a documentação pública, não de medidas do som original.",
-            "The .pst files of these synthesizers open the same way. The percentage estimates how much of the behaviour of each one ES3 reproduces. It comes from comparing the controls, one by one, with the public documentation, not from measurements of the original sound.");
-    for (auto s : { es3::Synth::Es1, es3::Synth::EsM, es3::Synth::EsP, es3::Synth::EsE, es3::Synth::Efm1 })
+    t.head ("Presets RX1, RXM, RXP, RXE e RFM2", "RX1, RXM, RXP, RXE and RFM2 presets")
+     .text ("Os .pst de outros cinco sintetizadores clássicos do Logic também abrem, do mesmo jeito. No ES3 eles têm nomes próprios: RX1, RXM (mono), RXP (poly), RXE (ensemble) e RFM2 (FM). Os osciladores são os do ES3, com as ondas escolhidas em Avançado.",
+            "The .pst files of five other classic Logic synthesizers open the same way. In ES3 they have names of their own: RX1, RXM (mono), RXP (poly), RXE (ensemble) and RFM2 (FM). The oscillators are ES3's, with the waves chosen in Advanced.")
+     .text ("Ao abrir um deles, a tela muda para um painel só com os controles daquele sintetizador. Edição avançada mostra o mesmo som no painel completo do ES3, e Voltar deixa o painel do ES3 até o próximo preset. Para a tela nunca mudar, desligue Avançado > Mudar UI ao trocar preset.",
+            "When you open one of them, the screen changes to a panel with only the controls of that synthesizer. Advanced edit shows the same sound on the full ES3 panel, and Back keeps the ES3 panel until the next preset. To never change the screen, turn off Advanced > Change UI when the preset changes.")
+     .text ("A porcentagem estima quanto do comportamento de cada um o ES3 reproduz. Ela vem da comparação dos controles, um a um, com a documentação pública, não de medidas do som original.",
+            "The percentage estimates how much of the behaviour of each one ES3 reproduces. It comes from comparing the controls, one by one, with the public documentation, not from measurements of the original sound.");
+    for (auto s : { es3::Synth::Rx1, es3::Synth::RxM, es3::Synth::RxP, es3::Synth::RxE, es3::Synth::Rfm2 })
         t.t.items.push_back ({ HelpItem::Entry, es3::synthInfo (s).name, String (es3::familyLikeness (s)) + say ("% de semelhança estimada.", "% estimated similarity.") });
     return t.t;
 }
@@ -325,8 +336,8 @@ HelpTopic digiwaves()
              "WAV or AIFF with a single cycle of the wave. Drag the files, the folder or the ZIP onto the window, or use Advanced > Presets and Digiwaves.")
      .entry ("Ondas do ES2", "ES2 waves", "Se você gerou os arquivos das Digiwaves do seu ES2, o ES3 as reconhece pelos nomes. Elas passam a ser as Digiwaves padrão, e os presets .pst usam a onda certa.",
              "If you generated the files of your ES2 Digiwaves, ES3 recognises them by name. They become the default Digiwaves, and .pst presets use the right wave.")
-     .entry ("Ondas básicas", "Basic waves", "Arquivos chamados sine, triangle, saw, square ou pulse não entram na lista: eles tomam o lugar das ondas básicas do próprio ES3. Em uma pasta com o nome ES1, ES M, ES P, ES E ou EFM1, valem para os presets daquele sintetizador. Quais tocam se escolhe em Avançado > Ondas dos osciladores.",
-             "Files called sine, triangle, saw, square or pulse do not go into the list: they take the place of ES3's own basic waves. In a folder called ES1, ES M, ES P, ES E or EFM1 they apply to the presets of that synthesizer. Which ones play is chosen in Advanced > Oscillator waves.");
+     .entry ("Ondas básicas", "Basic waves", "Arquivos chamados sine, triangle, saw, square ou pulse não entram na lista: eles tomam o lugar das ondas básicas do próprio ES3, em todos os presets. Para voltar às do ES3: Avançado > Ondas dos osciladores.",
+             "Files called sine, triangle, saw, square or pulse do not go into the list: they take the place of ES3's own basic waves, in every preset. To go back to the ES3 ones: Advanced > Oscillator waves.");
     t.head ("As ondas nativas", "The native waves")
      .text ("As 100 ondas do ES3 também são arquivos, em Documentos > ES3 > Digiwaves > Digiwaves do ES3. Edite ou troque um deles, mantendo o nome, e a onda muda em todos os presets que a usam. Mover, renomear ou apagar muda a lista. Para voltar ao começo: Restaurar as Digiwaves nativas, no menu das Digiwaves.",
             "The 100 ES3 waves are files too, in Documents > ES3 > Digiwaves > ES3 Digiwaves. Edit or replace one of them, keeping its name, and the wave changes in every preset that uses it. Moving, renaming or deleting changes the list. To start over: Restore the native Digiwaves, in the Digiwave menu.");
@@ -354,6 +365,7 @@ HelpTopic advanced()
      .control (say ("Vozes soando", "Voices sounding"), tip::Voices)
      .control (say ("Processador", "CPU"), tip::Load)
      .control (say ("Silenciar tudo", "All notes off"), tip::Panic)
+     .control (say ("Relatar um problema", "Report a problem"), tip::Report)
      .control (say ("Salvar como padrão", "Save as default"), tip::SaveDefaults);
     t.head ("Aparência", "Appearance")
      .control ("Skin", tip::Skin)
@@ -368,7 +380,8 @@ HelpTopic advanced()
     t.head ("Presets e Digiwaves", "Presets and Digiwaves")
      .control ("Presets", tip::Presets)
      .control ("Digiwaves", tip::Digiwaves)
-     .control (say ("Versão nova", "New version"), tip::Updates);
+     .control (say ("Versão nova", "New version"), tip::Updates)
+     .control (say ("Mudar UI", "Change UI"), tip::FollowPreset);
     return t.t;
 }
 
@@ -422,7 +435,9 @@ HelpTopic trouble()
      .entry ("Digiwave em âmbar", "Digiwave in amber", "A onda que o preset pede não está importada neste computador, e uma parecida toca no lugar.", "The wave the preset asks for is not imported on this computer, and a similar one plays instead.")
      .entry ("Um .pst soa diferente", "A .pst sounds different", "A conversão é aproximada. Importar as suas Digiwaves do ES2 resolve a maior parte dos casos.", "The conversion is approximate. Importing your ES2 Digiwaves solves most cases.")
      .entry ("O ES3 não aparece no programa de música", "ES3 does not show up in the music program", "Peça ao programa para procurar plugins VST3 de novo. O arquivo fica em Arquivos de Programas > Common Files > VST3.",
-             "Ask the program to scan for VST3 plugins again. The file is in Program Files > Common Files > VST3.");
+             "Ask the program to scan for VST3 plugins again. The file is in Program Files > Common Files > VST3.")
+     .entry ("Outro problema", "Another problem", "Use Relatar um problema, no menu de presets ou em Avançado. A página tem espaço para contar o que aconteceu e campos sobre o computador, que o ES3 preenche se você pedir. Enviar abre o GitHub com o texto pronto, para você publicar com a sua conta.",
+             "Use Report a problem, in the preset menu or in Advanced. The page has room to tell what happened and fields about the computer, which ES3 fills in if you ask. Send opens GitHub with the text ready for you to publish with your account.");
     return t.t;
 }
 
@@ -445,7 +460,7 @@ HelpTopic terms()
 
 std::vector<HelpTopic> helpTopics()
 {
-    return { start(), path(), oscillators(), filters(), envelopes(), lfos(), router(), vector(), output(), keyboard(), macros(), presets(), digiwaves(), advanced(), standalone(), recipes(), trouble(), terms() };
+    return { start(), path(), oscillators(), filters(), envelopes(), lfos(), router(), vector(), output(), keyboard(), macros(), presets(), digiwaves(), advanced(), standalone(), recipes(), trouble(), changes(), terms() };
 }
 
 } // namespace ui

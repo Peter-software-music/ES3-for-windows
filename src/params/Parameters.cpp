@@ -186,7 +186,7 @@ std::vector<ParamSpec> buildTable()
 
     // ---- avancado (nao aparece no painel principal)
     integer (Transpose, "transpose", "Transpose", Group::Advanced, -24, 24, 0, Unit::Semitones);
-    flt     (Aliasing,  "aliasing",  "Aliasing",  Group::Advanced, 0.0f, 1.0f, 0.5f, Unit::Percent);
+    flt     (Aliasing,  "aliasing",  "Aliasing",  Group::Advanced, 0.0f, 1.0f, 0.4f, Unit::Percent);
 
     // ---- router
     // Quatro ligacoes usuais ja vem montadas, como no comportamento descrito pelo manual para vibrato,
@@ -236,6 +236,10 @@ std::vector<ParamSpec> buildTable()
     const char* const layers[][2] = { { "triangle", "Triangle" }, { "saw", "Sawtooth" }, { "square", "Square" }, { "sub1", "Square -1 Oct" }, { "sub2", "Square -2 Oct" } };
     for (int l = 0; l < kNumLayers; ++l)
         flt (LayerTriangle + l, std::string ("osc1_layer_") + layers[l][0], std::string ("Osc 1 Layer ") + layers[l][1], Group::Oscillators, 0.0f, 1.0f, 0.0f, Unit::Percent, true);
+
+    // ---- 1.5.6
+    for (int f : { 0, 1 })
+        choice (Flt1Band + f, "flt" + std::to_string (f + 1) + "_band", "Filter " + std::to_string (f + 1) + " Resonance Band", Group::Filter, { "Auto", "Wide Peak", "Narrow Peak", "High Shelf" }, 0);
 
     return t;
 }
@@ -293,6 +297,8 @@ void Patch::useOldSound()
     (*this)[P::Volume] = -3.0f;
     (*this)[P::Character] = (float) SoundCharacter::Version153;
 }
+
+void Patch::useOldAliasing() { (*this)[P::Aliasing] = 0.5f; }
 
 void Patch::useOldMix()
 {
