@@ -122,10 +122,7 @@ void WelcomePage::paintBackdrop (Graphics& g)
 {
     const Pixels px (g);
     const auto& skin = look();
-    const Rect page (0, 0, kWidth, kHeight);
-    g.setGradientFill (juce::ColourGradient (metal (0xffc3cfd3), 0, 0, metal (0xff8ea5ad), 0, page.getBottom(), false));
-    g.fillRect (page);
-    brushed (g, page, darkSkin() ? 0.03f : 0.05f, 53);
+    pageMetal (g, Rect (0, 0, kWidth, kHeight), 53);
 
     // ---- o vidro, com as ondas do ES3 passando por tras do disco
     const bool steps = current == View::Steps;

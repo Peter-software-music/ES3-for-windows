@@ -57,5 +57,6 @@ private:
 // Riscos horizontais do metal escovado, um por linha de pixels.
 void brushed (Graphics&, Rect area, float strength, int seed);
 void stripMetal (Graphics&);                                 // a chapa da faixa de baixo
+void pageMetal (Graphics&, Rect area, int seed);             // a das paginas: Avancado, Ajuda, Relatar e boas-vindas
 
 } // namespace ui

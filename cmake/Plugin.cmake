@@ -62,6 +62,7 @@ target_sources(ES3 PRIVATE
     src/ui/Glyphs.cpp
     src/ui/Glyphs.h
     src/ui/Faces.cpp
+    src/ui/Modern.cpp
     src/ui/Faces.h
     src/ui/Header.cpp
     src/ui/Header.h

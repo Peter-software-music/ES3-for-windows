@@ -1,6 +1,7 @@
 #include "Controls.h"
 
 #include "Commands.h"
+#include "Modern.h"
 #include "dsp/Digiwaves.h"
 #include "presets/Randomise.h"
 
@@ -524,13 +525,14 @@ void NumberButton::draw (Graphics& g)
     const Pixels px (g);
     const float one = px.line (1.0f);
     const auto r = px (Rect (15, 20).withCentre (centre));
+    if (modernSkin()) { modern::key (g, r, 4.0f, on (param)); text (g, String (label), r.getCentre(), 10.0f, on (param) ? juce::Colours::white : look().off, Face::Title); return; }
     g.setColour (metal (0xffa9bac0));
     g.fillRoundedRectangle (r.translated (0.0f, one), 4.0f);
     g.setColour (metal (0xff43595f));
     g.fillRoundedRectangle (r, 4.0f);
     g.setGradientFill (juce::ColourGradient (metal (0xff64787f), 0, r.getY(), metal (0xff80929a), 0, r.getBottom(), false));
     g.fillRoundedRectangle (r.reduced (one), 3.2f);
-    text (g, String (label), r.getCentre(), 11.0f, on (param) ? Colour (0xff7bdc2c) : (darkSkin() ? Colour (0xff4c6879) : Colour (0xff3b4e57)), Face::VectorBold);
+    text (g, String (label), r.getCentre(), 11.0f, on (param) ? look().on : look().off, Face::VectorBold);
 }
 
 void EnvLetter::mouseDown (const juce::MouseEvent& e)
@@ -545,6 +547,7 @@ void EnvLetter::draw (Graphics& g)
     const Pixels px (g);
     const float one = px.line (1.0f);
     const auto r = px (Rect (13, 10).withCentre (centre));
+    if (modernSkin()) { modern::key (g, r, 2.6f, false); text (g, on (param) ? "R" : "D", r.getCentre(), 6.0f, look().value, Face::Heavy); return; }
     g.setColour (metal (0xfff4f8f9).withAlpha (0.8f));
     g.drawRoundedRectangle (r.reduced (0.5f * one).translated (one, one), 3.0f, one);
     g.setColour (metal (0xff7598a4));
@@ -555,6 +558,7 @@ void EnvLetter::draw (Graphics& g)
 void Brand::draw (Graphics& g)
 {
     const auto c = place::brand.getCentre();
+    if (modernSkin()) { text (g, "es3", c, 14.5f, over ? look().value : Colour (0xfff0f5f9), Face::Title); return; }
     if (over) text (g, "es3", c, 13.6f, darkSkin() ? Colour (0xff9be04a) : Colour (0xff4ea51c), Face::VectorBold);
     else      text (g, "es3", c, 13.6f, darkSkin() ? Colour (0xff6d8b9a) : Colour (0xff4b626c), Face::VectorBold);
 }
@@ -656,7 +660,7 @@ void PadControl::drawHandle (Graphics& g) const                              // 
     const float one = px.line (1.0f);
     const auto p = toPanel (value (paramX()), value (paramY()));
     const Point c (px.mid (p.x), px.mid (p.y));
-    g.setColour (darkSkin() ? Colour (0xff2c6577) : Colour (0xff3fa9c2));
+    g.setColour (darkSkin() ? Colour (0xff2c6577) : modernSkin() ? look().value : Colour (0xff3fa9c2));
     for (int i = 0; i < 4; ++i)                                              // cantos e meios de cada lado
         for (float d : { -4.0f, 0.0f, 4.0f })
         {

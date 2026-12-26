@@ -34,6 +34,7 @@ public:
 private:
     void moved() override { redraw(); }
     void render (Graphics&) override;
+    void channels (Graphics&);
 };
 
 class DiscControl : public ParamControl,
@@ -57,7 +58,7 @@ protected:
     void draw (Graphics& g) override
     {
         flatKnob (g, here (centre), -138.0f + 276.0f * normalised (param));
-        if (band >= 0) bandMark (g, here (centre), (es3::ResonanceBand) index (band), Colour (0xff233b45), juce::Colours::white.withAlpha (0.75f));      // gravado no meio do botao
+        if (band >= 0) bandMark (g, here (centre), (es3::ResonanceBand) index (band), modernSkin() ? Colour (0xffe6eef5) : Colour (0xff233b45), modernSkin() ? juce::Colours::black.withAlpha (0.8f) : juce::Colours::white.withAlpha (0.75f));      // gravado no meio do botao
     }
 private:
     Point centre;

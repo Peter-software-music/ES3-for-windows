@@ -7,7 +7,13 @@ namespace ui
 
 namespace
 {
-const Colour kModernText (0xffd6d6d8), kModernDim (0xff6a6a6e), kModernBox (0xff2b2b2d), kModernField (0xff1f1f21), kModernBlue (0xff6ea3ff);
+// A barra Moderna e neutra, como a janela do Logic atual; com a skin Moderna ela usa o grafite e o azul do painel.
+Colour pick (juce::uint32 neutral, juce::uint32 graphite) { return Colour (modernSkin() ? graphite : neutral); }
+const Colour kModernText (0xffd6d6d8), kModernDim (0xff6a6a6e);
+Colour modernBase()  { return pick (0xff2b2b2d, 0xff272d34); }          // caixas
+Colour modernOver()  { return pick (0xff3a3a3d, 0xff39424c); }          // com o mouse em cima
+Colour modernLit()   { return pick (0xff243c6e, 0xff1c5f86); }          // ligadas
+Colour modernGlint() { return pick (0xffc9dcff, 0xffffffff); }          // o texto das ligadas
 
 void triangle (Graphics& g, Point c, float size, float degrees, Colour colour)
 {
@@ -211,7 +217,7 @@ void Header::paintBackdrop (Graphics& g)
     const Rect bar (0, 0, (float) kWidth, (float) kHeader);
     if (now.modern)
     {
-        g.setGradientFill (juce::ColourGradient (Colour (0xff161617), 0, 0, Colour (0xff0c0c0d), 0, bar.getBottom(), false));
+        g.setGradientFill (juce::ColourGradient (pick (0xff161617, 0xff171b20), 0, 0, pick (0xff0c0c0d, 0xff0c0f12), 0, bar.getBottom(), false));
         g.fillRect (bar);
         g.setColour (juce::Colours::black);
         g.fillRect (bar.withTop (px (bar.getBottom() - 1.0f)));
@@ -219,7 +225,7 @@ void Header::paintBackdrop (Graphics& g)
     }
     g.setGradientFill (juce::ColourGradient (metal (0xff97a2a8), 0, 0, metal (0xff7f8b92), 0, bar.getBottom(), false));
     g.fillRect (bar);
-    brushed (g, bar, darkSkin() ? 0.03f : 0.05f, 31);
+    if (! modernSkin()) brushed (g, bar, darkSkin() ? 0.03f : 0.05f, 31);
     const float edge = px (bar.getBottom() - 2.0f);
     g.setColour (metal (0xffb4bec3));
     g.fillRect (Rect (0, edge - one, bar.getWidth(), one));
@@ -267,12 +273,12 @@ void Header::paintModern (Graphics& g)
     const Pixels px (g);
     const float one = px.line (1.0f);
     auto over = [this] (Button b) { return hover == (int) b; };
-    auto fill = [&] (Button b) { return over (b) ? Colour (0xff3a3a3d) : kModernBox; };
+    auto fill = [&] (Button b) { return over (b) ? modernOver() : modernBase(); };
 
     // ---- simbolo de ligar: azul quando o ES3 esta tocando
     {
         const auto c = areaOf (Bypass).getCentre();
-        const auto colour = now.bypassed ? Colour (0xff57575b) : kModernBlue;
+        const auto colour = now.bypassed ? Colour (0xff57575b) : pick (0xff6ea3ff, 0xff4cc2f8);
         juce::Path ring;
         ring.addCentredArc (c.x, c.y + 0.6f, 9.0f, 9.0f, 0.0f, juce::degreesToRadians (32.0f), juce::degreesToRadians (328.0f), true);
         if (! now.bypassed)
@@ -287,16 +293,16 @@ void Header::paintModern (Graphics& g)
 
     // ---- campo do preset
     const auto name = areaOf (Name);
-    modernBox (g, name, over (Name) || over (Menu) ? Colour (0xff2a2a2c) : kModernField, 7.0f);
+    modernBox (g, name, over (Name) || over (Menu) ? pick (0xff2a2a2c, 0xff232930) : pick (0xff1f1f21, 0xff1b2026), 7.0f);
     text (g, now.name, { name.getX() + 9.0f, name.getCentreY() }, 7.2f, kModernText, Face::Ui, Align::Left, 0.0f, name.getWidth() - 34.0f);
     triangle (g, areaOf (Menu).getCentre(), 3.2f, 0.0f, over (Name) || over (Menu) ? kModernText : Colour (0xff8a8a8e));
 
     // ---- setas, Compare, Copy e Paste
     auto pair = [&] (Button a, Button b)
     {
-        modernBox (g, areaOf (a).getUnion (areaOf (b)), kModernBox, 2.6f);
+        modernBox (g, areaOf (a).getUnion (areaOf (b)), modernBase(), 2.6f);
         for (auto side : { a, b })
-            if (over (side)) { g.setColour (Colour (0xff3a3a3d)); g.fillRoundedRectangle (px (areaOf (side)), 2.6f); }
+            if (over (side)) { g.setColour (modernOver()); g.fillRoundedRectangle (px (areaOf (side)), 2.6f); }
         g.setColour (Colour (0xff111112));
         g.fillRect (Rect (px (areaOf (b).getX() - 0.5f), px (areaOf (a).getY()), one, px (areaOf (a).getHeight())));
     };
@@ -305,14 +311,14 @@ void Header::paintModern (Graphics& g)
     triangle (g, areaOf (Next).getCentre(), 3.8f, -90.0f, kModernText);
 
     const auto compare = areaOf (Compare);
-    modernBox (g, compare, now.edited ? Colour (over (Compare) ? 0xff2f4c86 : 0xff243c6e) : fill (Compare), 2.6f, now.edited);
+    modernBox (g, compare, now.edited ? (over (Compare) ? modernLit().brighter (0.2f) : modernLit()) : fill (Compare), 2.6f, now.edited);
     if (now.comparing && ! now.edited)
     {
-        g.setColour (Colour (0xff4a74c4));
+        g.setColour (pick (0xff4a74c4, 0xff4cc2f8));
         g.drawRoundedRectangle (px (compare).reduced (0.5f * one), 2.6f, one);
     }
     auto caption = [&] (Button b, const String& s, Colour colour) { text (g, s, areaOf (b).getCentre(), 6.4f, colour, Face::Ui, Align::Centre, 0.0f, areaOf (b).getWidth() - 6.0f); };
-    caption (Compare, say ("Comparar", "Compare"), now.edited ? Colour (0xffc9dcff) : now.comparing ? Colour (0xff9dbcf5) : kModernDim);
+    caption (Compare, say ("Comparar", "Compare"), now.edited ? modernGlint() : now.comparing ? pick (0xff9dbcf5, 0xff9bdcfb) : kModernDim);
 
     pair (Copy, Paste);
     caption (Copy, say ("Copiar", "Copy"), kModernText);
@@ -320,8 +326,8 @@ void Header::paintModern (Graphics& g)
     pair (Undo, Redo);
     caption (Undo, say ("Desfazer", "Undo"), now.canUndo ? kModernText : kModernDim);
     caption (Redo, say ("Refazer", "Redo"), now.canRedo ? kModernText : kModernDim);
-    modernBox (g, areaOf (Advanced), now.advanced ? Colour (0xff243c6e) : fill (Advanced), 2.6f, now.advanced);
-    caption (Advanced, say ("Avançado", "Advanced"), now.advanced ? Colour (0xffc9dcff) : kModernText);
+    modernBox (g, areaOf (Advanced), now.advanced ? modernLit() : fill (Advanced), 2.6f, now.advanced);
+    caption (Advanced, say ("Avançado", "Advanced"), now.advanced ? modernGlint() : kModernText);
 
     if (! areaOf (Back).isEmpty())
     {
@@ -331,8 +337,8 @@ void Header::paintModern (Graphics& g)
     if (! areaOf (Edit).isEmpty())
     {
         const bool editing = now.extra == Extra::Editing;
-        modernBox (g, areaOf (Edit), editing ? Colour (0xff243c6e) : fill (Edit), 2.6f, editing);
-        caption (Edit, say ("Edição avançada", "Advanced edit"), editing ? Colour (0xffc9dcff) : kModernText);
+        modernBox (g, areaOf (Edit), editing ? modernLit() : fill (Edit), 2.6f, editing);
+        caption (Edit, say ("Edição avançada", "Advanced edit"), editing ? modernGlint() : kModernText);
     }
 
     // ---- lado direito

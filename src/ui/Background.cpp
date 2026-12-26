@@ -1,6 +1,7 @@
 #include "Background.h"
 
 #include "Layout.h"
+#include "Modern.h"
 
 namespace ui
 {
@@ -116,8 +117,17 @@ void brushed (Graphics& g, Rect area, float strength, int seed)
     g.setOpacity (1.0f);
 }
 
+void pageMetal (Graphics& g, Rect area, int seed)
+{
+    if (modernSkin()) { modern::page (g, area); return; }
+    g.setGradientFill (juce::ColourGradient (metal (0xffc3cfd3), 0, area.getY(), metal (0xff8ea5ad), 0, area.getBottom(), false));
+    g.fillRect (area);
+    brushed (g, area, darkSkin() ? 0.03f : 0.05f, seed);
+}
+
 void Background::render (Graphics& g)
 {
+    if (modernSkin()) { modern::panel (g); return; }
     const Pixels px (g);
     const auto& p = look();
     g.fillAll (m (0xff818e95));
@@ -587,6 +597,7 @@ void centreMark (Graphics& g, float slotX, const char* s, bool infinity)
 
 void stripMetal (Graphics& g)
 {
+    if (modernSkin()) { modern::strip (g); return; }
     vertical (g, { { 483, m (0xff88a5ab) }, { 495, m (0xff7c9ca4) }, { 514, m (0xff6d8b96) } });
     g.fillRect (Pixels (g) (Rect (0, 483, 700, 31)));
     brushed (g, Rect (0, 361, 700, 153), 0.060f, 37);

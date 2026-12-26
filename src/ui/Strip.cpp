@@ -1,6 +1,7 @@
 #include "Strip.h"
 
 #include "Layout.h"
+#include "Modern.h"
 
 namespace ui
 {
@@ -25,23 +26,25 @@ void StripPlate::render (Graphics& g)
 {
     stripMetal (g);
     const auto dark = ink (0xff10262f);
+    auto name = [&] (const String& s, Point c, Align a = Align::Centre) { if (modernSkin()) modern::name (g, s, c, a); else text (g, s, c, 7.0f, dark, Face::Label, a); };
     if (macros)
     {
-        text (g, "Controls", { 73.0f, kRow }, 7.6f, ink (0xff040c10), Face::Heavy, Align::Left);
+        if (modernSkin()) text (g, "CONTROLS", { 73.0f, kRow }, 6.2f, look().value, Face::Heavy, Align::Left);
+        else text (g, "Controls", { 73.0f, kRow }, 7.6f, ink (0xff040c10), Face::Heavy, Align::Left);
         for (int i = 0; i < (int) std::size (kMacroSpots); ++i)
         {
             const auto k = macroKnob (i);
             ringKnobBody (g, k);
             for (float degrees : { -135.0f, 0.0f, 135.0f }) ringTick (g, k.centre, degrees, k.radius + 1.4f, k.radius + 3.6f);
-            text (g, kMacroSpots[i].name, { k.centre.x - k.radius - 4.5f, kRow }, 7.0f, dark, Face::Label, Align::Right);
+            name (kMacroSpots[i].name, { k.centre.x - k.radius - 4.5f, kRow }, Align::Right);
         }
         return;
     }
-    text (g, "MIDI Controller", { 73.0f, 492.0f }, 7.0f, dark, Face::Label, Align::Left);
-    text (g, "Assignments", { 73.0f, 504.0f }, 7.0f, dark, Face::Label, Align::Left);
+    name ("MIDI Controller", { 73.0f, 492.0f }, Align::Left);
+    name ("Assignments", { 73.0f, 504.0f }, Align::Left);
     for (int i = 0; i < es3::kNumCtrlSlots; ++i)
     {
-        text (g, "Ctrl " + String::charToString ((juce::juce_wchar) ('A' + i)), { place::ctrl (i).getCentreX() - 5.0f, 492.0f }, 7.0f, dark, Face::Label);
+        name ("Ctrl " + String::charToString ((juce::juce_wchar) ('A' + i)), { place::ctrl (i).getCentreX() - 5.0f, 492.0f });
         menuArrow (g, place::ctrlArrow (i));
         lcd (g, place::ctrl (i));
     }
@@ -80,6 +83,7 @@ void StripButtons::draw (Graphics& g)
     {
         const auto r = px (area);
         const float corner = 2.2f;
+        if (modernSkin()) { modern::key (g, r, 2.6f, lit); text (g, String (caption).toUpperCase(), r.getCentre(), 5.4f, lit ? juce::Colours::white : modern::kSoft, Face::Small, Align::Centre, 0.0f, r.getWidth() - 3.0f); return; }
         g.setColour (metal (0xffe6eef0).withAlpha (0.55f));                              // luz na borda de baixo
         g.drawRoundedRectangle (r.reduced (0.5f * one).translated (0.0f, one), corner, one);
         if (lit)

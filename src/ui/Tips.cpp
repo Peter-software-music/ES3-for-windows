@@ -287,8 +287,8 @@ void TipView::paint (Graphics& g)
 {
     notePlate (g, getLocalBounds().toFloat().withTrimmedRight (3.0f).withTrimmedBottom (4.0f));
     const float room = current.isNotEmpty() ? juce::jmin (80.0f, textWidth (current, 6.4f, Face::Ui)) : 0.0f;
-    text (g, content.title, { 8.0f, 10.5f }, 6.8f, Colour (0xff9be04a), Face::UiBold, Align::Left, 0.0f, kTextWidth - room - 8.0f);
-    if (room > 0.0f) text (g, current, { 8.0f + kTextWidth, 10.5f }, 6.4f, Colour (0xffe2e33c), Face::Ui, Align::Right, 0.0f, 80.0f);
+    text (g, content.title, { 8.0f, 10.5f }, 6.8f, look().accent, Face::UiBold, Align::Left, 0.0f, kTextWidth - room - 8.0f);
+    if (room > 0.0f) text (g, current, { 8.0f + kTextWidth, 10.5f }, 6.4f, look().lcdText, Face::Ui, Align::Right, 0.0f, 80.0f);
     paragraph (g, content.body, { 8.0f, 19.0f, kTextWidth, 0 }, 6.2f, 11.6f, Colour (0xffd5e4ea), Face::Ui);
 }
 

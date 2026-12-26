@@ -12,7 +12,7 @@ constexpr float kFirstRow = 168.0f, kRowStep = 23.0f, kBoxLeft = 196.0f, kBoxWid
 constexpr int kMostKeyboards = 11;
 
 String samples (int n, double rate) { return String (n) + say (" amostras  (", " samples  (") + String (1000.0 * n / juce::jmax (1.0, rate), 1) + " ms)"; }
-Colour warning() { return darkSkin() ? Colour (0xffffa63d) : Colour (0xffa33a00); }
+Colour warning() { return nightSkin() ? Colour (0xffffa63d) : Colour (0xffa33a00); }
 }
 
 AudioPage::AudioPage (Services& s, juce::AudioDeviceManager& m, std::function<void()> saved) : services (s), manager (m), onSaved (std::move (saved))

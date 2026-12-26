@@ -194,7 +194,7 @@ void Dialog::paint (Graphics& g)
     {
         lcd (g, editor->getBounds().toFloat());
         if (warning.isNotEmpty())
-            text (g, warning, { plate.getX() + kMargin, editor->getBottom() + 8.0f }, 6.0f, darkSkin() ? Colour (0xffffa63d) : Colour (0xffa33a00), Face::UiBold, Align::Left, 0.0f, plate.getWidth() - 2 * kMargin);
+            text (g, warning, { plate.getX() + kMargin, editor->getBottom() + 8.0f }, 6.0f, nightSkin() ? Colour (0xffffa63d) : Colour (0xffa33a00), Face::UiBold, Align::Left, 0.0f, plate.getWidth() - 2 * kMargin);
     }
     for (int i = 0; i < (int) choices.size(); ++i) bevelButton (g, buttonArea (i), choices[(size_t) i].caption, i == hover);
 }

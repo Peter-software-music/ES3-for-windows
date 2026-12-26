@@ -8,7 +8,7 @@ using juce::PopupMenu;
 
 void Look::update (bool modernMenus)
 {
-    modern = modernMenus;
+    modern = modernMenus && ! modernSkin();
     if (modern)                                      // menus pretos, faixa clara, como no Logic atual
     {
         paper = Colour (0xf4101011); ink = Colour (0xfff2f2f2); faint = Colour (0xff77777a); line = Colour (0xff3a3a3d); frame = Colour (0xff4a4a4e);
@@ -19,6 +19,11 @@ void Look::update (bool modernMenus)
         paper = Colour (0xff101d26); ink = Colour (0xffd3e0e6); faint = Colour (0xff64808f); line = Colour (0xff2b4452); frame = Colour (0xff4c6c7d);
         barTop = Colour (0xff9be04a); barLow = Colour (0xff62ae20); barInk = Colour (0xff0b1604);
     }
+    else if (modernSkin())
+    {
+        paper = Colour (0xff1a1e24); ink = Colour (0xffdfe7ee); faint = Colour (0xff6b7884); line = Colour (0xff343c46); frame = Colour (0xff4b5764);
+        barTop = Colour (0xff2679a8); barLow = Colour (0xff18506f); barInk = juce::Colours::white;
+    }
     else
     {
         paper = Colour (0xffeef2f3); ink = Colour (0xff12242c); faint = Colour (0xff93a3aa); line = Colour (0xffbccace); frame = Colour (0xff4b6671);
@@ -28,7 +33,7 @@ void Look::update (bool modernMenus)
     setDefaultSansSerifTypeface (font (Face::Ui, 8.0f).getTypefacePtr());
     setColour (juce::TextEditor::backgroundColourId, col::lcdBack());
     setColour (juce::TextEditor::textColourId, col::lcdText());
-    setColour (juce::TextEditor::highlightColourId, Colour (0xff2c5a4a));
+    setColour (juce::TextEditor::highlightColourId, modernSkin() ? Colour (0xff1c5f86) : Colour (0xff2c5a4a));
     setColour (juce::TextEditor::highlightedTextColourId, juce::Colours::white);
     setColour (juce::TextEditor::outlineColourId, metal (0xff36525e));
     setColour (juce::TextEditor::focusedOutlineColourId, look().value);
@@ -46,7 +51,7 @@ void Look::drawPopupMenuBackgroundWithOptions (Graphics& g, int w, int h, const 
 {
     const Pixels px (g);
     g.fillAll (paper);
-    if (! modern && ! darkSkin()) brushed (g, w, h);
+    if (! modern && ! nightSkin()) brushed (g, w, h);
     g.setColour (frame);
     g.drawRect (Rect (0, 0, (float) w, (float) h), px.line (1.0f));
 }
@@ -135,7 +140,7 @@ void Look::drawCornerResizer (Graphics& g, int w, int h, bool over, bool draggin
     {
         g.setColour (metal (0xff24414b).withAlpha (0.9f * strength));
         g.drawLine ((float) w - size * k, (float) h - one, (float) w - one, (float) h - size * k, one);
-        g.setColour (juce::Colours::white.withAlpha ((darkSkin() ? 0.35f : 0.6f) * strength));
+        g.setColour (juce::Colours::white.withAlpha ((nightSkin() ? 0.35f : 0.6f) * strength));
         g.drawLine ((float) w - size * k + 1.2f, (float) h - one, (float) w - one, (float) h - size * k + 1.2f, one);
     }
 }

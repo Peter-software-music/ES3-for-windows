@@ -40,6 +40,7 @@ struct Palette
 
     // valores
     Colour value, valueLight;       // arcos e trilhos
+    Colour accent;                  // titulos das janelas e das dicas
     Colour track;                   // parte do anel que sobra
 
     // visores e botoes com uma letra acesa

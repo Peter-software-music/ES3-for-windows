@@ -175,10 +175,7 @@ bool HelpPage::keyPressed (const juce::KeyPress& k)
 
 void HelpPage::paintBackdrop (Graphics& g)
 {
-    const Rect page (0, kHeader, kWidth, kHeight - kHeader);
-    g.setGradientFill (juce::ColourGradient (metal (0xffc3cfd3), 0, page.getY(), metal (0xff8ea5ad), 0, page.getBottom(), false));
-    g.fillRect (Rect (0, 0, kWidth, kHeight));
-    brushed (g, page, darkSkin() ? 0.03f : 0.05f, 47);
+    pageMetal (g, Rect (0, kHeader, kWidth, kHeight - kHeader), 47);
     card (g, kList, say ("Ajuda", "Help"));
     card (g, kCard, {});
 }

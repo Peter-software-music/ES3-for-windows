@@ -33,8 +33,8 @@ void Panel::ValueView::paint (Graphics& g)
     float y = r.getY() + 2.5f + 0.5f * kValueRow;
     for (const auto& reading : shown)
     {
-        text (g, reading.name, { r.getX() + 8.0f, y }, kValueCap, Colour (0xff9be04a), Face::UiBold, Align::Left);
-        text (g, reading.value, { r.getRight() - 8.0f, y }, kValueCap, Colour (0xffe2e33c), Face::Ui, Align::Right);
+        text (g, reading.name, { r.getX() + 8.0f, y }, kValueCap, look().accent, Face::UiBold, Align::Left);
+        text (g, reading.value, { r.getRight() - 8.0f, y }, kValueCap, look().lcdText, Face::Ui, Align::Right);
         y += kValueRow;
     }
 }
@@ -47,9 +47,9 @@ void Panel::DropHint::paint (Graphics& g)
     outline.addRoundedRectangle (r, 10.0f);
     const float dashes[] { 9.0f, 6.0f };
     juce::PathStrokeType (2.0f).createDashedStroke (dashed, outline, dashes, 2);
-    g.setColour (Colour (0xff9be04a));
+    g.setColour (look().accent);
     g.fillPath (dashed);
-    text (g, say ("Solte aqui", "Drop here"), r.getCentre().translated (0.0f, -12.0f), 15.0f, Colour (0xff9be04a), Face::UiBold);
+    text (g, say ("Solte aqui", "Drop here"), r.getCentre().translated (0.0f, -12.0f), 15.0f, look().accent, Face::UiBold);
     text (g, say ("presets, soundbanks e Digiwaves, em arquivos, pastas ou ZIP", "presets, soundbanks and Digiwaves, as files, folders or ZIP"), r.getCentre().translated (0.0f, 12.0f), 7.4f, juce::Colours::white, Face::Ui);
 }
 

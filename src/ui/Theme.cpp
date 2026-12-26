@@ -5,6 +5,7 @@
 
 #include "ES3Assets.h"
 #include "Glyphs.h"
+#include "Modern.h"
 
 namespace ui
 {
@@ -38,7 +39,7 @@ Palette classicPalette()
     p.value = Colour (0xffee9238);     p.valueLight = Colour (0xfffbd3a2);
     p.track = Colour (0xff1f4d5a);
     p.lcdBack = Colour (0xff050d0a);   p.lcdText = Colour (0xffe2e33c);          // na skin escura, os visores sao os mesmos
-    p.on = Colour (0xff7bdc2c);        p.off = Colour (0xff3b4e57);
+    p.on = Colour (0xff7bdc2c);        p.off = Colour (0xff3b4e57);     p.accent = Colour (0xff9be04a);
     return p;
 }
 
@@ -63,7 +64,7 @@ Palette darkPalette()
     p.value = Colour (0xff86d036);     p.valueLight = Colour (0xffd5f5a8);
     p.track = Colour (0xff35596a);
     p.lcdBack = Colour (0xff050d0a);   p.lcdText = Colour (0xffe2e33c);
-    p.on = Colour (0xff7bdc2c);        p.off = Colour (0xff4c6879);
+    p.on = Colour (0xff7bdc2c);        p.off = Colour (0xff4c6879);     p.accent = Colour (0xff9be04a);
     return p;
 }
 
@@ -88,7 +89,7 @@ Palette modernPalette()
     p.value = Colour (0xff4cc2f8);     p.valueLight = Colour (0xffc9edff);
     p.track = Colour (0xff29323c);
     p.lcdBack = Colour (0xff05080b);   p.lcdText = Colour (0xff8fdcff);
-    p.on = Colour (0xffff7a45);        p.off = Colour (0xff596673);
+    p.on = Colour (0xffff7a45);        p.off = Colour (0xff596673);     p.accent = Colour (0xff6fd3ff);
     return p;
 }
 
@@ -544,6 +545,7 @@ void sphere (Graphics& g, Point c, float r) { sprite (g, Part::Sphere, c, r, 0.4
 
 void sliderThumb (Graphics& g, Point c, float r, bool split)
 {
+    if (modernSkin()) { if (std::fabs (r - 6.0f) < 0.1f) modern::fader (g, c, split); else modern::handle (g, c, r); return; }        // 6: os trilhos verticais
     sphere (g, c, r);
     if (! split) return;
     const Pixels px (g);                                    // o risco que separa as duas metades do Attack: valor em cima, luz embaixo
@@ -556,6 +558,7 @@ void sliderThumb (Graphics& g, Point c, float r, bool split)
 
 void radio (Graphics& g, Point c, bool on)
 {
+    if (modernSkin()) { modern::lamp (g, c, on); return; }
     sprite (g, on ? Part::LightOn : Part::LightOff, Pixels (g) (c), 3.9f, 1.8f, on ? lightOn : lightOff);
 }
 
@@ -563,6 +566,7 @@ void discLogo (Graphics& g, Point c, float r) { sprite (g, Part::Disc, c, r, 0.0
 
 void lcd (Graphics& g, Rect area)
 {
+    if (modernSkin()) { modern::lcd (g, area); return; }
     const Pixels px (g);
     const auto r = px (area);
     const float one = px.line (1.0f);
@@ -578,6 +582,7 @@ void lcd (Graphics& g, Rect area)
 
 void menuArrow (Graphics& g, Rect area)
 {
+    if (modernSkin()) { modern::menuArrow (g, area); return; }
     const Pixels px (g);
     const auto r = px (area);
     const float one = px.line (1.0f);
@@ -595,6 +600,7 @@ void menuArrow (Graphics& g, Rect area)
 // ==================================================================== botoes giratorios
 void ringTick (Graphics& g, Point c, float degrees, float from, float to)
 {
+    if (modernSkin()) { modern::tick (g, c, degrees, from, to); return; }
     const Pixels px (g);
     const auto m = px (c);
     const auto a = polar (m, from, degrees), b = polar (m, to, degrees);
@@ -607,10 +613,15 @@ void ringTick (Graphics& g, Point c, float degrees, float from, float to)
     g.drawLine ({ a - side, b - side }, one);
 }
 
-void ringKnobBody (Graphics& g, const RingKnob& k) { sprite (g, Part::RingBody, Pixels (g) (k.centre), k.radius, 7.5f, ringBody); }
+void ringKnobBody (Graphics& g, const RingKnob& k)
+{
+    if (modernSkin()) { modern::knobBody (g, k); return; }
+    sprite (g, Part::RingBody, Pixels (g) (k.centre), k.radius, 7.5f, ringBody);
+}
 
 void ringKnobValue (Graphics& g, const RingKnob& k, float degrees)
 {
+    if (modernSkin()) { modern::knobValue (g, k, degrees); return; }
     const Pixels px (g);
     const auto c = px (k.centre);
     const float r = k.radius;
@@ -634,6 +645,7 @@ void ringKnobValue (Graphics& g, const RingKnob& k, float degrees)
 
 void flatKnobSocket (Graphics& g, Point centre)
 {
+    if (modernSkin()) { modern::flatSocket (g, centre); return; }
     const Pixels px (g);
     const auto c = px (centre);
     const float one = px.line (1.0f), r = 22.8f;
@@ -650,6 +662,7 @@ void flatKnobSocket (Graphics& g, Point centre)
 
 void flatKnob (Graphics& g, Point centre, float degrees)
 {
+    if (modernSkin()) { modern::flatKnob (g, centre, degrees); return; }
     const Pixels px (g);
     const auto c = px (centre);
     const float w = px.line (2.4f);
@@ -694,6 +707,7 @@ void bandMark (Graphics& g, Point c, es3::ResonanceBand band, Colour ink, Colour
 
 void dialKnob (Graphics& g, Point centre, float degrees)
 {
+    if (modernSkin()) { modern::dialKnob (g, centre, degrees); return; }
     const Pixels px (g);
     const auto c = px (centre);
     constexpr float r = 17.4f;
@@ -738,6 +752,12 @@ void shutters (Graphics& g, Point centre, float radius, float notch, float close
 // ==================================================================== botoes retos e chapas
 void bevelButton (Graphics& g, Rect area, const String& caption, bool lit, bool enabled)
 {
+    if (modernSkin())
+    {
+        modern::key (g, area, 3.0f, lit, enabled);
+        text (g, caption, area.getCentre(), 6.0f, (lit ? juce::Colours::white : modern::kInk).withMultipliedAlpha (enabled ? 1.0f : 0.38f), Face::UiBold, Align::Centre, 0.0f, area.getWidth() - 6.0f);
+        return;
+    }
     const Pixels px (g);
     const auto r = px (area);
     const float one = px.line (1.0f), corner = 2.8f;
@@ -764,7 +784,7 @@ void bevelButton (Graphics& g, Rect area, const String& caption, bool lit, bool 
 void popupBox (Graphics& g, Rect r, const String& value, bool lit, bool enabled)
 {
     bevelButton (g, r, {}, lit, enabled);
-    const auto colour = (lit ? Colour (0xff10181c) : ink (0xff0f171b)).withMultipliedAlpha (enabled ? 1.0f : 0.38f);
+    const auto colour = (! lit ? ink (0xff0f171b) : modernSkin() ? juce::Colours::white : Colour (0xff10181c)).withMultipliedAlpha (enabled ? 1.0f : 0.38f);
     text (g, value, { r.getX() + 7.0f, r.getCentreY() }, 6.0f, colour, Face::UiBold, Align::Left, 0.0f, r.getWidth() - 22.0f);
     for (float side : { -1.0f, 1.0f })
     {
@@ -780,7 +800,7 @@ void windowPlate (Graphics& g, Rect area, const String& title)
 {
     const Pixels px (g);
     const float one = px.line (1.0f);
-    g.fillAll (juce::Colours::black.withAlpha (darkSkin() ? 0.55f : 0.42f));
+    g.fillAll (juce::Colours::black.withAlpha (nightSkin() ? 0.55f : 0.42f));
     raisedPlate (g, area, 7.0f);
 
     // a tarja tem a cor dos mostradores
@@ -789,17 +809,19 @@ void windowPlate (Graphics& g, Rect area, const String& title)
         Graphics::ScopedSaveState state (g);
         juce::Path shape;
         shape.addRoundedRectangle (r.getX(), r.getY(), r.getWidth(), kTitleStrip, 5.0f, 5.0f, true, true, false, false);
-        g.setGradientFill (ColourGradient (Colour (0xff021b27), 0, r.getY(), Colour (0xff043044), 0, r.getY() + kTitleStrip, false));
+        g.setGradientFill (modernSkin() ? ColourGradient (Colour (0xff12161b), 0, r.getY(), Colour (0xff1a1f25), 0, r.getY() + kTitleStrip, false)
+                                        : ColourGradient (Colour (0xff021b27), 0, r.getY(), Colour (0xff043044), 0, r.getY() + kTitleStrip, false));
         g.fillPath (shape);
-        g.setColour (Colour (0xff1c7f9a));
+        g.setColour (modernSkin() ? look().value.withAlpha (0.6f) : Colour (0xff1c7f9a));
         g.fillRect (px (Rect (r.getX(), r.getY() + kTitleStrip - one, r.getWidth(), one)));
     }
     discLogo (g, { r.getX() + 15.0f, r.getY() + 0.5f * kTitleStrip }, 7.5f);
-    text (g, title, { r.getX() + 29.0f, r.getY() + 0.5f * kTitleStrip }, 7.8f, Colour (0xff9be04a), Face::UiBold, Align::Left, 0.0f, r.getWidth() - 40.0f);
+    text (g, title, { r.getX() + 29.0f, r.getY() + 0.5f * kTitleStrip }, 7.8f, look().accent, Face::UiBold, Align::Left, 0.0f, r.getWidth() - 40.0f);
 }
 
 void raisedPlate (Graphics& g, Rect area, float corner)
 {
+    if (modernSkin()) { modern::raised (g, area, corner); return; }
     const Pixels px (g);
     const auto r = px (area);
     const float one = px.line (1.0f);
@@ -820,6 +842,7 @@ void raisedPlate (Graphics& g, Rect area, float corner)
 
 void card (Graphics& g, Rect r, const String& title)
 {
+    if (modernSkin()) { modern::card (g, r, title); return; }
     const Pixels px (g);
     const auto area = px (r);
     const float one = px.line (1.0f);
@@ -839,9 +862,10 @@ void notePlate (Graphics& g, Rect r)
     const float one = Pixels (g).line (1.0f);
     g.setColour (juce::Colours::black.withAlpha (0.22f));
     g.fillRoundedRectangle (r.translated (1.6f, 2.4f), 4.0f);
-    g.setColour (Colour (0xff2f93ab));
+    g.setColour (modernSkin() ? Colour (0xff4b5764) : Colour (0xff2f93ab));
     g.fillRoundedRectangle (r, 4.0f);
-    g.setGradientFill (ColourGradient (Colour (0xff06303f), 0, r.getY(), Colour (0xff021924), 0, r.getBottom(), false));
+    g.setGradientFill (modernSkin() ? ColourGradient (Colour (0xff1d2228), 0, r.getY(), Colour (0xff101317), 0, r.getBottom(), false)
+                                    : ColourGradient (Colour (0xff06303f), 0, r.getY(), Colour (0xff021924), 0, r.getBottom(), false));
     g.fillRoundedRectangle (r.reduced (one), 3.4f);
 }
 

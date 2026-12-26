@@ -175,11 +175,8 @@ bool ReportPage::keyPressed (const juce::KeyPress& k)
 
 void ReportPage::paintBackdrop (Graphics& g)
 {
-    const Rect page (0, kHeader, kWidth, kHeight - kHeader);
     const auto strong = ink (0xff10262f), soft = ink (0xff24404b), faint = ink (0xff3c5661);
-    g.setGradientFill (juce::ColourGradient (metal (0xffc3cfd3), 0, page.getY(), metal (0xff8ea5ad), 0, page.getBottom(), false));
-    g.fillRect (Rect (0, 0, kWidth, kHeight));
-    brushed (g, page, darkSkin() ? 0.03f : 0.05f, 47);
+    pageMetal (g, Rect (0, kHeader, kWidth, kHeight - kHeader), 47);
     card (g, kComputer, say ("Relatar um problema", "Report a problem"));
     card (g, kStory, say ("O que aconteceu", "What happened"));
 
@@ -203,7 +200,7 @@ void ReportPage::paintOverChildren (Graphics& g)
 {
     const String captions[] { say ("Ler os dados deste computador", "Read the details of this computer"), say ("Enviar", "Send"), say ("Copiar o texto", "Copy the text"), say ("Fechar", "Close") };
     for (int i = 0; i < kButtons; ++i) bevelButton (g, kButtonAreas[i], captions[i], i == Send || i == hover);
-    if (incomplete) ui::text (g, say ("Escreva o que aconteceu.", "Write what happened."), { areaOf (Story).getRight(), areaOf (Story).getY() - 8.0f }, kNameCap, darkSkin() ? Colour (0xffffa63d) : Colour (0xffa33a00), Face::UiBold, Align::Right);
+    if (incomplete) ui::text (g, say ("Escreva o que aconteceu.", "Write what happened."), { areaOf (Story).getRight(), areaOf (Story).getY() - 8.0f }, kNameCap, nightSkin() ? Colour (0xffffa63d) : Colour (0xffa33a00), Face::UiBold, Align::Right);
 }
 
 } // namespace ui

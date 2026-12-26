@@ -261,10 +261,7 @@ void AdvancedPage::drawBackdrop (Graphics& g)
 {
     const Pixels px (g);
     const float one = px.line (1.0f);
-    const Rect page (0, kHeader, kWidth, kHeight - kHeader);
-    g.setGradientFill (juce::ColourGradient (metal (0xffc3cfd3), 0, page.getY(), metal (0xff8ea5ad), 0, page.getBottom(), false));
-    g.fillRect (Rect (0, 0, kWidth, kHeight));
-    brushed (g, page, darkSkin() ? 0.03f : 0.05f, 47);
+    pageMetal (g, Rect (0, kHeader, kWidth, kHeight - kHeader), 47);
 
     // ---- som
     card (g, kSound, say ("Som", "Sound"));
@@ -275,7 +272,7 @@ void AdvancedPage::drawBackdrop (Graphics& g)
     g.setColour (metal (0xfff4f8f9).withAlpha (0.8f)); g.fillRoundedRectangle (groove.translated (0.0f, one), 9);
     g.setColour (metal (0xff6d8892)); g.fillRoundedRectangle (groove, 9);
     g.setColour (metal (0xff9db2b9)); g.fillRoundedRectangle (groove.reduced (one), 9);
-    g.setColour (darkSkin() ? look().glassRim : Colour (0xff10222a));
+    g.setColour (darkSkin() ? look().glassRim : modernSkin() ? look().box : Colour (0xff10222a));
     g.fillRect (px (kGroove));
     for (int i = 0; i <= 10; ++i)
     {

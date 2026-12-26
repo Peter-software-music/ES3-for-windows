@@ -146,6 +146,13 @@ bool same (const juce::Image& a, const juce::Image& b, int fromRow = 0, int toRo
     return true;
 }
 
+float brightness (const juce::Image& i, Rect r)          // a media de uma area
+{
+    float sum = 0; int n = 0;
+    for (int y = (int) r.getY(); y < (int) r.getBottom(); y += 2) for (int x = (int) r.getX(); x < (int) r.getRight(); x += 2) { sum += i.getPixelAt (x, y).getBrightness(); ++n; }
+    return sum / (float) n;
+}
+
 struct MenuItem { int id = 0; juce::String text; bool enabled = true, ticked = false, submenu = false; int depth = 0; };
 void list (const juce::PopupMenu& m, std::vector<MenuItem>& into, int depth = 0)
 {
@@ -599,14 +606,14 @@ TEST_CASE ("Router e Vector: o campo apertado fica claro na hora e volta ao solt
     w.processor.setPatch (everythingVisible());
     std::function<void (int)> close;
     w.panel().onMenu = [&] (const juce::PopupMenu&, std::function<void (int)> chosen) { close = std::move (chosen); };          // o menu fica aberto ate close()
-    for (auto skin : { Settings::Skin::Classic, Settings::Skin::Dark })
+    for (auto skin : { Settings::Skin::Classic, Settings::Skin::Dark, Settings::Skin::Modern })
     {
         keep.settings->change ([skin] (Settings::Values& v) { v.skin = skin; });
         w.panel().refreshNow();
         const auto lit = ui::look().plateOn;
         auto check = [&] (bool router, Point corner, Point where, bool opensMenu)
         {
-            INFO ("campo em " << corner.x << ", " << corner.y << (skin == Settings::Skin::Dark ? ", na skin escura" : ""));
+            INFO ("campo em " << corner.x << ", " << corner.y << ", skin " << (int) skin);
             w.panel().setRouterPage (router);
             const auto before = w.picture();
             auto colour = [&] (const juce::Image& im) { return im.getPixelAt ((int) corner.x + 1, (int) corner.y + 1); };
@@ -927,6 +934,33 @@ TEST_CASE ("Nitidez: os trilhos do LFO e dos envelopes caem em pixels inteiros e
     }
 }
 
+TEST_CASE ("Nitidez: na skin Moderna, o risco branco dos controles deslizantes cai em pixels inteiros em qualquer tamanho", "[interface][nitidez]")
+{
+    const WithSettings keep;
+    keep.settings->change ([] (Settings::Values& v) { v.skin = Settings::Skin::Modern; });
+    Window w;
+    es3::Patch p;
+    w.processor.setPatch (p);
+    w.panel().refreshNow();
+    for (float scale : { 1.0f, 1.25f, 1.5f, 1.75f, 2.0f, 2.5f, 3.0f })
+    {
+        const auto image = w.panel().createComponentSnapshot ({ 0, 0, 700, 512 }, true, scale, juce::SoftwareImageType());  // 512: a altura da foto e exata em todas as escalas
+        for (float x : { place::lfo[0], place::env2[3], place::env3[3] })                                                   // os tres comecam no meio do trilho
+        {
+            INFO ("escala " << scale << ", trilho em x = " << x);
+            const int column = juce::roundToInt ((x + 3.0f) * scale), centre = juce::roundToInt (place::sliderCentre * scale);
+            auto light = [&] (int y) { return image.getPixelAt (column, y).getBrightness(); };
+            int first = centre, last = centre;
+            while (light (first - 1) > 0.5f) --first;
+            while (light (last + 1) > 0.5f) ++last;
+            CHECK (last - first + 1 == 2 * (int) std::max (1.0f, std::round (scale)));
+            for (int y = first; y <= last; ++y) CHECK (light (y) > 0.93f);
+            CHECK (light (first - 1) < 0.3f);
+            CHECK (light (last + 1) < 0.3f);
+        }
+    }
+}
+
 // ==================================================================== aparencia e idioma
 TEST_CASE ("Skin escura e barra moderna: cada uma muda so o que promete, e a classica volta identica", "[interface][skins]")
 {
@@ -943,12 +977,6 @@ TEST_CASE ("Skin escura e barra moderna: cada uma muda so o que promete, e a cla
 
     const auto darkModern = change ([] (Settings::Values& v) { v.skin = Settings::Skin::Dark; });
     CHECK_FALSE (same (modern, darkModern, 40));
-    auto brightness = [] (const juce::Image& i, Rect r)
-    {
-        float sum = 0; int n = 0;
-        for (int y = (int) r.getY(); y < (int) r.getBottom(); y += 2) for (int x = (int) r.getX(); x < (int) r.getRight(); x += 2) { sum += i.getPixelAt (x, y).getBrightness(); ++n; }
-        return sum / (float) n;
-    };
     const Rect metal { 250, 486, 200, 8 }, strip { 6, 278, 590, 82 }, dial { 205, 120, 10, 10 };
     CHECK (brightness (darkModern, metal) < 0.5f * brightness (modern, metal));       // as partes claras escurecem
     CHECK (brightness (darkModern, strip) > 2.0f * brightness (modern, strip));       // e as escuras clareiam
@@ -968,6 +996,53 @@ TEST_CASE ("Skin escura e barra moderna: cada uma muda so o que promete, e a cla
     };
     CHECK (green (classic) > 10);
     CHECK (green (dark) > 10);
+}
+
+TEST_CASE ("Skin Moderna: outro desenho com tudo no mesmo lugar, e a classica volta identica", "[interface][skins]")
+{
+    using Skin = Settings::Skin;
+    const WithSettings keep;
+    Window w;
+    auto patch = everythingVisible();
+    patch[P::Analog] = 1.0f; patch[P::SineLevel] = 0.0f; patch[P::Flt1Res] = 1.0f; patch[P::Flt2Res] = 0.0f;
+    w.processor.setPatch (patch);
+    w.processor.markAsLoaded();
+    auto wear = [&] (Skin s) { keep.settings->change ([s] (Settings::Values& v) { v.skin = s; }); return w.picture(); };
+    const auto classic = w.picture(), modern = wear (Skin::Modern);
+    for (auto [from, to] : { std::pair { 0, 40 }, { 45, 275 }, { 279, 359 }, { 364, 482 }, { 485, 514 } })
+    {
+        INFO ("linhas " << from << " a " << to);
+        CHECK_FALSE (same (classic, modern, from, to));
+        CHECK (brightness (modern, Rect::leftTopRightBottom (0, (float) from, 700, (float) to)) < 0.30f);                     // grafite: claras, so as letras e as luzes
+    }
+
+    // ---- o anel acende ate o valor, nas cores da skin
+    auto blue = [] (juce::Colour c) { return c.getBlue() > c.getRed() + 90 && c.getBlue() > 160; };
+    auto ring = [&] (const juce::Image& i, Point c, float radius, float degrees) { return blue (i.getPixelAt (juce::roundToInt (c.x + radius * std::sin (juce::degreesToRadians (degrees)) - 0.5f), juce::roundToInt (c.y - radius * std::cos (juce::degreesToRadians (degrees)) - 0.5f))); };
+    CHECK (ring (modern, place::analog, 18.8f, 90.0f));      CHECK_FALSE (ring (modern, place::sine, 18.8f, -90.0f));
+    CHECK (ring (modern, place::res1, 18.6f, 60.0f));        CHECK_FALSE (ring (modern, place::res2, 18.6f, -60.0f));
+    w.click (place::poly);
+    const auto lamps = w.picture();
+    auto at = [&] (float x) { return lamps.getPixelAt (juce::roundToInt (x - 0.5f), 57).getBrightness(); };
+    CHECK (at (place::poly.x) > 0.9f);
+    CHECK (std::fabs (at (place::poly.x - 5.5f) - at (place::poly.x - 6.5f)) < 0.08f);                                       // o brilho da luz nao e cortado pela borda do botao
+
+    // ---- as paginas acompanham
+    auto pages = [&]
+    {
+        std::vector<float> seen;
+        const Rect all (0, 40, 700, 474);
+        w.panel().setAdvancedVisible (true);   seen.push_back (brightness (w.picture(), all)); w.panel().setAdvancedVisible (false);
+        w.panel().showHelp (false);            seen.push_back (brightness (w.picture(), all)); w.panel().helpPage().keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+        w.panel().welcomePage().open (ui::WelcomePage::View::Steps);   seen.push_back (brightness (w.picture(), all)); w.panel().welcomePage().setVisible (false);
+        return seen;
+    };
+    for (float light : pages()) CHECK (light < 0.35f);
+    wear (Skin::Classic);
+    for (float light : pages()) CHECK (light > 0.45f);
+    w.processor.setPatch (patch);
+    w.processor.markAsLoaded();
+    CHECK (same (classic, w.picture()));
 }
 
 TEST_CASE ("Idioma: muda menus, janelas e ajustes, e nao muda o que esta escrito no painel", "[interface][idioma]")
@@ -1850,7 +1925,7 @@ TEST_CASE ("Abrir e fechar a interface enquanto o som toca", "[interface][estabi
         w.open();
         keep.settings->change ([&] (Settings::Values& v)
         {
-            v.skin = rng.nextBool() ? Settings::Skin::Dark : Settings::Skin::Classic;
+            v.skin = (Settings::Skin) rng.nextInt (3);
             v.topBar = rng.nextBool() ? Settings::TopBar::Modern : Settings::TopBar::Classic;
         });
         w.panel().setRouterPage (rng.nextBool());

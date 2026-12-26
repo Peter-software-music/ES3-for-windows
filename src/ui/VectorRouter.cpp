@@ -1,5 +1,7 @@
 #include "VectorRouter.h"
 
+#include "Modern.h"
+
 namespace ui
 {
 
@@ -11,6 +13,11 @@ constexpr float kTitle = 9.0f;            // altura da tarja com o nome
 constexpr float kArrow = 9.0f;            // largura da setinha de menu
 
 Colour faded (Colour c, bool dim)  { return dim ? c.interpolatedWith (look().bandMid, 0.55f) : c; }
+Face plain() { return modernSkin() ? Face::Small : Face::Vector; }
+Face bold()  { return modernSkin() ? Face::Heavy : Face::VectorBold; }
+
+// Os campos da skin Moderna tem os cantos arredondados
+void fill (Graphics& g, Rect r, float corner) { if (modernSkin()) g.fillRoundedRectangle (r, corner); else g.fillRect (r); }
 
 void tinyArrow (Graphics& g, Point c, Colour colour)
 {
@@ -30,9 +37,9 @@ void titledBox (Graphics& g, Rect area, const String& title, const String& shown
     const auto r = px (area);
     const float split = px (area.getY() + kTitle);
     g.setColour (pressed ? skin.plateOn : faded (skin.title, dim));
-    g.fillRect (r);
+    fill (g, r, 2.6f);
     g.setColour (skin.box);
-    g.fillRect (Rect::leftTopRightBottom (r.getX() + one, split, r.getRight() - one, r.getBottom() - one));
+    fill (g, Rect::leftTopRightBottom (r.getX() + one, split, r.getRight() - one, r.getBottom() - one), 2.0f);
 
     auto t = Rect::leftTopRightBottom (r.getX(), r.getY(), r.getRight() - rightReserve, split);
     const auto titleInk = pressed ? skin.plateOnInk : faded (skin.titleInk, dim);
@@ -41,11 +48,11 @@ void titledBox (Graphics& g, Rect area, const String& title, const String& shown
         const float x = px (r.getX() + kArrow);
         tinyArrow (g, { 0.5f * (r.getX() + x), t.getCentreY() }, titleInk);
         g.setColour (skin.box);
-        g.fillRect (Rect::leftTopRightBottom (x, r.getY(), x + one, split));
+        if (! modernSkin()) g.fillRect (Rect::leftTopRightBottom (x, r.getY(), x + one, split));
         t.setLeft (x + one);
     }
     text (g, title, t.getCentre(), 6.0f, titleInk, Face::Small, Align::Centre, 0.0f, t.getWidth() - 2.0f);
-    text (g, shown, { r.getCentreX(), 0.5f * (split + r.getBottom() - one) }, 7.0f, dim ? skin.boxDim : skin.boxText, Face::Vector, Align::Centre, 0.0f, r.getWidth() - 5.0f);
+    text (g, shown, { r.getCentreX(), 0.5f * (split + r.getBottom() - one) }, 7.0f, dim ? skin.boxDim : skin.boxText, plain(), Align::Centre, 0.0f, r.getWidth() - 5.0f);
 }
 
 juce::Path chamfered (Rect r, float c)
@@ -69,13 +76,17 @@ void outlineButton (Graphics& g, Rect area, const String& line1, const String& l
     const auto& skin = look();
     const float one = px.line (1.0f);
     const auto r = px (area);
-    g.setColour (skin.plateFrame);
-    g.fillPath (chamfered (r, 3.0f));
-    g.setColour (lit ? skin.plateOn : skin.plateOff);
-    g.fillPath (chamfered (r.reduced (one), 3.0f - 0.41f * one));
+    if (modernSkin()) modern::key (g, r, 3.4f, lit);
+    else
+    {
+        g.setColour (skin.plateFrame);
+        g.fillPath (chamfered (r, 3.0f));
+        g.setColour (lit ? skin.plateOn : skin.plateOff);
+        g.fillPath (chamfered (r.reduced (one), 3.0f - 0.41f * one));
+    }
     const auto colour = lit ? skin.plateOnInk : skin.plateOffInk;
     const auto c = r.getCentre();
-    if (line2.isEmpty()) { text (g, line1, c, 7.0f, colour, Face::Vector, Align::Centre, 0.0f, r.getWidth() - 6.0f); return; }
+    if (line2.isEmpty()) { text (g, line1, c, 7.0f, colour, plain(), Align::Centre, 0.0f, r.getWidth() - 6.0f); return; }
     text (g, line1, c.translated (0, -4.5f), 6.0f, colour, Face::Small, Align::Centre, 0.0f, r.getWidth() - 5.0f);
     text (g, line2, c.translated (0, 4.5f), 6.0f, colour, Face::Small, Align::Centre, 0.0f, r.getWidth() - 5.0f);
 }
@@ -345,13 +356,13 @@ void VectorPage::draw (Graphics& g)
         const bool percent = cycle > 0.0 && i > loop() && i <= sustain();
         const String number = percent ? String (100.0 * ms / cycle, 1) : (ms < 9.95f ? String (ms, 1) : String (juce::roundToInt (ms)));
         const float room = b - a - 14.0f;
-        text (g, number, { c, kWire - 6.0f }, 7.0f, skin.boxText, Face::Vector, Align::Centre, 0.0f, room);
-        text (g, percent ? "%" : "ms", { c, kWire + 6.2f }, 7.0f, skin.boxText.withMultipliedAlpha (0.9f), Face::Vector, Align::Centre, 0.0f, room);
+        text (g, number, { c, kWire - 6.0f }, 7.0f, skin.boxText, plain(), Align::Centre, 0.0f, room);
+        text (g, percent ? "%" : "ms", { c, kWire + 6.2f }, 7.0f, skin.boxText.withMultipliedAlpha (0.9f), plain(), Align::Centre, 0.0f, room);
     }
     for (int i = 0; i < n; ++i)
     {
         text (g, String (i + 1), { xOf (i) + (i == n - 1 ? -1.0f : 0.0f), 286.0f }, 7.0f, i == selected ? (darkSkin() ? Colour (0xff04161f) : juce::Colours::white) : skin.boxText.withMultipliedAlpha (0.88f),
-              i == selected ? Face::VectorBold : Face::Vector);
+              i == selected ? bold() : plain());
         drawPoint (g, { xOf (i), kWire }, i == selected);
     }
 
@@ -365,9 +376,9 @@ void VectorPage::draw (Graphics& g)
         p.closeSubPath();
         g.setColour (skin.box);
         g.strokePath (p, juce::PathStrokeType (2.0f * one));
-        g.setColour (darkSkin() ? Colour (0xff17303d) : Colour (0xffc9d9de));
+        g.setColour (modernSkin() ? skin.value : darkSkin() ? Colour (0xff17303d) : Colour (0xffc9d9de));
         g.fillPath (p);
-        text (g, letter, { middle, 0.5f * (flat + shoulder) + (down ? 0.6f : -0.4f) }, 5.0f, darkSkin() ? Colour (0xffdfe9ec) : Colour (0xff021a24), Face::VectorBold);
+        text (g, letter, { middle, 0.5f * (flat + shoulder) + (down ? 0.6f : -0.4f) }, 5.0f, darkSkin() ? Colour (0xffdfe9ec) : Colour (0xff021a24), bold());
     };
     const int mode = index (P::VecLoopMode);
     if (mode != 0 && loop() < sustain())
@@ -404,7 +415,7 @@ void VectorPage::drawLoopRate (Graphics& g, bool enabled) const
     const bool lit = pressed (P::VecLoopRate);
     const auto plate = lit ? skin.plateOn : faded (skin.title, ! enabled), inkColour = lit ? skin.plateOnInk : faded (skin.titleInk, ! enabled);
     g.setColour (plate);
-    g.fillRect (px (kLoopRate));
+    fill (g, px (kLoopRate), 2.6f);
     text (g, "sync", { 345.5f, 341.5f }, 6.0f, inkColour, Face::Small);
     text (g, "free", { 484.0f, 341.5f }, 6.0f, inkColour, Face::Small);
     text (g, "Loop Rate", { 338.0f, 351.7f }, 6.0f, inkColour, Face::Small, Align::Left);
@@ -429,7 +440,7 @@ void VectorPage::drawLoopRate (Graphics& g, bool enabled) const
     const auto shown = px (kRateValue);
     g.setColour (skin.box);
     g.fillRect (shown);
-    text (g, asSet ? String ("--") : textOf (P::VecLoopRate), shown.getCentre(), 7.0f, enabled ? skin.boxText : skin.boxDim, Face::Vector, Align::Centre, 0.0f, shown.getWidth() - 3.0f);
+    text (g, asSet ? String ("--") : textOf (P::VecLoopRate), shown.getCentre(), 7.0f, enabled ? skin.boxText : skin.boxDim, plain(), Align::Centre, 0.0f, shown.getWidth() - 3.0f);
 
     const float mx = px.mid (kRateSlider.getX() + kRateSlider.getWidth() * 0.5f * (1.0f + rate));
     juce::Path marker;
@@ -579,27 +590,42 @@ void RouterPage::draw (Graphics& g)
             text (g, caption, r.getCentre(), 5.0f, lit ? lampInk : faded (skin.titleInk, dim), Face::Small, Align::Centre, 0.0f, r.getWidth() - 1.0f);
         }
 
-        // ---- a escada, com uma falha no zero
         const float x = columnX (i), left = px (x + 50.0f), right = px (x + 54.0f), zero = px (kZero - 0.5f * one);
         const float step = px.one (std::max (2.0f, std::round (2.0f * px.k))), thick = std::max (one, px (0.5f * step));
         const float top = px (kRowTop), bottom = px (routerBox (i, 2).getBottom());
+        const auto green = active ? skin.lit : faded (skin.lit, true);
+        const float ya = px.mid (intensityY (value (P::router (i, P::RInt)))), yb = hasVia ? px.mid (intensityY (value (P::router (i, P::RViaInt)))) : ya;
         g.setColour (skin.rung);
-        for (float y = zero + step; y < bottom - 0.5f * one; y += step) g.fillRect (Rect::leftTopRightBottom (left, y, right, std::min (bottom, y + thick)));
-        for (float y = zero - step; y > top - 0.5f * step; y -= step)   g.fillRect (Rect::leftTopRightBottom (left, std::max (top, y), right, y + thick));
+        if (modernSkin())                                   // um trilho liso, aceso do zero ate o valor
+        {
+            const auto rail = Rect::leftTopRightBottom (px (left + 0.5f), top, px (right - 0.5f), bottom);
+            fill (g, rail, 1.5f);
+            g.setColour (skin.box);
+            fill (g, rail.reduced (one), 1.5f - 0.5f * one);
+            g.setColour (green.withMultipliedAlpha (0.75f));
+            const float middle = zero + 0.5f * one, high = std::min ({ middle, ya, yb }), low = std::max ({ middle, ya, yb });
+            if (low - high > one) g.fillRect (Rect::leftTopRightBottom (rail.getX() + one, px (high), rail.getRight() - one, px (low)));
+            g.setColour (skin.titleInk.withMultipliedAlpha (0.7f));
+            g.fillRect (Rect::leftTopRightBottom (rail.getX() - one, zero, rail.getRight() + one, zero + one));
+        }
+        else                                                // a escada, com uma falha no zero
+        {
+            for (float y = zero + step; y < bottom - 0.5f * one; y += step) g.fillRect (Rect::leftTopRightBottom (left, y, right, std::min (bottom, y + thick)));
+            for (float y = zero - step; y > top - 0.5f * step; y -= step)   g.fillRect (Rect::leftTopRightBottom (left, std::max (top, y), right, y + thick));
+        }
 
         // ---- "+", a bolinha do zero e "-"
         const auto ring = Point (px.mid (zeroRing (i).x), px.mid (kZero));
-        g.setColour (skin.strip);
+        const auto sign = modernSkin() ? skin.titleInk.withMultipliedAlpha (0.6f) : skin.strip;
+        g.setColour (sign);
         g.fillRect (Rect (px (5.0f), one).withCentre ({ ring.x, px (kRowTop + 1.0f) + 0.5f * one }));
         g.fillRect (Rect (one, px (5.0f)).withCentre ({ ring.x, px (kRowTop + 1.0f) + 0.5f * one }));
         g.fillRect (Rect (px (5.0f), one).withCentre ({ ring.x, bottom - 0.5f * one }));
-        g.setColour (pressed (kZeroRing + i) ? skin.plateOn : skin.strip);
-        g.drawEllipse (Rect (4.6f, 4.6f).withCentre (ring), 1.7f);
+        g.setColour (pressed (kZeroRing + i) ? skin.plateOn : sign);
+        g.drawEllipse (Rect (4.6f, 4.6f).withCentre (ring), modernSkin() ? 1.2f : 1.7f);
 
         // ---- o triangulo do valor. Com um via ele se divide: a metade de baixo fica na intensidade com o via no minimo, a de cima, na com ele no maximo
-        const auto green = active ? skin.lit : faded (skin.lit, true);
-        const float tip = x + 51.4f, base = px (x + 58.0f), half = 3.9f;
-        const float ya = px.mid (intensityY (value (P::router (i, P::RInt)))), yb = hasVia ? px.mid (intensityY (value (P::router (i, P::RViaInt)))) : ya;
+        const float tip = x + (modernSkin() ? 53.0f : 51.4f), base = px (x + 58.0f), half = modernSkin() ? 3.3f : 3.9f;
         auto triangle = [&] (float up, float down)
         {
             juce::Path t;
@@ -722,16 +748,19 @@ void PageButtons::draw (Graphics& g)
     const float split = px (kModeBox.getY() + 16.0f), side = px (r.getX() + kArrow), under = px (kModeBox.getY() + kTitle);
     const auto titleInk = pressed (P::VecMode) ? skin.plateOnInk : skin.titleInk;
     g.setColour (pressed (P::VecMode) ? skin.plateOn : skin.title);
-    g.fillRect (r);
+    fill (g, r, 2.6f);
     g.setColour (skin.box);
-    g.fillRect (Rect::leftTopRightBottom (r.getX() + one, split, r.getRight() - one, r.getBottom() - one));
-    g.fillRect (Rect::leftTopRightBottom (side, r.getY(), side + one, under));
-    g.fillRect (Rect::leftTopRightBottom (r.getX(), under, side + one, under + one));
+    fill (g, Rect::leftTopRightBottom (r.getX() + one, split, r.getRight() - one, r.getBottom() - one), 2.0f);
+    if (! modernSkin())
+    {
+        g.fillRect (Rect::leftTopRightBottom (side, r.getY(), side + one, under));
+        g.fillRect (Rect::leftTopRightBottom (r.getX(), under, side + one, under + one));
+    }
     tinyArrow (g, { 0.5f * (r.getX() + side), 0.5f * (r.getY() + under) }, titleInk);
     const float middle = 0.5f * (side + r.getRight());
     text (g, "Vector", { middle, kModeBox.getY() + 4.5f }, 6.0f, titleInk, Face::Small);
     text (g, "Mode", { middle, kModeBox.getY() + 12.0f }, 6.0f, titleInk, Face::Small);
-    text (g, textOf (P::VecMode), { r.getCentreX(), 0.5f * (split + r.getBottom() - one) }, 7.0f, skin.boxText, Face::Vector, Align::Centre, 0.0f, r.getWidth() - 4.0f);
+    text (g, textOf (P::VecMode), { r.getCentreX(), 0.5f * (split + r.getBottom() - one) }, 7.0f, skin.boxText, plain(), Align::Centre, 0.0f, r.getWidth() - 4.0f);
 }
 
 } // namespace ui
