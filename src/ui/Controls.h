@@ -95,6 +95,13 @@ protected:
     Rect onPanel (Rect drawn, float way = 1.0f) const { return drawn.translated (0.0f, way * (float) shift); }      // das coordenadas do desenho para a janela
     juce::PopupMenu::Options menuOptions (Rect area) const;          // area em coordenadas do painel
 
+    // O campo em uso fica claro enquanto o botao do mouse esta apertado ou, se ele abriu um menu, ate o menu fechar. Sem
+    // transicao, como no ES2. Quem desenha consulta pressed(); o numero pode ser o de um parametro ou outro qualquer.
+    bool pressed (int p) const               { return p >= 0 && held == p; }
+    void press (int p, bool opensMenu = false) { heldByMenu = opensMenu; if (held != p) { held = p; repaint(); } }
+    void mouseReleased()                     { if (! heldByMenu) press (-1); }
+    void menuClosed (int p)                  { if (heldByMenu && held == p) press (-1); }
+
     void paramMenu (int param, Rect area);
     void choiceMenu (int param, Rect area);
     void controllerMenu (int param, Rect area);
@@ -107,7 +114,8 @@ protected:
 private:
     struct Watched { int param; float seen; };
     std::vector<Watched> watched;
-    int shift = 0;
+    int shift = 0, held = -1;
+    bool heldByMenu = false;
 };
 
 // Base dos controles que arrastam um parametro por vez.

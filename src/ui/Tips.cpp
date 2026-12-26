@@ -52,15 +52,15 @@ String routerText (int field)
     {
         case P::RTarget: return say ("O que será modulado. Cada coluna do Router é uma ligação: fonte (Source) → alvo (Target).", "What is modulated. Each Router column is one connection: Source → Target.");
         case P::RSource: return say ("Quem modula: LFOs, envelopes, teclado, controles MIDI…", "What modulates: LFOs, envelopes, keyboard, MIDI controllers…");
-        case P::RVia:    return say ("Controle da intensidade. Por exemplo, via ModWhl: a roda de modulação leva a intensidade do triângulo claro até o verde.",
-                                     "Controls the depth. For example, via ModWhl: the modulation wheel takes the depth from the light triangle to the green one.");
+        case P::RVia:    return say ("Controle da intensidade. Por exemplo, via ModWhl: a roda de modulação leva a intensidade da metade de baixo do triângulo até a de cima.",
+                                     "Controls the depth. For example, via ModWhl: the modulation wheel takes the depth from the lower half of the triangle to the upper one.");
         case P::RInv:    return say ("Inverte o sentido do via.", "Inverts the via.");
         case P::RBypass: return say ("Desliga esta ligação sem apagar os ajustes.", "Turns this connection off without losing its settings.");
-        case P::RInt:    return say ("Intensidade da modulação. Com um via, é o valor com ele no mínimo. Arraste entre os dois triângulos para mover ambos.",
-                                     "Modulation depth. With a via, this is the value at its minimum. Drag between the two triangles to move both.");
+        case P::RInt:    return say ("Intensidade da modulação. Com um via, o triângulo se divide: a metade de baixo é o valor com o via no mínimo. Arraste entre as metades para mover as duas. A bolinha zera.",
+                                     "Modulation depth. With a via, the triangle splits: the lower half is the value with the via at its minimum. Drag between the halves to move both. The small ring sets it to zero.");
         default: break;
     }
-    return say ("Intensidade da modulação com o via no máximo.", "Modulation depth with the via at its maximum.");
+    return say ("Metade de cima do triângulo: a intensidade da modulação com o via no máximo.", "Upper half of the triangle: the modulation depth with the via at its maximum.");
 }
 
 String macro (int p)

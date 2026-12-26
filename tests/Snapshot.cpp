@@ -190,6 +190,17 @@ int main (int argc, char** argv)
     shoot ("avancado-100", false, 1.0f, advanced);
     shoot ("avancado-200", false, 2.0f, advanced);
 
+    // ---- os campos da faixa central com o botao do mouse apertado: um com menu, um que se arrasta e a bolinha do zero
+    auto pressed = [] (ui::Point where) { return [where] (ui::Panel& p) { p.onMenu = [] (const juce::PopupMenu&, std::function<void (int)>) {}; hold (p, where, where); }; };
+    shoot ("router-campo-200", true, 2.0f, pressed ({ 80.0f, 296.0f }));
+    set (P::router (0, P::RViaInt), 0.8f); set (P::router (1, P::RInt), 0.3f); set (P::router (1, P::RViaInt), -0.55f);
+    shoot ("router-via-200", true, 2.0f, pressed ({ 260.0f, 352.0f }));
+    shoot ("router-zero-200", true, 2.0f, pressed ({ 112.3f, 318.0f }));
+    processor.setPatch (referencePatch());
+    shoot ("vetor-campo-200", false, 2.0f, pressed ({ 620.0f, 313.0f }));
+    shoot ("vetor-loop-200", false, 2.0f, pressed ({ 475.0f, 352.0f }));
+    shoot ("vetor-modo-200", false, 2.0f, pressed ({ 670.0f, 340.0f }));
+
     // ---- o formato escolhido para a ressonancia, no meio dos dois botoes
     set (P::Flt1Band, 3); set (P::Flt2Band, 1);
     shoot ("banda-200", true, 2.0f);

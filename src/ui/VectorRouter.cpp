@@ -20,21 +20,22 @@ void tinyArrow (Graphics& g, Point c, Colour colour)
     g.fillPath (t);
 }
 
-// Tarja com o nome e, embaixo, o valor em uma caixa. As bordas caem sempre em pixels inteiros.
-void titledBox (Graphics& g, Rect area, const String& title, const String& shown, bool menu, bool dim = false, float rightReserve = 0.0f)
+// Tarja com o nome e, embaixo, o valor em uma caixa. As bordas caem sempre em pixels inteiros. Apertado, o campo troca a cor
+// da tarja e da moldura pela da pagina em uso; o valor continua igual.
+void titledBox (Graphics& g, Rect area, const String& title, const String& shown, bool menu, bool pressed, bool dim = false, float rightReserve = 0.0f)
 {
     const Pixels px (g);
     const auto& skin = look();
     const float one = px.line (1.0f);
     const auto r = px (area);
     const float split = px (area.getY() + kTitle);
-    g.setColour (faded (skin.title, dim));
+    g.setColour (pressed ? skin.plateOn : faded (skin.title, dim));
     g.fillRect (r);
     g.setColour (skin.box);
     g.fillRect (Rect::leftTopRightBottom (r.getX() + one, split, r.getRight() - one, r.getBottom() - one));
 
     auto t = Rect::leftTopRightBottom (r.getX(), r.getY(), r.getRight() - rightReserve, split);
-    const auto titleInk = faded (skin.titleInk, dim);
+    const auto titleInk = pressed ? skin.plateOnInk : faded (skin.titleInk, dim);
     if (menu)
     {
         const float x = px (r.getX() + kArrow);
@@ -183,7 +184,7 @@ void VectorPage::mouseDown (const juce::MouseEvent& e)
     }
     else if (! e.mods.isPopupMenu())
     {
-        if (kFix.contains (p)) { fixTiming(); return; }
+        if (kFix.contains (p)) { press (tip::FixTiming); fixTiming(); return; }
         if (kAsSet.contains (p)) { setOnce (P::VecLoopRate, 0.0f); refresh(); return; }
         if (kSolo.contains (p)) { setOnce (P::VecSolo, on (P::VecSolo) ? 0.0f : 1.0f); refresh(); return; }
         for (auto [r, choice] : { std::pair { kEnvMode, (int) P::VecEnvMode }, { kCurve, (int) P::VecCurve }, { kLoopMode, (int) P::VecLoopMode } })
@@ -384,15 +385,15 @@ void VectorPage::draw (Graphics& g)
     // ---- linha de botoes. Como no original, o que nao age com o loop desligado fica apagado
     const bool looping = mode != 0;
     outlineButton (g, kSolo, "Solo", "Point", on (P::VecSolo));
-    titledBox (g, kEnvMode, "ENV Mode", textOf (P::VecEnvMode), true);
-    titledBox (g, kCurve, "Curve", textOf (P::VecCurve), false);
-    titledBox (g, kLoopMode, "Loop Mode", textOf (P::VecLoopMode), true);
-    titledBox (g, kLoopCount, "Loop Count", textOf (P::VecLoopCount), false, ! looping);
+    titledBox (g, kEnvMode, "ENV Mode", textOf (P::VecEnvMode), true, pressed (P::VecEnvMode));
+    titledBox (g, kCurve, "Curve", textOf (P::VecCurve), false, pressed (P::VecCurve));
+    titledBox (g, kLoopMode, "Loop Mode", textOf (P::VecLoopMode), true, pressed (P::VecLoopMode));
+    titledBox (g, kLoopCount, "Loop Count", textOf (P::VecLoopCount), false, pressed (P::VecLoopCount), ! looping);
     const float smooth = value (P::VecLoopSmooth);
-    titledBox (g, kLoopSmooth, "Loop Smooth", cycle > 0.0 && mode != 3 ? String (100.0 * smooth / cycle, 1) + "%" : textOf (P::VecLoopSmooth), false, ! looping || mode == 3);
+    titledBox (g, kLoopSmooth, "Loop Smooth", cycle > 0.0 && mode != 3 ? String (100.0 * smooth / cycle, 1) + "%" : textOf (P::VecLoopSmooth), false, pressed (P::VecLoopSmooth), ! looping || mode == 3);
     drawLoopRate (g, looping);
-    titledBox (g, kTimeScale, "Time Scaling", textOf (P::VecTimeScale), false);
-    outlineButton (g, kFix, "Fix", "Timing", false);
+    titledBox (g, kTimeScale, "Time Scaling", textOf (P::VecTimeScale), false, pressed (P::VecTimeScale));
+    outlineButton (g, kFix, "Fix", "Timing", pressed (tip::FixTiming));
 }
 
 void VectorPage::drawLoopRate (Graphics& g, bool enabled) const
@@ -400,8 +401,9 @@ void VectorPage::drawLoopRate (Graphics& g, bool enabled) const
     const Pixels px (g);
     const auto& skin = look();
     const float one = px.line (1.0f);
-    const auto inkColour = faded (skin.titleInk, ! enabled);
-    g.setColour (faded (skin.title, ! enabled));
+    const bool lit = pressed (P::VecLoopRate);
+    const auto plate = lit ? skin.plateOn : faded (skin.title, ! enabled), inkColour = lit ? skin.plateOnInk : faded (skin.titleInk, ! enabled);
+    g.setColour (plate);
     g.fillRect (px (kLoopRate));
     text (g, "sync", { 345.5f, 341.5f }, 6.0f, inkColour, Face::Small);
     text (g, "free", { 484.0f, 341.5f }, 6.0f, inkColour, Face::Small);
@@ -421,7 +423,7 @@ void VectorPage::drawLoopRate (Graphics& g, bool enabled) const
     g.fillRect (Rect::leftTopRightBottom (centre - 0.5f * one, slider.getBottom(), centre + 0.5f * one, kAsSet.getY() + 1.0f));
     const auto pill = px (kAsSet);
     g.fillRoundedRectangle (pill, 3.0f);
-    g.setColour (asSet && enabled ? skin.plateOn : faded (skin.title, ! enabled));
+    g.setColour (asSet && enabled ? skin.plateOn : plate);
     g.fillRoundedRectangle (pill.reduced (one), 2.4f);
     text (g, "as set", pill.getCentre(), 5.0f, asSet && enabled ? skin.plateOnInk : inkColour, Face::Small);
     const auto shown = px (kRateValue);
@@ -440,12 +442,17 @@ void VectorPage::drawLoopRate (Graphics& g, bool enabled) const
 // ==================================================================== RouterPage
 namespace
 {
-constexpr float kColumn = 59.0f, kSliderTop = 285.0f, kSliderBottom = 352.0f, kRowStep = 26.0f, kRowTop = 281.0f;
+constexpr float kColumn = 59.0f, kSliderTop = 285.0f, kSliderBottom = 351.0f, kRowStep = 26.0f, kRowTop = 281.0f, kZero = 0.5f * (kSliderTop + kSliderBottom);
+constexpr int kZeroRing = 100000;                           // para pressed(): a bolinha de cada ligacao
 float columnX (int slot) { return 6.0f + kColumn * (float) slot; }
 Rect routerBox (int slot, int row) { return { columnX (slot), kRowTop + kRowStep * (float) row, 44, 22 }; }        // 0 Target, 1 via, 2 Source
 Rect routerToggle (int slot, int row) { return { columnX (slot) + 28.0f, kRowTop + kRowStep * (float) row, 16, kTitle }; }
-Rect routerSlider (int slot) { return { columnX (slot) + 45.0f, kRowTop, 13.0f, 74.0f }; }
-float intensityY (float v) { return 0.5f * (kSliderTop + kSliderBottom) - 0.5f * (kSliderBottom - kSliderTop) * v; }
+
+// A barra de intensidade, como no ES2: "+", a bolinha do zero e "-"; a escada; e, a direita dela, o triangulo do valor.
+Rect routerSlider (int slot) { return { columnX (slot) + 44.5f, kRowTop, 14.0f, 74.0f }; }
+Point zeroRing (int slot) { return { columnX (slot) + 47.3f, kZero }; }
+bool onZeroRing (int slot, Point p) { return std::fabs (p.x - zeroRing (slot).x) < 3.4f && std::fabs (p.y - kZero) < 4.6f; }
+float intensityY (float v) { return kZero - 0.5f * (kSliderBottom - kSliderTop) * v; }
 }
 
 RouterPage::RouterPage (Services& s) : ParamControl (s, { 0, 277, 599, 84 }, -1)
@@ -468,8 +475,7 @@ int RouterPage::paramAt (Point p) const
     {
         const int a = P::router (slot, P::RInt), b = P::router (slot, P::RViaInt);
         if (index (P::router (slot, P::RVia)) == 0) return a;
-        const float ya = intensityY (value (a)), yb = intensityY (value (b));
-        if (std::fabs (ya - yb) < 5.0f) return p.x < routerSlider (slot).getCentreX() ? a : b;       // triangulo esquerdo ou direito
+        const float ya = intensityY (value (a)) + 2.0f, yb = intensityY (value (b)) - 2.0f;          // o meio da metade de baixo e o da de cima
         return std::fabs (p.y - ya) < std::fabs (p.y - yb) ? a : b;
     }
     return -1;
@@ -497,8 +503,7 @@ void RouterPage::showIntensity (int p)
 void RouterPage::mouseDown (const juce::MouseEvent& e)
 {
     const auto pos = at (e);
-    const int p = paramAt (pos), touched = (int) std::floor ((pos.x - 6.0f) / kColumn);
-    if (touched >= 0 && touched < es3::kNumRouters && touched != selected) { selected = touched; repaint(); }
+    const int p = paramAt (pos);
     both = false;
     if (p < 0) return;
     if (! e.mods.isPopupMenu())
@@ -506,8 +511,17 @@ void RouterPage::mouseDown (const juce::MouseEvent& e)
         const int field = (p - P::Router0) % P::kRouterFields, slot = (p - P::Router0) / P::kRouterFields;
         if (field == P::RTarget || field == P::RVia || field == P::RSource) { choiceMenu (p, menuArea (p)); return; }
         if (field == P::RBypass || field == P::RInv) { setOnce (p, on (p) ? 0.0f : 1.0f); refresh(); return; }
+        if (onZeroRing (slot, pos))                                               // a bolinha zera a ligacao
+        {
+            press (kZeroRing + slot);
+            const ES3Processor::ChangeGroup together (services.processor, String (spec (P::router (slot, P::RInt)).name));
+            for (int f : { P::RInt, P::RViaInt }) setOnce (P::router (slot, f), 0.0f);
+            refresh();
+            showIntensity (P::router (slot, P::RInt));
+            return;
+        }
         const float ya = intensityY (value (P::router (slot, P::RInt))), yb = intensityY (value (P::router (slot, P::RViaInt)));
-        if (index (P::router (slot, P::RVia)) != 0 && pos.y > std::min (ya, yb) + 5 && pos.y < std::max (ya, yb) - 5)       // entre os triangulos: move os dois
+        if (index (P::router (slot, P::RVia)) != 0 && pos.y > std::min (ya, yb) + 5 && pos.y < std::max (ya, yb) - 5)       // entre as duas metades: move as duas
         {
             both = true; slotBoth = slot;
             a0 = value (P::router (slot, P::RInt)); b0 = value (P::router (slot, P::RViaInt));
@@ -537,8 +551,9 @@ void RouterPage::mouseDrag (const juce::MouseEvent& e)
 
 void RouterPage::mouseUp (const juce::MouseEvent& e)
 {
-    if (both) { end (P::router (slotBoth, P::RInt)); end (P::router (slotBoth, P::RViaInt)); both = false; services.hideValue(); }
+    if (both) { end (P::router (slotBoth, P::RInt)); end (P::router (slotBoth, P::RViaInt)); both = false; }
     else ParamControl::mouseUp (e);
+    services.hideValue();
 }
 
 void RouterPage::draw (Graphics& g)
@@ -551,9 +566,10 @@ void RouterPage::draw (Graphics& g)
     {
         const bool bypassed = on (P::router (i, P::RBypass)), hasVia = index (P::router (i, P::RVia)) != 0, hasTarget = index (P::router (i, P::RTarget)) != 0;
         const bool active = hasTarget && index (P::router (i, P::RSource)) != 0 && ! bypassed;
-        titledBox (g, routerBox (i, 0), "Target", textOf (P::router (i, P::RTarget)), true, bypassed, 15.0f);
-        titledBox (g, routerBox (i, 1), "via", textOf (P::router (i, P::RVia)), true, bypassed || ! hasTarget, 15.0f);
-        titledBox (g, routerBox (i, 2), "Source", textOf (P::router (i, P::RSource)), true, bypassed || ! hasTarget);
+        const int fields[] = { P::router (i, P::RTarget), P::router (i, P::RVia), P::router (i, P::RSource) };
+        titledBox (g, routerBox (i, 0), "Target", textOf (fields[0]), true, pressed (fields[0]), bypassed, 15.0f);
+        titledBox (g, routerBox (i, 1), "via", textOf (fields[1]), true, pressed (fields[1]), bypassed || ! hasTarget, 15.0f);
+        titledBox (g, routerBox (i, 2), "Source", textOf (fields[2]), true, pressed (fields[2]), bypassed || ! hasTarget);
         for (auto [row, caption, param_] : { std::tuple { 0, "b/p", P::router (i, P::RBypass) }, { 1, "inv", P::router (i, P::RInv) } })
         {
             const auto r = px (routerToggle (i, row)).withTrimmedTop (one).withTrimmedRight (one).withTrimmedBottom (one);
@@ -563,46 +579,51 @@ void RouterPage::draw (Graphics& g)
             text (g, caption, r.getCentre(), 5.0f, lit ? lampInk : faded (skin.titleInk, dim), Face::Small, Align::Centre, 0.0f, r.getWidth() - 1.0f);
         }
 
-        // ---- intensidade: escada de riscos, com os maiores no maximo, no zero e no minimo
-        const auto s = routerSlider (i);
-        const float x = px.mid (s.getCentreX());
-        const auto well = px (Rect (s.getX() + 0.5f, s.getY(), 12.0f, s.getHeight()));
-        g.setColour (skin.wellBack);
-        g.fillRect (well);
-        const Colour rung = faded (skin.rung, ! active);
-        g.setColour (rung);
-        const float step = px.one (std::max (2.0f, std::round (2.0f * px.k)));
-        const float zero = px (intensityY (0.0f) - 0.5f * one);
-        const int rungs = (int) std::floor (0.5f * (kSliderBottom - kSliderTop) / step);
-        for (int k = -rungs; k <= rungs; ++k) g.fillRect (Rect::leftTopRightBottom (x - 1.5f, zero + step * (float) k, x + 1.5f, zero + step * (float) k + std::max (one, px (0.5f * step))));
-        g.setColour (faded (skin.strip, ! active));
-        for (float y : { zero - step * (float) rungs, zero, zero + step * (float) rungs })
-        {
-            g.fillRect (Rect::leftTopRightBottom (well.getX(), y, well.getX() + px.line (3.0f), y + one));
-            g.fillRect (Rect::leftTopRightBottom (well.getRight() - px.line (3.0f), y, well.getRight(), y + one));
-        }
+        // ---- a escada, com uma falha no zero
+        const float x = columnX (i), left = px (x + 50.0f), right = px (x + 54.0f), zero = px (kZero - 0.5f * one);
+        const float step = px.one (std::max (2.0f, std::round (2.0f * px.k))), thick = std::max (one, px (0.5f * step));
+        const float top = px (kRowTop), bottom = px (routerBox (i, 2).getBottom());
+        g.setColour (skin.rung);
+        for (float y = zero + step; y < bottom - 0.5f * one; y += step) g.fillRect (Rect::leftTopRightBottom (left, y, right, std::min (bottom, y + thick)));
+        for (float y = zero - step; y > top - 0.5f * step; y -= step)   g.fillRect (Rect::leftTopRightBottom (left, std::max (top, y), right, y + thick));
 
-        const float ya = intensityY (value (P::router (i, P::RInt))), yb = hasVia ? intensityY (value (P::router (i, P::RViaInt))) : intensityY (0.0f);
-        g.setColour (active ? skin.value : skin.boxDim);
-        g.fillRect (Rect::leftTopRightBottom (px (x - 1.3f), px (std::min (ya, yb)), px (x + 1.3f), std::max (px (std::min (ya, yb)) + one, px (std::max (ya, yb)))));
-        auto handle = [&] (float y, float side)
+        // ---- "+", a bolinha do zero e "-"
+        const auto ring = Point (px.mid (zeroRing (i).x), px.mid (kZero));
+        g.setColour (skin.strip);
+        g.fillRect (Rect (px (5.0f), one).withCentre ({ ring.x, px (kRowTop + 1.0f) + 0.5f * one }));
+        g.fillRect (Rect (one, px (5.0f)).withCentre ({ ring.x, px (kRowTop + 1.0f) + 0.5f * one }));
+        g.fillRect (Rect (px (5.0f), one).withCentre ({ ring.x, bottom - 0.5f * one }));
+        g.setColour (pressed (kZeroRing + i) ? skin.plateOn : skin.strip);
+        g.drawEllipse (Rect (4.6f, 4.6f).withCentre (ring), 1.7f);
+
+        // ---- o triangulo do valor. Com um via ele se divide: a metade de baixo fica na intensidade com o via no minimo, a de cima, na com ele no maximo
+        const auto green = active ? skin.lit : faded (skin.lit, true);
+        const float tip = x + 51.4f, base = px (x + 58.0f), half = 3.9f;
+        const float ya = px.mid (intensityY (value (P::router (i, P::RInt)))), yb = hasVia ? px.mid (intensityY (value (P::router (i, P::RViaInt)))) : ya;
+        auto triangle = [&] (float up, float down)
         {
             juce::Path t;
-            const float m = px.mid (y);
-            t.addTriangle (x + side * 6.0f, m - 3.6f, x + side * 6.0f, m + 3.6f, x + side * 0.7f, m);
-            g.setColour (skin.wellBack);
-            g.strokePath (t, juce::PathStrokeType (2.0f * one));
-            const Colour colour = side < 0 ? (darkSkin() ? Colour (0xff17303d) : Colour (0xffd7e5e9)) : skin.lit;
-            g.setColour (faded (colour, ! active));
-            g.fillPath (t);
+            t.startNewSubPath (tip, up > 0.0f ? yb : ya);
+            t.lineTo (base, up > 0.0f ? yb - up : ya);
+            t.lineTo (base, down > 0.0f ? ya + down : yb);
+            t.closeSubPath();
+            return t;
         };
-        handle (ya, -1.0f);
-        if (hasVia) handle (yb, 1.0f);
-        if (i == selected)                                                       // a ligacao em uso fica um pouco mais clara
+        juce::Path handle, range;
+        if (hasVia)
         {
-            g.setColour (juce::Colours::white.withAlpha (darkSkin() ? 0.07f : 0.16f));
-            g.fillRect (px (Rect (columnX (i) - 1.0f, kRowTop - 2.0f, kColumn - 0.5f, 78.0f)));
+            handle = triangle (0.0f, half);
+            handle.addPath (triangle (half, 0.0f));
+            range.addRectangle (Rect::leftTopRightBottom (px (x + 54.6f), std::min (ya, yb), base, std::max (ya, yb)));        // o caminho entre as duas
         }
+        else handle = triangle (half, half);
+        g.setColour (skin.bandMid);
+        g.strokePath (range, juce::PathStrokeType (2.0f * one));
+        g.strokePath (handle, juce::PathStrokeType (2.0f * one));
+        g.setColour (green.interpolatedWith (skin.bandMid, 0.45f));
+        g.fillPath (range);
+        g.setColour (green);
+        g.fillPath (handle);
     }
 }
 
@@ -612,10 +633,12 @@ namespace
 const Rect kX { 600, 279, 46, 40 }, kY { 600, 320, 46, 40 };
 constexpr float kTargetHeight = 20.0f;
 
-void targetHalf (Graphics& g, Rect r, const String& title, const String& target, const String& amount, bool dim)
+// O campo apertado vem por ultimo: as molduras dos dois dividem uma linha
+void targetHalf (Graphics& g, Rect r, const String& title, const String& target, const String& amount, bool choosing, bool dragging)
 {
-    titledBox (g, r.withHeight (kTargetHeight + 1.0f), title, target, true, dim);
-    titledBox (g, r.withTrimmedTop (kTargetHeight), "Int", amount, false, dim);
+    titledBox (g, r.withHeight (kTargetHeight + 1.0f), title, target, true, false);
+    titledBox (g, r.withTrimmedTop (kTargetHeight), "Int", amount, false, dragging);
+    if (choosing) titledBox (g, r.withHeight (kTargetHeight + 1.0f), title, target, true, true);
 }
 }
 
@@ -652,8 +675,8 @@ void TargetBox::mouseDoubleClick (const juce::MouseEvent& e)
 
 void TargetBox::draw (Graphics& g)
 {
-    targetHalf (g, kX, "X Target", textOf (P::VecXTarget), padNumber (value (P::VecXInt)), false);
-    targetHalf (g, kY, "Y Target", textOf (P::VecYTarget), padNumber (value (P::VecYInt)), false);
+    targetHalf (g, kX, "X Target", textOf (P::VecXTarget), padNumber (value (P::VecXInt)), pressed (P::VecXTarget), pressed (P::VecXInt));
+    targetHalf (g, kY, "Y Target", textOf (P::VecYTarget), padNumber (value (P::VecYInt)), pressed (P::VecYTarget), pressed (P::VecYInt));
 }
 
 // ==================================================================== PageButtons
@@ -697,16 +720,17 @@ void PageButtons::draw (Graphics& g)
 
     const auto r = px (kModeBox);
     const float split = px (kModeBox.getY() + 16.0f), side = px (r.getX() + kArrow), under = px (kModeBox.getY() + kTitle);
-    g.setColour (skin.title);
+    const auto titleInk = pressed (P::VecMode) ? skin.plateOnInk : skin.titleInk;
+    g.setColour (pressed (P::VecMode) ? skin.plateOn : skin.title);
     g.fillRect (r);
     g.setColour (skin.box);
     g.fillRect (Rect::leftTopRightBottom (r.getX() + one, split, r.getRight() - one, r.getBottom() - one));
     g.fillRect (Rect::leftTopRightBottom (side, r.getY(), side + one, under));
     g.fillRect (Rect::leftTopRightBottom (r.getX(), under, side + one, under + one));
-    tinyArrow (g, { 0.5f * (r.getX() + side), 0.5f * (r.getY() + under) }, skin.titleInk);
+    tinyArrow (g, { 0.5f * (r.getX() + side), 0.5f * (r.getY() + under) }, titleInk);
     const float middle = 0.5f * (side + r.getRight());
-    text (g, "Vector", { middle, kModeBox.getY() + 4.5f }, 6.0f, skin.titleInk, Face::Small);
-    text (g, "Mode", { middle, kModeBox.getY() + 12.0f }, 6.0f, skin.titleInk, Face::Small);
+    text (g, "Vector", { middle, kModeBox.getY() + 4.5f }, 6.0f, titleInk, Face::Small);
+    text (g, "Mode", { middle, kModeBox.getY() + 12.0f }, 6.0f, titleInk, Face::Small);
     text (g, textOf (P::VecMode), { r.getCentreX(), 0.5f * (split + r.getBottom() - one) }, 7.0f, skin.boxText, Face::Vector, Align::Centre, 0.0f, r.getWidth() - 4.0f);
 }
 

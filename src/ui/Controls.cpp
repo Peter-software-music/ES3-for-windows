@@ -101,9 +101,11 @@ void Control::paramMenu (int p, Rect area)
         m.addSeparator();
         m.addSubMenu (say ("Automação (host)", "Automation (host)"), host);
     }
+    press (p, true);
     services.showMenu (m, menuOptions (area), [this, p, area, pasted, band, safe = juce::Component::SafePointer<Control> (this)] (int choice)
     {
         if (safe == nullptr) return;
+        menuClosed (p);
         if (choice >= kBandItem && band >= 0) setOnce (band, (float) (choice - kBandItem));
         if (choice == 2) setOnce (p, services.prefs.defaultOf (p));
         if (choice == 3) typeValue (p, area);
@@ -126,8 +128,13 @@ void Control::choiceMenu (int p, Rect area)
         if (i > 0 && i % rows == 0) m.addColumnBreak();
         m.addItem (1 + i, services.processor.param (p).text ((float) (first + i)), true, first + i == current);
     }
-    services.showMenu (m, menuOptions (area).withInitiallySelectedItem (1 + current - first),
-                     [this, p, first, safe = juce::Component::SafePointer<Control> (this)] (int choice) { if (safe != nullptr && choice > 0) setOnce (p, (float) (choice - 1 + first)); });
+    press (p, true);
+    services.showMenu (m, menuOptions (area).withInitiallySelectedItem (1 + current - first), [this, p, first, safe = juce::Component::SafePointer<Control> (this)] (int choice)
+    {
+        if (safe == nullptr) return;
+        menuClosed (p);
+        if (choice > 0) setOnce (p, (float) (choice - 1 + first));
+    });
 }
 
 // Ctrl A a F: Learn, os controles mais usados e a lista completa em quatro blocos.
@@ -193,6 +200,7 @@ void ParamControl::mouseDown (const juce::MouseEvent& e)
     if (p < 0) return;
     if (e.mods.isPopupMenu()) { paramMenu (p, menuArea (p)); return; }
     dragging = p;
+    press (p);
     position = normalised (p);
     last = e.position;
     begin (p);
@@ -212,6 +220,7 @@ void ParamControl::mouseDrag (const juce::MouseEvent& e)
 
 void ParamControl::mouseUp (const juce::MouseEvent&)
 {
+    mouseReleased();
     if (dragging < 0) return;
     end (dragging);
     dragging = -1;

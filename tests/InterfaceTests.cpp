@@ -592,6 +592,72 @@ TEST_CASE ("Toda seta de menu desenhada no painel abre a lista dela", "[interfac
     for (const Point& p : { Point (52.5f, 340.5f), Point (166.5f, 340.5f), Point (604.5f, 283.5f), Point (604.5f, 324.5f), Point (656.5f, 331.5f) }) opens (p);      // ENV Mode, Loop Mode, X e Y Target, Vector Mode
 }
 
+TEST_CASE ("Router e Vector: o campo apertado fica claro na hora e volta ao soltar ou ao fechar o menu, como no ES2", "[interface][router]")
+{
+    const WithSettings keep;
+    Window w;
+    w.processor.setPatch (everythingVisible());
+    std::function<void (int)> close;
+    w.panel().onMenu = [&] (const juce::PopupMenu&, std::function<void (int)> chosen) { close = std::move (chosen); };          // o menu fica aberto ate close()
+    for (auto skin : { Settings::Skin::Classic, Settings::Skin::Dark })
+    {
+        keep.settings->change ([skin] (Settings::Values& v) { v.skin = skin; });
+        w.panel().refreshNow();
+        const auto lit = ui::look().plateOn;
+        auto check = [&] (bool router, Point corner, Point where, bool opensMenu)
+        {
+            INFO ("campo em " << corner.x << ", " << corner.y << (skin == Settings::Skin::Dark ? ", na skin escura" : ""));
+            w.panel().setRouterPage (router);
+            const auto before = w.picture();
+            auto colour = [&] (const juce::Image& im) { return im.getPixelAt ((int) corner.x + 1, (int) corner.y + 1); };
+            REQUIRE (colour (before) != lit);
+            w.press (where);
+            CHECK (colour (w.picture()) == lit);
+            w.letGo();
+            CHECK ((colour (w.picture()) == lit) == opensMenu);                          // com um menu aberto, soltar o botao nao apaga
+            if (opensMenu) { REQUIRE (close != nullptr); close (0); close = nullptr; }
+            w.panel().tick (juce::Time::getMillisecondCounterHiRes() * 0.001 + 5.0);     // a janelinha do valor ja saiu
+            CHECK (same (before, w.picture()));
+        };
+        for (int row = 0; row < 3; ++row) check (true, { 6.0f, 281.0f + 26.0f * (float) row }, { 28.0f, 297.0f + 26.0f * (float) row }, true);          // Target, via, Source
+        for (float y : { 279.0f, 320.0f }) { check (true, { 600.0f, y }, { 623.0f, y + 14.0f }, true); check (true, { 600.0f, y + 20.0f }, { 623.0f, y + 34.0f }, false); }        // X e Y: Target e Int
+        for (auto [x, opensMenu] : { std::pair { 48.0f, true }, { 105.0f, true }, { 162.0f, true }, { 219.0f, false }, { 277.0f, false }, { 496.0f, false } }) check (false, { x, 336.0f }, { x + 28.0f, 351.0f }, opensMenu);
+        check (false, { 335.0f, 336.0f }, { 475.0f, 351.5f }, false);                    // Loop Rate, pelo numero
+        check (false, { 652.0f, 327.0f }, { 674.0f, 349.0f }, true);                     // Vector Mode
+    }
+    keep.settings->change ([] (Settings::Values& v) { v.skin = Settings::Skin::Classic; });
+    w.panel().refreshNow();
+
+    // ---- a bolinha a esquerda da barra zera as duas metades da ligacao, em um passo so do Desfazer
+    w.panel().setRouterPage (true);
+    const int low = P::router (1, P::RInt), high = P::router (1, P::RViaInt);
+    REQUIRE (w.value (low) == Approx (-0.4f)); REQUIRE (w.value (high) == Approx (0.4f));
+    const Point ring (112.3f, 318.0f);
+    auto rim = [&] { return w.picture().getPixelAt (109, 318).getBrightness(); };
+    const float dimmed = rim();
+    w.press (ring);
+    CHECK (rim() > dimmed + 0.15f);
+    CHECK (w.value (low) == 0.0f); CHECK (w.value (high) == 0.0f);
+    CHECK (w.value (P::router (0, P::RInt)) == Approx (-0.4f));
+    w.pull (ring.translated (-30.0f, 40.0f));                                            // o mouse pode sair de cima: ela so apaga ao soltar
+    CHECK (rim() > dimmed + 0.15f);
+    w.letGo();
+    CHECK (rim() == dimmed);
+    CHECK (w.value (low) == 0.0f);
+    w.processor.undo();
+    CHECK (w.value (low) == Approx (-0.4f)); CHECK (w.value (high) == Approx (0.4f));
+
+    // ---- com um via o triangulo se divide: cada metade se arrasta sozinha, e o espaco entre elas move as duas
+    w.drag ({ 119.0f, 331.2f + 2.0f }, { 119.0f, 331.2f + 12.0f });
+    CHECK (w.value (low) < -0.6f); CHECK (w.value (high) == Approx (0.4f));
+    w.processor.undo();
+    w.drag ({ 119.0f, 304.8f - 2.0f }, { 119.0f, 304.8f - 12.0f });
+    CHECK (w.value (low) == Approx (-0.4f)); CHECK (w.value (high) > 0.6f);
+    w.processor.undo();
+    w.drag ({ 119.0f, 326.0f }, { 119.0f, 316.0f });
+    CHECK (w.value (low) > -0.2f); CHECK (w.value (high) - w.value (low) == Approx (0.8f).margin (0.01));
+}
+
 TEST_CASE ("RND altera o som sem mexer no volume, no filtro ligado nem nos osciladores", "[interface]")
 {
     Window w;
