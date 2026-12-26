@@ -80,14 +80,15 @@ documento [PARAMETROS.md](PARAMETROS.md) saem dela. Para acrescentar um parâmet
 3. acrescente o ID em `tests/data/parameter_ids.txt` e gere `docs/PARAMETROS.md` de novo com `es3_parameter_doc`.
 
 Depois da primeira versão publicada, um ID ou uma faixa existente **não pode mudar**, porque projetos salvos dependem
-deles. Há um teste que acusa isso.
+deles. Há um teste que acusa isso. Um parâmetro que perde a função fica na tabela com `retired`: preso no valor padrão e sem automação.
 
 ## Estado do projeto
 
 O host recebe um XML (`ES3`, versão 5) com os parâmetros por ID, o nome e os dados do preset — inclusive chaves que esta
 versão não conhece, que são mantidas —, os nomes das Digiwaves importadas, a qualidade e o estado da janela. Parâmetros ausentes ficam no
 valor padrão. Projetos da versão 1.0.0 (XML versão 1) abrem inteiros; o Aliasing deles é convertido para a escala nova. Até a versão 2, um parâmetro
-ausente do triângulo de mistura vale o canto do oscilador 1, o padrão daquela época. Até a versão 3, o som usa o caráter *ES3 1.5.3*. Até a versão 4, um Aliasing ausente vale 50%.
+ausente do triângulo de mistura vale o canto do oscilador 1, o padrão daquela época. Até a versão 3, e nos projetos da 1.5.4 à 1.5.6 com `sound_character` em 1, os
+botões Cut estão na escala da 1.5.3 e são convertidos. Até a versão 4, um Aliasing ausente vale 50%.
 
 As preferências (idioma, skin, barra, dicas, mouse) valem para todos os projetos e ficam em `%APPDATA%\ES3\Preferencias.xml`.
 

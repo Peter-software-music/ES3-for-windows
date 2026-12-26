@@ -208,7 +208,6 @@ void Voice::makeTargets (const Shared& s)
         }
     }
     for (int l = 0; l < kNumLayers; ++l) oscTarget.layer[l] = s[P::LayerTriangle + l];
-    oscTarget.bright = s.classic;
     oscTarget.noiseColour = std::min (std::max (mod (Target::OscWaves) + mod (Target::Osc3Wave), -1.0f), 1.0f);
 
     // ------------------------------------------------------------------ triangulo de mistura
@@ -224,7 +223,6 @@ void Voice::makeTargets (const Shared& s)
     f.on = s.on (P::FltOn);
     f.series = s.on (P::FltSeries);
     f.fat = s.on (P::Flt2Fat);
-    f.classic = s.classic;
     f.mode1 = (Filter1Mode) s.integer (P::Flt1Mode);
     f.slope2 = s.integer (P::Flt2Slope);
     f.blend = std::min (std::max (s[P::FltBlend] + mod (Target::FltBlend), -1.0f), 1.0f);

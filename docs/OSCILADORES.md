@@ -23,7 +23,7 @@ A ordem e o conteúdo são os do ES2 (D). Medido nas gravações (G):
 - a senoide tem pico de 0,77 da serra;
 - o ruído é branco entre 120 Hz e 15 kHz (±3 dB), com valor médio de 0,31.
 
-**Brilho da serra.** No caráter Clássico, a dente de serra ganha um realce suave nos agudos: +0,7 dB em 4 kHz, +1,7 em 8 kHz, +2,4 em 12 kHz e +3 em 20 kHz (P). Vale
+**Brilho da serra.** A dente de serra ganha um realce suave nos agudos: +0,7 dB em 4 kHz, +1,7 em 8 kHz, +2,4 em 12 kHz e +3 em 20 kHz (P). Vale
 para a serra comum e a em sync. Ondas básicas e Digiwaves importadas tocam como estão no arquivo.
 
 **Camadas do oscilador 1.** Em *Avançado*, o oscilador 1 pode tocar até cinco ondas juntas, cada uma com o seu volume: um triângulo, uma serra, uma quadrada e duas quadradas

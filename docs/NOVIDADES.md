@@ -41,7 +41,7 @@
 - **Drive:** menos ganho e mais saturação, com harmônicos mais fortes. **Distortion Hard** ficou bem mais agressiva.
 - **Dente de serra** mais brilhante, cerca de +2 a +3 dB entre 10 e 20 kHz. Ondas importadas não são alteradas.
 - **Velocity para o volume e para o pan**, no botão *Avançado*. Funciona com a velocity do Piano roll.
-- Quem preferir o som anterior tem a opção **Caráter do som: ES3 1.5.3** em *Avançado*. Projetos e presets salvos já abrem com ela e continuam iguais.
+- Quem preferir o som anterior tem a opção **Caráter do som: ES3 1.5.3** em *Avançado*. Projetos e presets salvos já abrem com ela e continuam iguais. (A opção saiu na 1.5.7.)
 
 **Presets de mais cinco sintetizadores**
 

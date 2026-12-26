@@ -47,7 +47,7 @@ TEST_CASE ("Dente de serra: harmonicos em 1/k, com o brilho de cada ajuste de Al
         auto p = only (osc, osc == 0 ? kSaw1 : kSaw23);
         p[P::Aliasing] = aliasing;
         const auto a = playNote (p, 57, 0.95);
-        return toDb (toneAmplitude (a.left, a.fs, k * f0, 4800, 38400) / toneAmplitude (a.left, a.fs, f0, 4800, 38400) * k);
+        return toDb (toneAmplitude (a.left, a.fs, k * f0, 4800, 38400) / toneAmplitude (a.left, a.fs, f0, 4800, 38400) * k) - sheen (k * f0) + sheen (f0);
     };
     for (int osc : { 0, 1, 2 })
         for (int k : { 2, 5, 20, 45, 65, 85 })
@@ -83,12 +83,13 @@ TEST_CASE ("Quadrada tem so harmonicos impares; o pulso do oscilador 1 tem largu
 {
     const double f0 = noteToHz (57);
     const auto square = harmonics (playNote (only (0, kSquare1), 57, 0.95), f0, 20);
+    auto pure = [f0] (double level, int k) { return toDb (level) + sheen (k * f0) - sheen (f0); };
     for (int k = 2; k <= 20; k += 2) REQUIRE (toDb (square[(size_t) k - 1] / square[0]) < -70);
-    for (int k = 3; k <= 15; k += 2) REQUIRE (toDb (square[(size_t) k - 1] / square[0]) == Approx (toDb (1.0 / k)).margin (0.3));
+    for (int k = 3; k <= 15; k += 2) REQUIRE (toDb (square[(size_t) k - 1] / square[0]) == Approx (pure (1.0 / k, k)).margin (0.3));
 
     const auto pulse = harmonics (playNote (only (0, kPulse1), 57, 0.95), f0, 12);
     for (int k : { 3, 6, 9, 12 }) REQUIRE (toDb (pulse[(size_t) k - 1] / pulse[0]) < -60);
-    REQUIRE (toDb (pulse[1] / pulse[0]) == Approx (toDb (0.5)).margin (0.1));      // |sen(2pi/3)|/2 : |sen(pi/3)|
+    REQUIRE (toDb (pulse[1] / pulse[0]) == Approx (pure (0.5, 2)).margin (0.1));      // |sen(2pi/3)|/2 : |sen(pi/3)|
 }
 
 TEST_CASE ("Triangulo cai com 1/k2 e a senoide e pura sem Aliasing", "[osciladores]")
@@ -97,7 +98,7 @@ TEST_CASE ("Triangulo cai com 1/k2 e a senoide e pura sem Aliasing", "[oscilador
     for (int osc : { 0, 2 })
     {
         const auto tri = harmonics (playNote (only (osc, osc == 0 ? kTri1 : kTri23), 57, 0.95), f0, 9);
-        for (int k : { 3, 5, 7, 9 }) REQUIRE (toDb (tri[(size_t) k - 1] / tri[0]) == Approx (toDb (1.0 / (k * k))).margin (0.2));
+        for (int k : { 3, 5, 7, 9 }) REQUIRE (toDb (tri[(size_t) k - 1] / tri[0]) == Approx (toDb (1.0 / (k * k)) + sheen (k * f0) - sheen (f0)).margin (0.2));
         for (int k : { 2, 4, 6, 8 }) REQUIRE (toDb (tri[(size_t) k - 1] / tri[0]) < -80);
     }
     auto p = only (0, kSine1);
@@ -426,7 +427,7 @@ TEST_CASE ("Osc Start: soft e limpo, free estala um pouco e hard estala forte", 
                 REQUIRE (soft < -60.0);
                 REQUIRE (free > soft + 10.0);
                 REQUIRE (hard > -40.0);
-                REQUIRE (hard > free + 5.0);
+                REQUIRE (hard > free + 3.0);
                 // um ataque lento no ENV 3 esconde o clique, como no ES2
                 REQUIRE (click (OscStart::Hard, wave, filter, 20.0f, quality) < hard - 12.0);
             }
@@ -473,7 +474,7 @@ TEST_CASE ("Ondas basicas importadas tomam o lugar das do ES3, e so delas", "[os
         REQUIRE (inharmonicDb (other.left, other.fs, f0, 4800, 32768) < -60.0);
     }
 
-    // uma onda igual a do ES3 nao muda nada; as formas que nao foram importadas tambem nao
+    // uma onda igual a do ES3 so perde o brilho, que e dele; as formas que nao foram importadas nao mudam em nada
     BasicWaves::Sources same;
     same[(size_t) BasicWave::Saw].name = "saw";
     same[(size_t) BasicWave::Saw].harmonics = 128;
@@ -485,7 +486,14 @@ TEST_CASE ("Ondas basicas importadas tomam o lugar das do ES3, e so delas", "[os
             const auto p = only (0, wave);
             const auto a = play (p, nullptr, note), b = play (p, &saw, note);
             INFO ("forma " << wave << ", nota " << note);
-            for (size_t i = 0; i < a.size(); i += 7) REQUIRE (std::fabs (a.left[i] - b.left[i]) < 2.0e-4f);
+            if (wave != kSaw1) { REQUIRE (a.left == b.left); continue; }
+            const double f = noteToHz (note);
+            const auto x = harmonics (a, f, 24), y = harmonics (b, f, 24);
+            for (int k = 1; k * f < 20000 && k <= 24; ++k)
+            {
+                INFO ("harmonico " << k);
+                REQUIRE (toDb (x[(size_t) k - 1] / y[(size_t) k - 1]) == Approx (sheen (k * f)).margin (0.35));
+            }
         }
 
     // com sync e com a largura de pulso modulada, nada estala nem passa do volume normal

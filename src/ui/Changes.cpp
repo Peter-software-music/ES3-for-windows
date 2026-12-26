@@ -40,8 +40,8 @@ const std::vector<Release>& releases()
               "It shows up with every version you install and stays in Help, under What's new." } } },
         { "1.5.4", {
             { "Som mais perto do ES2", "Sound closer to the ES2",
-              "Cut com a curva do ES2, Drive com mais saturação, Distortion Hard mais agressiva e dente de serra mais brilhante. O som anterior continua em Avançado, em Caráter do som.",
-              "Cut with the ES2 curve, Drive with more saturation, a more aggressive Hard distortion and a brighter sawtooth. The earlier sound is still in Advanced, under Sound character." },
+              "Cut com a curva do ES2, Drive com mais saturação, Distortion Hard mais agressiva e dente de serra mais brilhante.",
+              "Cut with the ES2 curve, Drive with more saturation, a more aggressive Hard distortion and a brighter sawtooth." },
             { "Factory presets 2", "Factory presets 2",
               "42 sons para pop, eletropop, dance pop, eurodance e trance melódico.",
               "42 sounds for pop, electropop, dance pop, eurodance and melodic trance." },

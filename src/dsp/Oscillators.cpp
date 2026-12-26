@@ -269,7 +269,7 @@ void OscillatorBank::advanceLayers (Osc& o, const BlepKernel& k, const float* g,
 // Realce das ondas do proprio ES3 (as importadas ficam como sao): +1 dB em 5 kHz, +3 dB perto de 20 kHz.
 void OscillatorBank::brighten (Osc& o, int i, float* out, int n) const
 {
-    if (! goal.bright || replaced (i) || (o.wave == Wave::Layers && tables.basic != nullptr)) { o.bodyFresh = true; return; }
+    if (replaced (i) || (o.wave == Wave::Layers && tables.basic != nullptr)) { o.bodyFresh = true; return; }
     if (o.bodyFresh) { o.body = out[0]; o.bodyFresh = false; }
     float low = o.body;
     for (int s = 0; s < n; ++s)

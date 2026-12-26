@@ -20,7 +20,7 @@ public:
     enum class Waves { Es3 = 1, Es2 = 2 };
 
     // Parametros da pagina Avancado que podem ganhar um novo valor padrao
-    static constexpr std::array<int, 6> kDefaults { es3::P::Aliasing, es3::P::Character, es3::P::VelVolume, es3::P::VelPan, es3::P::Transpose, es3::P::Voices };
+    static constexpr std::array<int, 5> kDefaults { es3::P::Aliasing, es3::P::VelVolume, es3::P::VelPan, es3::P::Transpose, es3::P::Voices };
 
     struct Values
     {

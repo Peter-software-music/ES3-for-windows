@@ -116,8 +116,6 @@ Criador geral: Peter Afton. Programador e co-criador: Adriel Gibran.
                 mais limpo. "Processador" mostra o consumo na hora.
    Aliasing     0% é o mais limpo; 40% é o padrão; acima disso, mais
                 áspero.
-   Caráter      Clássico é o mais próximo do ES2; "ES3 1.5.3" mantém o som
-                daquela versão. Os projetos feitos nela já abrem com ele.
    Velocity     leva a força das notas ao volume e ao pan em qualquer som.
    Padrões      "Salvar como padrão" guarda os seus valores.
    Aparência    skin clássica ou escura, barra superior clássica ou moderna,

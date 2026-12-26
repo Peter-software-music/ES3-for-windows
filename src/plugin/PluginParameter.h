@@ -54,6 +54,7 @@ public:
     float getDefaultValue() const override { return es3::toNormalised (info, info.def); }
     bool isDiscrete() const override       { return info.kind != es3::ParamKind::Float; }
     bool isBoolean() const override        { return info.kind == es3::ParamKind::Toggle; }
+    bool isAutomatable() const override    { return ! info.retired; }
     int getNumSteps() const override       { return isDiscrete() ? (int) (info.max - info.min) + 1 : juce::AudioProcessor::getDefaultNumParameterSteps(); }
 
     juce::String getText (float n, int maxLength) const override

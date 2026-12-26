@@ -77,11 +77,10 @@ General creator: Peter Afton. Programmer and co-creator: Adriel Gibran.
 
 6. "ADVANCED" BUTTON
 
-   Quality (Draft, Default, HQ), aliasing (40% by default), sound character
-   (Classic, or the sound of ES3 1.5.3), oscillator waves, velocity to volume
-   and pan, your own default values, classic or dark skin, classic or modern
-   top bar, language, window size, help window, animations and the new
-   version notice.
+   Quality (Draft, Default, HQ), aliasing (40% by default), oscillator waves,
+   velocity to volume and pan, your own default values, classic or dark skin,
+   classic or modern top bar, language, window size, help window, animations
+   and the new version notice.
 
    In the strip at the bottom of the panel, "Macro" shows nine knobs that
    change several parameters at once, "MIDI" shows the controllers Ctrl A to

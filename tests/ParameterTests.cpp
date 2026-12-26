@@ -61,6 +61,7 @@ TEST_CASE ("Valor normalizado vai e volta sem perda", "[parametros]")
     for (int i = 0; i < kNumParams; ++i)
     {
         const auto& s = spec (i);
+        if (s.retired) { REQUIRE (fromNormalised (s, 1.0f) == s.def); continue; }              // preso no padrao
         INFO (s.id);
         for (float n = 0.0f; n <= 1.0f; n += 0.05f)
         {

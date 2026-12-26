@@ -77,11 +77,14 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
 {
     std::vector<Preset> list;
     int format = 1;
-    bool hasAliasing = false;
+    bool hasAliasing = false, oldCut = false;           // oldCut: os botoes Cut estao na escala da 1.5.3
+    bool inHertz[2] {};                                 // "800 Hz" vale em qualquer escala
     auto finish = [&]                       // chamado ao fim de cada preset
     {
-        if (list.empty() || format >= 2) return;
+        if (list.empty()) return;
         auto& p = list.back();
+        if (oldCut) p.patch.convertOldCut (! inHertz[0], ! inHertz[1]);
+        if (format >= 2) return;
         if (hasAliasing) p.patch[P::Aliasing] = aliasingFromVersion1 (p.patch[P::Aliasing]);
         recoverEs2Digiwaves (p);
     };
@@ -100,10 +103,11 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
             finish();
             list.emplace_back();
             list.back().patch.useOldMix();
-            list.back().patch.useOldSound();
+            list.back().patch.useOldVolume();
             list.back().patch.useOldAliasing();
             format = 1;
-            hasAliasing = false;
+            hasAliasing = inHertz[0] = inHertz[1] = false;
+            oldCut = true;
             continue;
         }
         if (list.empty())
@@ -126,7 +130,8 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
             parse (value, v);
             format = (int) v;
             if (format >= 5) p.patch[P::Aliasing] = spec (P::Aliasing).def;
-            if (format >= 4) for (int f : { P::Volume, P::Character }) p.patch[f] = spec (f).def;
+            if (format >= 4) p.patch[P::Volume] = spec (P::Volume).def;
+            oldCut = format < 4;
             if (format >= 3)
                 for (int i = 0; i < kMaxVectorPoints; ++i)
                     for (int f : { P::point (i, P::PtMixX), P::point (i, P::PtMixY) }) p.patch[f] = spec (f).def;
@@ -143,6 +148,7 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
             if (key.compare (14, 4, "bank") == 0) d.bank = value;
             else if (key.compare (14, 4, "name") == 0) d.wave = value;
         }
+        else if (key == spec (P::RetiredCharacter).id) oldCut = value != "0" && value != spec (P::RetiredCharacter).choices[0];      // da 1.5.4 a 1.5.6
         else if (const int i = findParam (key); i >= 0)
         {
             hasAliasing |= i == P::Aliasing;
@@ -150,7 +156,7 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
             const bool plain = parse (value, v);
             if (plain || textToValue (i, value, v))
             {
-                if (! plain && format < 4 && spec (i).unit == Unit::CutNorm) v = classicCut (v);           // "800 Hz" na curva antiga
+                if (spec (i).unit == Unit::CutNorm) inHertz[i == P::Flt1Cut ? 0 : 1] = ! plain;
                 p.patch[i] = constrain (spec (i), v);
             }
             else

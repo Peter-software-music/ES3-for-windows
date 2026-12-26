@@ -11,7 +11,7 @@ pelos próprios testes; ele acompanha cada versão em *Releases*. Sem todos os t
 | Qualidade | `QualityTests` | Draft, Default e HQ com a mesma afinação, o mesmo nível e o mesmo timbre; troca sem estalo; som igual em qualquer tamanho de bloco |
 | Macros | `MacroTests` | alcance de cada macro, centro sem efeito, limites, gravação em `.pst` |
 | Presets | `PresetTests`, `FactoryTests` | gravar e ler, arquivos danificados, conversão de `.pst` nas três variantes, ida e volta em `.pst`, RND, volume dos presets de fábrica |
-| Caráter do som | `CharacterTests` | curva do Cut, *shelf* da ressonância plano de 8,5 a 20 kHz e só com o Cut no máximo, os formatos de *Banda*, Drive, Distortion Hard, brilho da serra, velocity; projetos antigos com o som antigo |
+| Caráter do som | `CharacterTests` | curva do Cut, *shelf* da ressonância plano de 8,5 a 20 kHz e só com o Cut no máximo, os formatos de *Banda*, Drive, Distortion Hard, brilho das ondas, velocity; presets com o som da 1.5.3 mantêm o corte e o volume |
 | Outros sintetizadores | `FamilyTests` | `.pst` RX1, RXM, RXP, RXE e RFM2: cada controle lido e gravado, arquivos com menos valores (versões antigas do Logic), arquivos danificados |
 | Digiwaves | `DigiwaveTests` | WAV e AIFF em todos os formatos, arquivos recusados, reconhecimento do conjunto do ES2, ondas básicas |
 | Pastas e bancos | `LibraryTests` | menu de presets, soundbanks, ZIP, mudanças feitas no Explorador, ondas importadas depois do `.pst`, onda ausente, Digiwaves nativas trocadas, apagadas e restauradas; pastas apagadas, movidas e renomeadas que não voltam em uma atualização nem depois de desinstalar |

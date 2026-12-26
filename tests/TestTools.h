@@ -23,7 +23,6 @@ struct Audio
 inline Patch plainPatch()
 {
     Patch p;
-    p.useOldSound();                    // sem os realces do carater classico, medidos em CharacterTests.cpp
     p.useOldMix();                      // o triangulo no canto do oscilador 1
     p[P::FltOn] = 0;
     p[P::Volume] = 0;
@@ -89,6 +88,14 @@ inline double toneAmplitude (const std::vector<float>& x, double fs, double hz, 
 }
 
 inline double toDb (double x) { return 20.0 * std::log10 (std::max (x, 1.0e-12)); }
+
+// O brilho das ondas do ES3, em dB: 2,2 vezes os agudos, com um polo em 9 kHz. As formas puras sao medidas descontando-o.
+inline double sheen (double hz, double fs = 48000.0)
+{
+    const double c = 1.0 - std::exp (-2.0 * kPi * 9000.0 / fs);
+    const auto low = c / (1.0 - (1.0 - c) * std::polar (1.0, -2.0 * kPi * hz / fs));
+    return toDb (std::abs (1.0 + 1.2 * (1.0 - low)));
+}
 
 inline double rms (const std::vector<float>& x, size_t from = 0, size_t count = 0)
 {

@@ -170,7 +170,6 @@ TEST_CASE ("Presets de fabrica 2: nomes proprios, sem repetir os da primeira col
         CHECK_FALSE (p.comment.empty());
         CHECK_FALSE (p.englishComment.empty());
         CHECK (p.unknown.empty());
-        CHECK (p.patch.i (P::Character) == (int) SoundCharacter::Classic);
         for (const auto& text : { p.name, p.comment, p.englishName, p.englishComment })
             for (const char* other : { "Apple", "Logic", "ES2", "Virus", "Nord", "Sylenth", "JP-", "Roland", "Gaga", "Guetta", "Akon" }) CHECK_FALSE (contains (text, other));
         ++categories[p.category];

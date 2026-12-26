@@ -202,7 +202,7 @@ es3::Patch everythingVisible()
 }
 
 bool isRouterParam (int p) { return p >= P::Router0 && p < P::Point0; }
-bool isAdvanced (int p) { return p == P::Aliasing || p == P::Transpose || p == P::Character || p == P::VelVolume || p == P::VelPan || (p >= P::LayerTriangle && p <= P::LayerSub2); }
+bool isAdvanced (int p) { return p == P::Aliasing || p == P::Transpose || p == P::VelVolume || p == P::VelPan || (p >= P::LayerTriangle && p <= P::LayerSub2); }
 bool isController (int p) { return p >= P::CtrlA && p < P::CtrlA + es3::kNumCtrlSlots; }
 
 const Rect kRnd { 314, 257, 218, 19 }, kPages { 648, 274, 52, 50 }, kStripModes { 0, 484, 66, 30 };
@@ -268,7 +268,7 @@ TEST_CASE ("Todos os parametros podem ser alterados com o mouse", "[interface]")
     reached.insert (P::VecCount);                                                        // Shift e Alt + clique: testado em "Vetor"
     for (int i = 0; i < es3::kNumParams; ++i)
     {
-        if (i == P::point (0, P::PtTime)) continue;                                      // o ponto 1 e o inicio: nao tem tempo
+        if (i == P::point (0, P::PtTime) || es3::spec (i).retired) continue;             // o ponto 1 e o inicio: nao tem tempo
         INFO ("sem controle na interface: " << es3::spec (i).id);
         CHECK (reached.count (i) == 1);
     }
@@ -281,7 +281,7 @@ TEST_CASE ("Todo parametro mudado por automacao aparece na tela", "[interface]")
     const auto base = everythingVisible();
     for (int i = 0; i < es3::kNumParams; ++i)
     {
-        if (i == P::point (0, P::PtTime)) continue;
+        if (i == P::point (0, P::PtTime) || es3::spec (i).retired) continue;
         auto patch = base;
         if (i >= P::Point0 && i < P::point (es3::kMaxVectorPoints, 0)) patch[P::VecSelected] = (float) ((i - P::Point0) / P::kPointFields + 1);
         const auto& s = es3::spec (i);

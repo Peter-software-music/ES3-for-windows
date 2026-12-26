@@ -177,8 +177,6 @@ String parameterText (int p)
         case P::Transpose:     return say ("Desloca todas as notas recebidas, em semitons.", "Shifts every incoming note, in semitones.");
         case P::Aliasing:      return say ("Quanto dos sons \"dobrados\" dos osciladores digitais fica no timbre, também na senoide. 0%: o mais limpo possível. 30%: como nas ondas medidas do ES2. 40%: o padrão. Acima disso, mais áspero.",
                                            "How much of the digital oscillators' folded sound stays in the timbre, on the sine too. 0%: as clean as possible. 30%: as in the measured ES2 waves. 40%: the default. Above that, harsher.");
-        case P::Character:     return say ("Clássico: drive, ressonância, corte e agudos mais próximos do ES2. ES3 1.5.3: o som exato daquela versão, usado pelos presets e projetos antigos.",
-                                           "Classic: drive, resonance, cutoff and highs closer to the ES2. ES3 1.5.3: the exact sound of that version, used by older presets and projects.");
         case P::VelVolume:     return say ("Quanto a força da tecla (o Velocity do piano roll) muda o volume da nota. Soma-se ao Vel da ENV 3. Trocar de preset não altera este ajuste.",
                                            "How much key velocity (the piano roll's Velocity) changes the level of the note. Adds to Vel of ENV 3. Changing presets does not alter this setting.");
         case P::VelPan:        return say ("Leva a nota para um lado conforme a força da tecla: fraca de um lado, forte do outro, 64 no centro. Trocar de preset não altera este ajuste.",

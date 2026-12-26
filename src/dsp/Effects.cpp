@@ -37,7 +37,6 @@ void Effects::setTargets (const EffectSettings& s, int length, int times)
     // O botao vai de 0 a 20 dB, como no ES2. O volume de saida cai com metade do ganho: foi o que deixou os presets
     // reais com distorcao tao fortes quanto os outros (veja docs/EFEITOS.md).
     distGoal.gain = dbToGain (kDistortionDb * clamp01 (s.distortion));
-    classic = s.classic;
     distGoal.wet = clamp01 (s.distortion * 20.0f);
     distGoal.level = 1.0f / std::sqrt (distGoal.gain);
     distGoal.trim = 0.34f + 0.42f * clamp01 (s.distortion);
@@ -65,20 +64,11 @@ float Effects::distortOne (Channel& c, float x) const
     float y = 0.0f;
     if (dist.hard > 0.0f)
     {
-        // "Hard": recorte abrupto, como um fuzz
-        if (classic)
-        {
-            // recorte digital seguido de uma valvula empurrada: bordas retas, muitos harmonicos e um pouco de assimetria
-            const float hot = dist.gain * std::sqrt (dist.gain) * 1.7f * x;
-            const float clip = std::min (std::max (hot, -1.0f), 1.0f);
-            constexpr float bias = 0.16f;
-            y = dist.hard * dist.trim * (0.55f * clip + 0.62f * (fastTanh (1.9f * clip + 0.35f * std::min (std::max (hot, -2.0f), 2.0f) + bias) - fastTanh (bias)));
-        }
-        else
-        {
-            const float v = std::min (std::max (dist.gain * x, -1.0f), 1.0f);
-            y = dist.hard * (v - 0.12f * v * v * v);
-        }
+        // "Hard": recorte digital seguido de uma valvula empurrada: bordas retas, muitos harmonicos e um pouco de assimetria
+        const float hot = dist.gain * std::sqrt (dist.gain) * 1.7f * x;
+        const float clip = std::min (std::max (hot, -1.0f), 1.0f);
+        constexpr float bias = 0.16f;
+        y = dist.hard * dist.trim * (0.55f * clip + 0.62f * (fastTanh (1.9f * clip + 0.35f * std::min (std::max (hot, -2.0f), 2.0f) + bias) - fastTanh (bias)));
     }
     if (dist.hard < 1.0f)
     {

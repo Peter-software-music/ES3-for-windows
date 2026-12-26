@@ -148,12 +148,8 @@ void Engine::updateShared()
 
     const float upwards = target[P::BendUp], downwards = target[P::BendDown] < 0.0f ? upwards : target[P::BendDown];
     shared.bend = bendNow * (bendNow >= 0.0f ? upwards : downwards);
-    shared.classic = target.i (P::Character) == (int) SoundCharacter::Classic;
-    for (int f : { 0, 1 })
-    {
-        const float knob = p[(size_t) (f == 0 ? P::Flt1Cut : P::Flt2Cut)];
-        shared.cut[f] = shared.classic ? classicCut (knob) : knob;
-    }
+    shared.cut[0] = cutFromKnob (p[(size_t) P::Flt1Cut]);
+    shared.cut[1] = cutFromKnob (p[(size_t) P::Flt2Cut]);
     shared.lfo1Hz = lfoRateHz (p[(size_t) P::Lfo1Rate]);
     const float analog = p[(size_t) P::Analog];
     shared.analogCut = analog > 0.0f ? tuning::analogCutoff * std::cbrt (analog * analog) : 0.0f;
@@ -202,7 +198,6 @@ void Engine::updateShared()
     EffectSettings fx;
     fx.distortion = p[(size_t) P::DistAmount];
     fx.hard = target.on (P::DistHard);
-    fx.classic = shared.classic;
     fx.tone = p[(size_t) P::DistTone];
     fx.type = (ModFx) target.i (P::ModFxType);
     fx.intensity = p[(size_t) P::ModFxIntensity];

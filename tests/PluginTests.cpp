@@ -156,7 +156,8 @@ TEST_CASE ("Projeto salvo pela versao 1.0.0 abre inteiro, com o Aliasing na esca
     for (int i = 0; i < es3::kNumParams; ++i)
     {
         INFO (es3::spec (i).id);
-        if (i != P::Aliasing) REQUIRE (p.param (i).get() == Approx (original.param (i).get()).margin (1e-4).epsilon (1e-4));
+        const bool cut = i == P::Flt1Cut || i == P::Flt2Cut;           // o botao muda de lugar para o corte ficar na mesma frequencia
+        if (i != P::Aliasing) REQUIRE ((cut ? es3::cutFromKnob (p.param (i).get()) : p.param (i).get()) == Approx (original.param (i).get()).margin (1e-4).epsilon (1e-4));
     }
     CHECK (p.param (P::Aliasing).get() == Approx (0.5));               // 80% da escala antiga
     CHECK (p.presetInfo().name == "Baixo do projeto");
@@ -165,6 +166,58 @@ TEST_CASE ("Projeto salvo pela versao 1.0.0 abre inteiro, com o Aliasing na esca
     CHECK (p.uiState().scale == Approx (1.5));
     CHECK (p.uiState().routerPage);
     CHECK_FALSE (p.isEdited());
+}
+
+TEST_CASE ("Projetos com o som da 1.5.3 abrem com o corte na mesma frequencia, e o som antigo nao volta mais", "[plugin][estado][versoes]")
+{
+    const OwnFolder folder;
+    const auto character = juce::String (es3::spec (P::RetiredCharacter).id);
+    auto open = [&] (int version, std::optional<int> choice)                 // da 1.5.4 a 1.5.6 (versoes 4 e 5) o som antigo era uma opcao
+    {
+        juce::XmlElement xml ("ES3");
+        xml.setAttribute ("version", version);
+        auto fill = [&] (juce::XmlElement& e, double cut)
+        {
+            auto* params = e.createNewChildElement ("params");
+            params->setAttribute ("flt1_cutoff", cut); params->setAttribute ("flt2_cutoff", 1.0);
+            if (choice) params->setAttribute (juce::Identifier (character), *choice);
+        };
+        fill (xml, 0.608);
+        auto* other = xml.createNewChildElement ("compare");
+        other->setAttribute ("original", false);
+        fill (*other, 0.5);
+        juce::MemoryBlock state;
+        juce::AudioProcessor::copyXmlToBinary (xml, state);
+        auto p = std::make_unique<ES3Processor>();
+        p->setStateInformation (state.getData(), (int) state.getSize());
+        return p;
+    };
+    for (auto [version, choice, converted] : { std::tuple { 3, std::optional<int>(), true }, { 4, std::optional (1), true }, { 5, std::optional (1), true }, { 5, std::optional (0), false }, { 4, std::optional<int>(), false } })
+    {
+        INFO ("versao " << version << ", opcao " << choice.value_or (-1));
+        auto p = open (version, choice);
+        CHECK (p->param (P::Flt1Cut).get() == Approx (converted ? 0.4 : 0.608).margin (0.001));
+        CHECK (p->param (P::Flt2Cut).get() == 1.0f);
+        CHECK (p->param (P::RetiredCharacter).get() == 0.0f);
+        p->compare();                                                         // o outro lado do Compare tambem
+        CHECK (p->param (P::Flt1Cut).get() == Approx (converted ? es3::knobFromCut (0.5f) : 0.5f).margin (0.001));
+
+        // salvo e aberto de novo, nada e convertido outra vez
+        juce::MemoryBlock again;
+        p->getStateInformation (again);
+        ES3Processor q;
+        q.setStateInformation (again.getData(), (int) again.getSize());
+        CHECK (q.param (P::Flt1Cut).get() == Approx (p->param (P::Flt1Cut).get()).margin (1e-5));
+    }
+
+    // para o host, o parametro continua no mesmo lugar da lista, mas nao se move nem se automatiza
+    ES3Processor p;
+    auto& old = p.param (P::RetiredCharacter);
+    CHECK_FALSE (old.isAutomatable());
+    CHECK (p.param (P::VelVolume).isAutomatable());
+    old.setValueNotifyingHost (1.0f);
+    CHECK (old.get() == 0.0f);
+    CHECK (old.getValue() == 0.0f);
 }
 
 TEST_CASE ("O mesmo projeto reaberto produz o mesmo som", "[plugin][estado]")

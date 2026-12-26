@@ -230,7 +230,8 @@ std::vector<ParamSpec> buildTable()
         flt (MacroDetune + m, std::string ("macro_") + macros[m][0], std::string ("Macro ") + macros[m][1], Group::Macros, -1.0f, 1.0f, 0.0f, Unit::Macro, true);
 
     // ---- 1.5.4
-    choice (Character, "sound_character", "Sound Character", Group::Advanced, { "Classic", "ES3 1.5.3" }, 0);
+    choice (RetiredCharacter, "sound_character", "Sound Character", Group::Advanced, { "Classic", "ES3 1.5.3" }, 0);
+    t[RetiredCharacter].retired = true;
     flt    (VelVolume, "vel_volume", "Velocity to Volume", Group::Advanced, 0.0f, 1.0f, 0.0f, Unit::Percent);
     flt    (VelPan,    "vel_pan",    "Velocity to Pan",    Group::Advanced, -1.0f, 1.0f, 0.0f, Unit::Macro);
     const char* const layers[][2] = { { "triangle", "Triangle" }, { "saw", "Sawtooth" }, { "square", "Square" }, { "sub1", "Square -1 Oct" }, { "sub2", "Square -2 Oct" } };
@@ -268,7 +269,7 @@ int findParam (const std::string& id)
 
 float constrain (const ParamSpec& s, float v)
 {
-    if (! std::isfinite (v)) return s.def;
+    if (! std::isfinite (v) || s.retired) return s.def;
     if (s.kind != ParamKind::Float) v = std::round (v);
     return std::clamp (v, s.min, s.max);
 }
@@ -292,10 +293,12 @@ Patch::Patch()
     for (size_t i = 0; i < t.size(); ++i) v[i] = t[i].def;
 }
 
-void Patch::useOldSound()
+void Patch::useOldVolume() { (*this)[P::Volume] = -3.0f; }
+
+void Patch::convertOldCut (bool first, bool second)
 {
-    (*this)[P::Volume] = -3.0f;
-    (*this)[P::Character] = (float) SoundCharacter::Version153;
+    if (first)  (*this)[P::Flt1Cut] = knobFromCut ((*this)[P::Flt1Cut]);
+    if (second) (*this)[P::Flt2Cut] = knobFromCut ((*this)[P::Flt2Cut]);
 }
 
 void Patch::useOldAliasing() { (*this)[P::Aliasing] = 0.5f; }
@@ -376,9 +379,9 @@ double cutoffHz (float c) { return 20.0 * std::exp2 (10.0 * (double) c); }
 
 // No ES2 do Logic Platinum, o botao em 0,400 corta onde o ES3 cortava em 0,608: o comeco do curso anda depressa e o fim,
 // devagar. Uma potencia passa por esse ponto e pelos dois extremos.
-static constexpr float kClassicCurve = 0.543f;
-float classicCut (float knob)     { return knob <= 0.0f ? 0.0f : std::pow (std::min (knob, 1.0f), kClassicCurve); }
-float classicKnob (float cut)     { return cut <= 0.0f ? 0.0f : std::pow (std::min (cut, 1.0f), 1.0f / kClassicCurve); }
+static constexpr float kCutCurve = 0.543f;
+float cutFromKnob (float knob)    { return knob <= 0.0f ? 0.0f : std::pow (std::min (knob, 1.0f), kCutCurve); }
+float knobFromCut (float cut)     { return cut <= 0.0f ? 0.0f : std::pow (std::min (cut, 1.0f), 1.0f / kCutCurve); }
 
 const char* ccName (int cc)
 {
@@ -573,7 +576,7 @@ bool textToValue (int index, const std::string& input, float& result)
         case Unit::Thousandths:  return hasNumber ? done (contains (text, "%") ? n / 100.0f : n) : false;
         case Unit::GlideTime:
         case Unit::Milliseconds: return hasNumber ? done (ms) : false;
-        case Unit::CutNorm:      if (hasNumber && contains (text, "hz")) return done (classicKnob ((float) std::log2 (std::max (20.0, (double) n * (contains (text, "khz") ? 1000.0 : 1.0)) / 20.0) / 10.0f));
+        case Unit::CutNorm:      if (hasNumber && contains (text, "hz")) return done (knobFromCut ((float) std::log2 (std::max (20.0, (double) n * (contains (text, "khz") ? 1000.0 : 1.0)) / 20.0) / 10.0f));
                                  return hasNumber ? done (n) : false;
         case Unit::LfoRate:      if (text == "dc") return done (0.0f); return hasNumber ? done (lfoRatePosition (n)) : false;
         case Unit::Lfo2Rate:     { if (text == "dc") return done (0.0f); float p; if (syncFromText (p)) return done (p); return hasNumber ? done (lfoRatePosition (n)) : false; }

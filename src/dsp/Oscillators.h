@@ -20,7 +20,6 @@ struct OscTargets
     float morph[kNumOscs] {};                   // 0 = transicao suave entre Digiwaves, 1 = transicao brusca
     float noiseColour = 0.0f;                   // -1 passa-baixas ("vermelho") .. 0 branco .. +1 passa-altas ("azul")
     float layer[kNumLayers] {};                 // camadas do oscilador 1: triangulo, serra, quadrada e as duas oitavas abaixo
-    bool bright = false;                        // realce de agudos das ondas do ES3 (carater classico)
     float level[kNumOscs] {};                   // niveis ja com o triangulo de mistura
 };
 

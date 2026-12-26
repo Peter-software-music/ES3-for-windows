@@ -329,8 +329,6 @@ std::vector<std::uint8_t> exportEs2 (const Preset& preset, std::vector<std::stri
         }
     }
 
-    if (p.i (P::Character) != (int) SoundCharacter::Classic)          // a curva do botao Cut do ES2 e a do carater classico
-        for (int i : { (int) P::Flt1Cut, (int) P::Flt2Cut }) p[i] = classicKnob (p[i]);
     if (p[P::VelVolume] != 0.0f || p[P::VelPan] != 0.0f)
         note (tr ("O ES2 não tem os ajustes de velocity da página Avançado; eles ficaram de fora.", "The ES2 does not have the velocity settings of the Advanced page; they were left out."));
     if (std::any_of (p.v.begin() + P::LayerTriangle, p.v.begin() + P::LayerTriangle + kNumLayers, [] (float v) { return v > 0.0f; }))

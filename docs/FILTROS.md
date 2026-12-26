@@ -4,13 +4,13 @@ Legenda: **D** documentado · **G** gravações/imagem · **R** presets reais ·
 
 ## Cortes e ressonâncias
 
-Os botões de corte vão de 0 a 1 e cobrem dez oitavas, de 20 Hz a 20 kHz (I). No caráter **Clássico**, o padrão, o botão segue a comparação feita pela equipe
-com o ES2 do Logic Platinum 5.5: **0.400 no ES2 equivale ao 0.608 da 1.5.3** (P). No caráter **ES3 1.5.3** vale a reta anterior,
-`corte = 20 Hz · 2^(10·valor)`. Uma modulação de 1,00 desloca dez oitavas; com `Kybd` a 0,50 o corte acompanha o teclado de semitom em semitom, como no manual (D).
+Os botões de corte vão de 0 a 1 e cobrem dez oitavas, de 20 Hz a 20 kHz (I): `corte = 20 Hz · 2^(10·posição^0,543)`. A curva segue a comparação feita pela equipe
+com o ES2 do Logic Platinum 5.5: **0.400 no ES2 corta onde uma reta cortaria em 0.608** (P), em 1353 Hz. Até a 1.5.3 o botão era essa reta; presets e projetos daquela
+época são convertidos ao abrir, e o corte fica na mesma frequência. Uma modulação de 1,00 desloca dez oitavas; com `Kybd` a 0,50 o corte acompanha o teclado de semitom em semitom, como no manual (D).
 
 ### Perto do fim do curso
 
-No caráter Clássico, medido com o filtro 2 em 12 dB:
+Medido com o filtro 2 em 12 dB:
 
 | Cut | 1.000 | 0.980 | 0.900 | 0.800 |
 |---|---|---|---|---|
@@ -18,7 +18,7 @@ No caráter Clássico, medido com o filtro 2 em 12 dB:
 
 ### Ressonância com o Cut no máximo
 
-Um filtro todo aberto não corta nada, e um pico em 20 kHz mal se ouve. Por isso, no caráter Clássico, com o botão *Cut* **no máximo**, a ressonância age como a banda *shelf*
+Um filtro todo aberto não corta nada, e um pico em 20 kHz mal se ouve. Por isso, com o botão *Cut* **no máximo**, a ressonância age como a banda *shelf*
 de um equalizador: levanta **por igual** toda a faixa de 8,5 a 20 kHz, e quanto mais ressonância, mais forte. É um recurso do ES3, desenhado pela equipe com um
 equalizador (P). Medido no som inicial, em 44,1 kHz, girando o *Res* de um dos filtros (os dois dão o mesmo resultado):
 
@@ -72,25 +72,22 @@ Passa-baixas em escada de quatro estágios, com saídas de 12, 18 e 24 dB (D; a 
 
 ## Drive
 
-**Caráter Clássico, o padrão.** Mais saturação e menos ganho que na 1.5.3 (P). Medido com uma dente de serra, e com uma senoide para os harmônicos em 100%:
+Um saturador com ganho (P). Em zero sobra só a curvatura `2·tanh(x/2)`, compatível com o terceiro harmônico de −38 dB visto na gravação filtrada (G). Ao subir, um
+joelho mais duro toma o lugar do suave: satura bastante, aumenta pouco o volume e dá harmônicos ímpares que diminuem devagar, como nas gravações do ES2. Uma parte do
+som, até 45%, passa sem saturar e conserva o desenho da onda. Medido com uma dente de serra, e com uma senoide para os harmônicos em 100%:
 
 | Drive | 25% | 50% | 75% | 100% | | Harmônico | 3º | 5º | 7º | 9º |
 |---|---|---|---|---|---|---|---|---|---|---|
-| Volume, Clássico | +2,9 dB | +4,4 dB | +5,1 dB | +5,7 dB | | Clássico | −12 dB | −18 dB | −24 dB | −29 dB |
-| Volume, 1.5.3 | +2,7 dB | +5,0 dB | +6,9 dB | +8,4 dB | | 1.5.3 | −16 dB | −28 dB | −40 dB | −51 dB |
-
-**Caráter ES3 1.5.3.** Um saturador suave com ganho (P). Em zero sobra só a curvatura `2·tanh(x/2)`, compatível com o terceiro harmônico de −38 dB visto na gravação
-filtrada (G). Ao subir, o som entra mais forte no saturador, até +13 dB, e uma parte dele, até 30%, passa sem saturar. É essa parte que conserva o
-desenho da onda: na 1.5.0, com até +32 dB e sem ela, quase tudo virava uma onda quadrada.
+| Volume | +2,9 dB | +4,4 dB | +5,1 dB | +5,7 dB | | Nível | −12 dB | −18 dB | −24 dB | −30 dB |
 
 Medido com uma senoide no nível máximo de uma nota, com os dois overdrives da ligação em série:
 
 | Drive | 0% | 25% | 50% | 75% | 100% |
 |---|---|---|---|---|---|
-| Volume | 0 dB | +2,8 dB | +5,3 dB | +7,3 dB | +8,9 dB |
+| Volume | 0 dB | +3,1 dB | +4,9 dB | +5,6 dB | +6,1 dB |
 
-De 0 a 100%, o pico da senoide passa de 1,39 para 1,22 vez o valor eficaz (1,41 é a senoide pura, 1,00 a quadrada) e o terceiro harmônico, de −34
-para −16 dB. Na dente de serra, essa razão vai de 1,96 para 1,45.
+De 0 a 100%, o pico da senoide passa de 1,39 para 1,13 vez o valor eficaz (1,41 é a senoide pura, 1,00 a quadrada) e o terceiro harmônico, de −34
+para −12 dB. Na dente de serra, essa razão vai de 1,95 para 1,47.
 
 ## Série, paralelo e Blend
 

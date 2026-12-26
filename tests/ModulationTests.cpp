@@ -185,7 +185,7 @@ TEST_CASE ("Kybd em Cut 1+2 com intensidade 0,5 acompanha a afinacao", "[modulac
     auto p = plainPatch();
     p[P::FltOn] = 1; p[P::FltSeries] = 0; p[P::FltBlend] = -1; p[P::FltReset] = 1; p[P::Flt1Res] = 1;
     p[P::Osc1On] = p[P::Osc2On] = p[P::Osc3On] = 0;
-    p[P::Flt1Cut] = (float) (std::log2 (noteToHz (60) / 20) / 10);
+    p[P::Flt1Cut] = knobFromCut ((float) (std::log2 (noteToHz (60) / 20) / 10));
     route (p, 2, Target::Cut12, Source::Kybd, 0.5f);
     for (int note : { 48, 60, 72, 84 })
     {

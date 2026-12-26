@@ -314,7 +314,7 @@ TEST_CASE ("Gravacao em .pst: o arquivo gerado e lido de volta com os mesmos val
         auto& p = a.patch;
         p[P::Aliasing] = spec (P::Aliasing).def; p[P::VecLoopSmooth] = spec (P::VecLoopSmooth).def;
         p[P::Transpose] = 0;
-        for (int m = P::Character; m < kNumParams; ++m) p[m] = 0;
+        for (int m = P::RetiredCharacter; m < kNumParams; ++m) p[m] = 0;
         for (int m = P::MacroDetune; m <= P::MacroRelease; ++m) p[m] = 0;                        // conferidos em MacroTests.cpp
         p[P::point (0, P::PtTime)] = 0;
         for (int i : { (int) P::VecSelected, (int) P::VecSustain, (int) P::VecLoop }) p[i] = std::min (p[i], p[P::VecCount]);

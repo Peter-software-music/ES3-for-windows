@@ -47,6 +47,7 @@ struct ParamSpec
     Unit unit = Unit::None;
     bool smooth = false;               // suavizado pelo motor para evitar "zipper noise"
     std::vector<std::string> choices;  // para Choice
+    bool retired = false;              // sem efeito: fica na tabela, preso no padrao, para nao mudar a ordem dos outros no host
 };
 
 namespace P
@@ -92,8 +93,8 @@ enum Index : int
     MacroDetune = Point0 + kMaxVectorPoints * kPointFields,
     MacroWave, MacroCutoff, MacroReso, MacroMod, MacroAttack, MacroDecay, MacroSustain, MacroRelease,
 
-    // 1.5.4: carater do som, resposta a velocidade e camadas do oscilador 1 (docs/OSCILADORES.md)
-    Character, VelVolume, VelPan,
+    // 1.5.4: resposta a velocidade e camadas do oscilador 1 (docs/OSCILADORES.md). O primeiro escolhia o som da 1.5.3 e saiu na 1.5.7
+    RetiredCharacter, VelVolume, VelPan,
     LayerTriangle, LayerSaw, LayerSquare, LayerSub1, LayerSub2,
 
     // 1.5.6: o formato da ressonancia de cada filtro, no menu do botao Res
@@ -112,7 +113,6 @@ constexpr int kNumParams = P::Count;
 
 // ---------------------------------------------------------------- enumeracoes usadas pelo motor
 enum class KeyMode { Poly, Mono, Legato };
-enum class SoundCharacter { Classic, Version153 };          // o segundo e o som das versoes ate a 1.5.3
 enum class OscStart { Free, Soft, Hard };
 enum class Filter1Mode { Lo, Hi, Peak, BR, BP };
 enum class ResonanceBand { Auto, Wide, Narrow, Shelf };    // Auto: um pico no corte; com o corte no maximo, um shelf de 8,5 a 20 kHz
@@ -201,8 +201,8 @@ float fxSpeedPosition (float hz);
 float pitchModCents (float intensity);      // tabela oficial do manual (0..1 -> 0..3600 cents, com sinal)
 float scaledTargetFactor (float mod);       // +1 = x10, -1 = x0,04
 double cutoffHz (float cutNorm);            // 0..1 -> 20..20480 Hz (10 oitavas)
-float classicCut (float knob);              // posicao do botao Cut no carater classico -> cutNorm (0,400 -> 0,608)
-float classicKnob (float cutNorm);          // o contrario
+float cutFromKnob (float knob);             // posicao do botao Cut -> cutNorm, na curva do ES2 (0,400 -> 0,608)
+float knobFromCut (float cutNorm);          // o contrario
 
 const char* ccName (int cc);                // nome curto do controlador MIDI, no estilo do painel
 
@@ -212,7 +212,8 @@ struct Patch
     std::array<float, (size_t) kNumParams> v {};
 
     Patch();   // valores padrao
-    void useOldSound(); // ate a versao 1.5.3: volume inicial de -3 dB e o carater daquela versao
+    void useOldVolume(); // ate a versao 1.5.3, o volume inicial era de -3 dB
+    void convertOldCut (bool first = true, bool second = true);   // ate a 1.5.3, o botao Cut era o proprio cutNorm: ele muda de lugar para o corte ficar onde estava
     void useOldMix();   // ate a versao 1.5.0, o padrao do triangulo de mistura era o oscilador 1 sozinho
     void useOldAliasing();      // ate a versao 1.5.4, o padrao era 50%
     float operator[] (int i) const { return v[(size_t) i]; }

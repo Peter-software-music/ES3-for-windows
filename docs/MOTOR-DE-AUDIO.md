@@ -20,8 +20,9 @@ Ao soltar uma tecla em Mono, o som volta para a tecla ainda presa sem novo dispa
 **Velocity (D).** Como no ES2, a ENV 3 tem o controle `Vel` e o Router tem a fonte `Velo`. Em *Avançado*, *Velocity para o volume* e *para o pan* (extras do ES3) fazem
 o mesmo em qualquer preset.
 
-**Caráter do som.** *Clássico* reúne os ajustes da 1.5.4 em diante: a curva do Cut, a ressonância com o Cut no máximo, o Drive, a Distortion Hard e o brilho da serra. *ES3 1.5.3* é o motor
-anterior, com saída idêntica bit a bit em 60 sons sorteados. Projetos e presets feitos até a 1.5.3 abrem com ele.
+**Caráter do som.** Desde a 1.5.7 há um só, o clássico: a curva do Cut, a ressonância com o Cut no máximo, o Drive, a Distortion Hard e o brilho da serra que chegaram na
+1.5.4. A opção de voltar ao motor da 1.5.3 saiu. Projetos e presets feitos com ela abrem com o corte dos filtros na mesma frequência e com o som clássico no resto. O
+parâmetro `sound_character` continua na lista do host, sem efeito e sem automação, só para não mudar a ordem dos outros.
 
 **Unison (D).** Em Mono e Legato, empilha tantas vozes quanto `Voices`. Em Poly, usa duas vozes por nota.
 A desafinação vem do botão Analog; as vozes se espalham no estéreo até 60% (P). As vozes **se somam**, sem compensação

@@ -78,7 +78,7 @@ TEST_CASE ("Macros: sentido e tamanho de cada um", "[macros]")
     CHECK (with (base, P::MacroDetune, 1)[P::Osc2Fine] == Approx (50));                  // 4 + 50, no fim da faixa
     CHECK (with (base, P::MacroDetune, 0.5f)[P::Osc2Fine] == Approx (16.5f));
     CHECK (with (base, P::MacroDetune, 0.5f)[P::Osc3Fine] == Approx (-18.5f));
-    CHECK (with (base, P::MacroCutoff, 0.5f)[P::Flt1Cut] == Approx (0.8f));              // tres oitavas acima
+    CHECK (with (base, P::MacroCutoff, 0.5f)[P::Flt1Cut] == Approx (0.8f));              // tres decimos do curso
     CHECK (with (base, P::MacroCutoff, -1)[P::Flt2Cut] == Approx (0.0f).margin (1e-6));
     CHECK (with (base, P::MacroReso, 1)[P::Flt1Res] == Approx (0.95f));
     CHECK (with (base, P::MacroReso, -1)[P::Flt2Res] == Approx (0.0f).margin (1e-6));
@@ -104,7 +104,7 @@ TEST_CASE ("Macros: sentido e tamanho de cada um", "[macros]")
 TEST_CASE ("Macros: o motor os ouve sem mudar o som quando estao no centro", "[macros]")
 {
     auto p = plainPatch();
-    p[P::FltOn] = 1; p[P::FltSeries] = 1; p[P::Flt1Cut] = 0.5f; p[P::Flt2Cut] = 0.5f;
+    p[P::FltOn] = 1; p[P::FltSeries] = 1; p[P::Flt1Cut] = p[P::Flt2Cut] = 0.3f;
     for (int r = 0; r < kNumRouters; ++r) p[P::router (r, P::RTarget)] = 0;
     auto play = [] (const Patch& q) { return playNote (q, 45, 0.5); };
     auto brightness = [] (const Audio& a) { return toneAmplitude (a.left, a.fs, 110 * 12, 8000, 12000) / toneAmplitude (a.left, a.fs, 110, 8000, 12000); };

@@ -496,13 +496,16 @@ ES3Processor::Sound ES3Processor::read (const juce::XmlElement& xml, int version
 {
     Sound s;        // parametros ausentes no projeto salvo ficam no valor padrao (o da epoca dele)
     if (version < 3) s.patch.useOldMix();
-    if (version < 4) s.patch.useOldSound();
+    if (version < 4) s.patch.useOldVolume();
     if (version < 5) s.patch.useOldAliasing();
     if (const auto* params = xml.getChildByName ("params"))
         for (int i = 0; i < es3::kNumParams; ++i)
             if (params->hasAttribute (juce::String (es3::spec (i).id)))
                 s.patch[i] = es3::constrain (es3::spec (i), (float) params->getDoubleAttribute (juce::String (es3::spec (i).id)));
     if (version < 2) s.patch[es3::P::Aliasing] = es3::aliasingFromVersion1 (s.patch[es3::P::Aliasing]);
+    // o som da 1.5.3, que da 1.5.4 a 1.5.6 era uma opcao, tinha outra escala no botao Cut
+    const auto* params = xml.getChildByName ("params");
+    if (version < 4 || (params != nullptr && params->getDoubleAttribute (juce::String (es3::spec (es3::P::RetiredCharacter).id)) >= 0.5)) s.patch.convertOldCut();
     for (const auto* e : xml.getChildWithTagNameIterator ("digiwave"))
         if (const int o = e->getIntAttribute ("osc") - 1; juce::isPositiveAndBelow (o, es3::kNumOscs))
             s.waves[(size_t) o] = { e->getStringAttribute ("bank").toStdString(), e->getStringAttribute ("name").toStdString() };

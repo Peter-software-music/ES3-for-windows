@@ -12,7 +12,8 @@
 // Chaves desconhecidas (de uma versao futura, por exemplo) sao preservadas e gravadas de volta.
 // Arquivos da versao 1.0.0 nao tem a linha "format"; ao serem lidos, o ajuste de Aliasing passa para a escala nova.
 // Ate o formato 2 (versao 1.5.0), a posicao omitida no triangulo de mistura era o oscilador 1 sozinho; agora e o centro.
-// Ate o formato 3 (versao 1.5.3), sem as linhas "volume" e "sound_character" valem -3 dB e o som daquela versao.
+// Ate o formato 3 (versao 1.5.3), sem a linha "volume" vale -3 dB, e os botoes Cut estao em outra escala: ao ler, eles mudam de
+// lugar para o corte ficar na mesma frequencia. Da 1.5.4 a 1.5.6 a linha "sound_character" dizia qual das duas escalas vale.
 // Ate o formato 4 (versao 1.5.4), sem a linha "aliasing" vale 50%.
 #pragma once
 

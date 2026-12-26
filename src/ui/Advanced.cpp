@@ -15,7 +15,7 @@ namespace
 const Rect kSound { 14, 54, 332, 416 }, kLooks { 354, 54, 332, 256 }, kFiles { 354, 320, 332, 150 };
 const Rect kTrack { 32, 178, 296, 8 };
 const Rect kGroove = kTrack.withSizeKeepingCentre (kTrack.getWidth(), 2.0f);       // a linha do trilho
-constexpr float kCharacterRow = 223.0f, kWavesRow = 244.0f, kVelocityRow = 284.0f, kLayersRow = 315.0f, kTransposeRow = 341.0f, kVoicesRow = 360.0f, kLoadRow = 379.0f;
+constexpr float kWavesRow = 244.0f, kVelocityRow = 284.0f, kLayersRow = 315.0f, kTransposeRow = 341.0f, kVoicesRow = 360.0f, kLoadRow = 379.0f;
 const Rect kVoices { 122, kVoicesRow - 5.5f, 44, 11 }, kLoad { 122, kLoadRow - 5.5f, 44, 11 };
 
 // visores que alteram um parametro
@@ -61,7 +61,6 @@ AdvancedPage::AdvancedPage (Services& s) : ParamControl (s, { 0, 0, kWidth, kHei
     addAndMakeVisible (backdrop);
     backdrop.setBounds (getLocalBounds());
     watch (P::Aliasing);
-    watch (P::Character);
     for (const auto& f : kFields) watch (f.param);
     using V = Settings::Values;
     auto& commands = services.commands();
@@ -75,9 +74,6 @@ AdvancedPage::AdvancedPage (Services& s) : ParamControl (s, { 0, 0, kWidth, kHei
     light (tip::HqOffline, { 34, 145 }, [] { return say ("Exportar a música sempre em HQ", "Always export the song in HQ"); }, &V::hqOffline);
     button (tip::Panic, { 212, kVoicesRow - 7.5f, 120, 15 }, [] { return say ("Silenciar tudo", "All notes off"); }, [this] { services.processor.silence(); });
     button (tip::Report, { 212, kLoadRow - 7.5f, 120, 15 }, [] { return say ("Relatar um problema…", "Report a problem…"); }, [this] { services.showReport(); });
-    for (int c = 0; c < 2; ++c)
-        options.push_back ({ P::Character, { 148.0f + 94.0f * (float) c, kCharacterRow - 7.5f, 90, 15 }, false, [c] { return c == 0 ? say ("Clássico", "Classic") : String ("ES3 1.5.3"); },
-                             [this, c] { return index (P::Character) == c; }, [this, c] { setOnce (P::Character, (float) c); }, {} });
 
     // as ondas basicas: sem as do ES2 neste computador tocam as do ES3, e a outra opcao espera por elas
     for (bool es2 : { false, true })
@@ -165,7 +161,7 @@ int AdvancedPage::paramAt (Point p) const
 {
     if (kTrack.expanded (8, 10).contains (p)) return P::Aliasing;
     for (const auto& f : kFields) if (f.area.expanded (0, 1).contains (p)) return f.param;
-    return Rect (148, kCharacterRow - 7.5f, 184, 15).contains (p) ? (int) P::Character : -1;
+    return -1;
 }
 
 float AdvancedPage::travel (int p) const { return p == P::Aliasing ? kTrack.getWidth() : 160.0f; }
@@ -173,7 +169,7 @@ float AdvancedPage::travel (int p) const { return p == P::Aliasing ? kTrack.getW
 Rect AdvancedPage::menuArea (int p) const
 {
     for (const auto& f : kFields) if (f.param == p) return f.area;
-    return p == P::Character ? Rect (148, kCharacterRow - 7.5f, 184, 15) : kTrack;
+    return kTrack;
 }
 
 int AdvancedPage::tipAt (Point p) const
@@ -219,7 +215,6 @@ void AdvancedPage::mouseDown (const juce::MouseEvent& e)
 void AdvancedPage::mouseDoubleClick (const juce::MouseEvent& e)
 {
     const int p = paramAt (at (e));
-    if (p == P::Character) return;
     if (p >= 0 && p != P::Aliasing) typeValue (p, menuArea (p)); else ParamControl::mouseDoubleClick (e);
 }
 
@@ -255,7 +250,6 @@ void AdvancedPage::drawBackdrop (Graphics& g)
     const float usual = spec (P::Aliasing).def;
     text (g, String (juce::roundToInt (100.0f * usual)) + say ("%  padrão", "%  default"), { kTrack.getX() + kTrack.getWidth() * usual, under }, 6.0f, ink (0xff1b3039), Face::Ui);
     text (g, say ("100%  mais áspero", "100%  harshest"), { kTrack.getRight() + 6.0f, under }, 6.0f, ink (0xff1b3039), Face::Ui, Align::Right);
-    label (g, say ("Caráter do som", "Sound character"), 28, kCharacterRow, 114);
     label (g, say ("Ondas dos osciladores", "Oscillator waves"), 28, kWavesRow, 114);
     label (g, say ("Velocidade da tecla  >  volume", "Key velocity  >  volume"), 28, kVelocityRow, 116);
     label (g, say (">  panorama", ">  pan"), 200, kVelocityRow, 84);
@@ -270,8 +264,8 @@ void AdvancedPage::drawBackdrop (Graphics& g)
     lcd (g, kVoices);
     label (g, say ("Processador", "CPU"), 28, kLoad.getCentreY());
     lcd (g, kLoad);
-    paragraph (g, say ("Guarda Aliasing, caráter, velocidade, transposição e número de vozes como o ponto de partida dos novos ES3 e do Init.",
-                       "Keeps Aliasing, character, velocity, transpose and number of voices as the starting point of new ES3 instances and of Init."),
+    paragraph (g, say ("Guarda Aliasing, velocidade, transposição e número de vozes como o ponto de partida dos novos ES3 e do Init.",
+                       "Keeps Aliasing, velocity, transpose and number of voices as the starting point of new ES3 instances and of Init."),
                { 28, 433, 304, 0 }, 6.0f, 11.6f, ink (0xff3c5661));
 
     // ---- aparencia

@@ -1,5 +1,5 @@
-// O carater classico (1.5.4): curva do Cut, ressonancia no fim do curso, Drive, Distortion Hard, brilho das ondas, resposta a
-// velocity e as camadas do oscilador 1. O som das versoes anteriores e medido nos outros arquivos.
+// O carater do som do ES3: curva do Cut, ressonancia no fim do curso, Drive, Distortion Hard, brilho das ondas, resposta a velocity
+// e as camadas do oscilador 1. No fim, o que acontece com presets da 1.5.3, que tinha outro som.
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -12,16 +12,15 @@ using Catch::Approx;
 
 namespace
 {
-Patch classicPatch()
+Patch plain()
 {
     auto p = plainPatch();
-    p[P::Character] = (float) SoundCharacter::Classic;
     p[P::Aliasing] = 0;
     return p;
 }
 Patch filtered (int which)
 {
-    auto p = classicPatch();
+    auto p = plain();
     p[P::FltOn] = 1;
     p[P::FltBlend] = which == 1 ? -1.0f : 1.0f;
     return p;
@@ -41,26 +40,18 @@ std::vector<double> harmonics (const Audio& a, double f0, int count)
 }
 }
 
-TEST_CASE ("Carater classico: o Cut em 0,400 corta onde a versao 1.5.3 cortava em 0,608", "[carater]")
+TEST_CASE ("Botao Cut: em 0,400 o corte fica em 0,608 do caminho, como no ES2", "[carater]")
 {
-    CHECK (classicCut (0.4f) == Approx (0.608f).margin (0.001));
-    CHECK (classicCut (0.0f) == 0.0f);
-    CHECK (classicCut (1.0f) == 1.0f);
-    for (float c : { 0.05f, 0.3f, 0.7f, 0.95f }) CHECK (classicKnob (classicCut (c)) == Approx (c).margin (1e-4));
+    CHECK (cutFromKnob (0.4f) == Approx (0.608f).margin (0.001));
+    CHECK (cutFromKnob (0.0f) == 0.0f);
+    CHECK (cutFromKnob (1.0f) == 1.0f);
+    for (float c : { 0.05f, 0.3f, 0.7f, 0.95f }) CHECK (knobFromCut (cutFromKnob (c)) == Approx (c).margin (1e-4));
     float v = 0;
     REQUIRE (textToValue (P::Flt1Cut, "800 Hz", v));
-    CHECK (cutoffHz (classicCut (v)) == Approx (800).epsilon (0.001));
-
-    const double f0 = noteToHz (45);
-    auto now = filtered (1), old = now;
-    now[P::Flt1Cut] = 0.4f;
-    old[P::Flt1Cut] = 0.608f; old[P::Character] = (float) SoundCharacter::Version153;
-    const auto a = playNote (now, 45, 1.0), b = playNote (old, 45, 1.0);
-    CHECK (band (a, f0, 200, 3000) == Approx (band (b, f0, 200, 3000)).margin (0.5));
-    CHECK (band (a, f0, 12000, 18000) > band (b, f0, 12000, 18000) + 3);              // passa um pouco mais de agudos
+    CHECK (cutoffHz (cutFromKnob (v)) == Approx (800).epsilon (0.001));
 }
 
-TEST_CASE ("Carater classico: com o corte no maximo, a ressonancia vira um shelf plano de 8,5 a 20 kHz", "[carater][ressonancia]")
+TEST_CASE ("Com o corte no maximo, a ressonancia vira um shelf plano de 8,5 a 20 kHz", "[carater][ressonancia]")
 {
     const double f0 = noteToHz (57);
     const std::vector<double> edges { 60, 1000, 3000, 8500, 10000, 12000, 14000, 16000, 18000, 19800 };       // o shelf comeca na quarta faixa
@@ -115,7 +106,7 @@ TEST_CASE ("Carater classico: com o corte no maximo, a ressonancia vira um shelf
     for (float series : { 1.0f, 0.0f })
         for (int res : { P::Flt1Res, P::Flt2Res })
         {
-            auto p = classicPatch();
+            auto p = plain();
             p[P::FltOn] = 1; p[P::FltBlend] = series > 0 ? 0.0f : (res == P::Flt1Res ? -1.0f : 1.0f); p[P::FltSeries] = series; p[P::FltDrive] = series > 0 ? 0.4f : 0.0f;
             check (p, res, 48000, Quality::Default);
         }
@@ -142,7 +133,7 @@ TEST_CASE ("O shelf da ressonancia so existe com o corte no maximo", "[carater][
         {
             INFO ("Cut " << knob);
             p[cut] = knob;
-            const double hz = cutoffHz (classicCut (knob));
+            const double hz = cutoffHz (cutFromKnob (knob));
             const double peak = gain (hz * 0.93, hz * 1.04), above = gain (hz * 1.25, 21500), below = gain (hz * 0.3, hz * 0.5);
             CHECK (peak > 12);
             CHECK (above < peak - 8);
@@ -171,11 +162,11 @@ TEST_CASE ("O shelf da ressonancia so existe com o corte no maximo", "[carater][
         CHECK (treble (q) - treble (p) > 10);                       // de 9 a 18 kHz
     }
 
-    // com FM no filtro 2, o corte nunca esta parado no maximo: a ressonancia segue sendo a do filtro, como na versao 1.5.3
-    auto throughFm = [] (ResonanceBand b, bool classic = true)
+    // com FM no filtro 2, o corte nunca esta parado no maximo: a ressonancia segue sendo a do filtro
+    auto throughFm = [] (ResonanceBand b, float knob = 1.0f)
     {
         FilterTargets t;
-        t.classic = classic; t.series = false; t.blend = 1; t.res2 = 0.7f; t.fm = 0.3f; t.band[1] = b;
+        t.series = false; t.blend = 1; t.cut2 = t.knob[1] = knob; t.res2 = 0.7f; t.fm = 0.3f; t.band[1] = b;
         std::vector<float> x (9600), sine (9600);
         for (size_t i = 0; i < x.size(); ++i) { x[i] = 0.002f * (float) std::sin (2 * kPi * 12000 * (double) i / 48000); sine[i] = (float) std::sin (2 * kPi * 100 * (double) i / 48000); }
         FilterSection f;
@@ -183,13 +174,13 @@ TEST_CASE ("O shelf da ressonancia so existe com o corte no maximo", "[carater][
         for (size_t i = 0; i + kTick <= x.size(); i += kTick) { f.setTargets (t, kTick, 48000); f.process (kTick, x.data() + i, sine.data() + i); }
         return toDb (rms (x, 4800));
     };
-    CHECK (std::fabs (throughFm (ResonanceBand::Auto) - throughFm (ResonanceBand::Auto, false)) < 1);
+    CHECK (std::fabs (throughFm (ResonanceBand::Auto) - throughFm (ResonanceBand::Auto, 0.97f)) < 2);
     CHECK (std::fabs (throughFm (ResonanceBand::Auto) - throughFm (ResonanceBand::Shelf)) > 3);
 }
 
 TEST_CASE ("Ressonancias juntas: em serie, dois shelfs nao passam do ganho de um, e um apito nao e realcado pelo outro filtro", "[carater][ressonancia]")
 {
-    auto p = classicPatch();
+    auto p = plain();
     p[P::FltOn] = 1;
     const double f0 = noteToHz (45);
     const double flat = band (playNote (p, 45, 1.0), f0, 10000, 19000);
@@ -205,57 +196,50 @@ TEST_CASE ("Ressonancias juntas: em serie, dois shelfs nao passam do ganho de um
     CHECK (peak (playNote (p, 45, 1.0).left, 9600) < 1.3 * alone);
 }
 
-TEST_CASE ("Banda da ressonancia: pico largo, pico estreito e shelf em qualquer corte e carater", "[carater][ressonancia]")
+TEST_CASE ("Banda da ressonancia: pico largo, pico estreito e shelf em qualquer corte", "[carater][ressonancia]")
 {
-    for (float character : { 0.0f, 1.0f })
-        for (int which : { 1, 2 })
+    for (int which : { 1, 2 })
+    {
+        auto gain = [&] (ResonanceBand b, float knob, float res, double hz, int slope = 2)
         {
-            auto gain = [&] (ResonanceBand b, float knob, float res, double hz, int slope = 2)
+            FilterTargets t;
+            t.series = false; t.blend = which == 1 ? -1.0f : 1.0f; t.slope2 = slope;
+            t.band[which - 1] = b;
+            (which == 1 ? t.cut1 : t.cut2) = knob; (which == 1 ? t.res1 : t.res2) = res;
+            FilterSection f;
+            f.snapTo (t, 48000);
+            std::vector<float> x (9600), none ((size_t) kTick);
+            for (size_t i = 0; i < x.size(); ++i) x[i] = (float) (0.002 * std::sin (2 * kPi * hz * (double) i / 48000));
+            for (size_t i = 0; i + kTick <= x.size(); i += kTick) { f.setTargets (t, kTick, 48000); f.process (kTick, x.data() + i, none.data()); }
+            return toDb (toneAmplitude (x, 48000, hz, 4800, 4800) / 0.002);
+        };
+        auto lift = [&] (ResonanceBand b, float knob, float res, double hz) { return gain (b, knob, res, hz) - gain (b, knob, 0, hz); };
+        const float middle = (float) (std::log2 (1000.0 / 20.0) / 10.0);
+        INFO ("filtro " << which);
+        for (auto b : { ResonanceBand::Wide, ResonanceBand::Narrow })
+            for (float r : { 0.3f, 0.6f, 1.0f })
             {
-                FilterTargets t;
-                t.classic = character < 0.5f; t.series = false; t.blend = which == 1 ? -1.0f : 1.0f; t.slope2 = slope;
-                t.band[which - 1] = b;
-                (which == 1 ? t.cut1 : t.cut2) = knob; (which == 1 ? t.res1 : t.res2) = res;
-                FilterSection f;
-                f.snapTo (t, 48000);
-                std::vector<float> x (9600), none ((size_t) kTick);
-                for (size_t i = 0; i < x.size(); ++i) x[i] = (float) (0.002 * std::sin (2 * kPi * hz * (double) i / 48000));
-                for (size_t i = 0; i + kTick <= x.size(); i += kTick) { f.setTargets (t, kTick, 48000); f.process (kTick, x.data() + i, none.data()); }
-                return toDb (toneAmplitude (x, 48000, hz, 4800, 4800) / 0.002);
-            };
-            auto lift = [&] (ResonanceBand b, float knob, float res, double hz) { return gain (b, knob, res, hz) - gain (b, knob, 0, hz); };
-            const float middle = (float) (std::log2 (1000.0 / 20.0) / 10.0);
-            INFO ("filtro " << which << ", carater " << character);
-            for (auto b : { ResonanceBand::Wide, ResonanceBand::Narrow })
-                for (float r : { 0.3f, 0.6f, 1.0f })
-                {
-                    INFO ("banda " << (int) b << ", ressonancia " << r);
-                    CHECK (lift (b, middle, r, 1000) > 23.0 * r);                                       // o pico segue o corte...
-                    CHECK (lift (b, 1.0f, r, 13000) > 23.0 * r);                                        // ... ate 13 kHz, com ele aberto
-                    CHECK (std::fabs (lift (b, middle, r, 60)) < 1.0);
-                }
-            // a uma oitava do meio, o largo ainda realca bastante e o estreito quase nada
-            CHECK (lift (ResonanceBand::Wide, middle, 0.8f, 500) > 5);
-            CHECK (lift (ResonanceBand::Narrow, middle, 0.8f, 500) < 1);
-            CHECK (lift (ResonanceBand::Wide, 1.0f, 0.8f, 8500) > 7);
-            CHECK (lift (ResonanceBand::Narrow, 1.0f, 0.8f, 8500) < 1.5);
-            // a altura no corte e a mesma nas tres inclinacoes do filtro 2
-            if (which == 2) for (int slope : { 0, 1 }) CHECK (gain (ResonanceBand::Wide, middle, 0.7f, 1000, slope) == Approx (gain (ResonanceBand::Wide, middle, 0.7f, 1000, 2)).margin (0.6));
-            // o shelf nao olha para o corte
-            for (float knob : { middle, 0.8f, 1.0f })
-                for (double hz : { 9000.0, 12000.0, 16000.0 })
-                {
-                    INFO ("Cut " << knob << ", " << hz << " Hz");
-                    CHECK (lift (ResonanceBand::Shelf, knob, 0.6f, hz) == Approx (14.4).margin (1.4));
-                    CHECK (std::fabs (lift (ResonanceBand::Shelf, knob, 0.6f, 1000)) < 0.3);
-                }
-        }
-
-    // no som da versao 1.5.3, a opcao automatica nao muda nada
-    auto p = filtered (2);
-    p[P::Character] = (float) SoundCharacter::Version153;
-    p[P::Flt2Res] = 0.6f;
-    CHECK (band (playNote (p, 45, 1.0), noteToHz (45), 8500, 10000) < band (playNote (filtered (2), 45, 1.0), noteToHz (45), 8500, 10000) + 6);
+                INFO ("banda " << (int) b << ", ressonancia " << r);
+                CHECK (lift (b, middle, r, 1000) > 23.0 * r);                                       // o pico segue o corte...
+                CHECK (lift (b, 1.0f, r, 13000) > 23.0 * r);                                        // ... ate 13 kHz, com ele aberto
+                CHECK (std::fabs (lift (b, middle, r, 60)) < 1.0);
+            }
+        // a uma oitava do meio, o largo ainda realca bastante e o estreito quase nada
+        CHECK (lift (ResonanceBand::Wide, middle, 0.8f, 500) > 5);
+        CHECK (lift (ResonanceBand::Narrow, middle, 0.8f, 500) < 1);
+        CHECK (lift (ResonanceBand::Wide, 1.0f, 0.8f, 8500) > 7);
+        CHECK (lift (ResonanceBand::Narrow, 1.0f, 0.8f, 8500) < 1.5);
+        // a altura no corte e a mesma nas tres inclinacoes do filtro 2
+        if (which == 2) for (int slope : { 0, 1 }) CHECK (gain (ResonanceBand::Wide, middle, 0.7f, 1000, slope) == Approx (gain (ResonanceBand::Wide, middle, 0.7f, 1000, 2)).margin (0.6));
+        // o shelf nao olha para o corte
+        for (float knob : { middle, 0.8f, 1.0f })
+            for (double hz : { 9000.0, 12000.0, 16000.0 })
+            {
+                INFO ("Cut " << knob << ", " << hz << " Hz");
+                CHECK (lift (ResonanceBand::Shelf, knob, 0.6f, hz) == Approx (14.4).margin (1.4));
+                CHECK (std::fabs (lift (ResonanceBand::Shelf, knob, 0.6f, 1000)) < 0.3);
+            }
+    }
 }
 
 TEST_CASE ("Banda da ressonancia: trocar de formato, abrir e fechar o corte com uma nota soando nao causa estalo", "[carater][ressonancia][estabilidade]")
@@ -284,86 +268,93 @@ TEST_CASE ("Banda da ressonancia: trocar de formato, abrir e fechar o corte com 
     }
 }
 
-TEST_CASE ("Carater classico: o Drive satura mais e aumenta menos o volume", "[carater][drive]")
+TEST_CASE ("Drive: satura bastante e aumenta pouco o volume", "[carater][drive]")
 {
-    auto run = [] (SoundCharacter c, float drive, float wave)
+    auto run = [] (float drive, float wave)
     {
         auto p = filtered (1);
-        p[P::Character] = (float) c; p[P::FltDrive] = drive; p[P::Osc1Wave] = wave;
+        p[P::FltDrive] = drive; p[P::Osc1Wave] = wave;
         return playNote (p, 57, 1.0);
     };
     const double f0 = noteToHz (57);
-    auto harmonic = [&] (const Audio& a, int k) { return toDb (toneAmplitude (a.left, a.fs, k * f0, 9600, 32768) / toneAmplitude (a.left, a.fs, f0, 9600, 32768)); };
-    const auto classic = SoundCharacter::Classic, before = SoundCharacter::Version153;
     double last = -100;
     for (float d : { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f })
     {
-        const double level = toDb (rms (run (classic, d, 2).left, 9600));
+        const double level = toDb (rms (run (d, 2).left, 9600));
         CHECK (level > last);
         last = level;
     }
-    const double off = toDb (rms (run (classic, 0, 2).left, 9600));
-    CHECK (last - off < 7.0);
-    CHECK (last < toDb (rms (run (before, 1, 2).left, 9600)) - 1.5);
-    const auto now = run (classic, 1, 5), then = run (before, 1, 5);                  // senoide: so os harmonicos do Drive
-    for (int k : { 3, 5, 7, 9 }) { INFO (k); CHECK (harmonic (now, k) > harmonic (then, k) + 3); }
+    CHECK (last - toDb (rms (run (0, 2).left, 9600)) < 7.0);
+    // senoide: so os harmonicos do Drive, que diminuem devagar (3o, 5o, 7o, 9o), como nas gravacoes do ES2
+    const auto full = harmonics (run (1, 5), f0, 9);
+    const double expected[] { -12.5, -18.5, -24.2, -30.4 };
+    for (int i = 0; i < 4; ++i) { INFO (3 + 2 * i); CHECK (toDb (full[(size_t) (2 + 2 * i)] / full[0]) == Approx (expected[i]).margin (0.5)); }
 }
 
-TEST_CASE ("Carater classico: o Hard da distorcao e bem mais agressivo, sem saltar de volume", "[carater][distortion]")
+TEST_CASE ("Distortion Hard: bem mais agressiva que a Soft, sem saltar de volume", "[carater][distortion]")
 {
-    auto run = [] (SoundCharacter c, float amount, int hard = 1)
+    auto run = [] (float amount, int hard)
     {
-        auto p = classicPatch();
-        p[P::Character] = (float) c; p[P::DistAmount] = amount; p[P::DistHard] = (float) hard; p[P::Osc1Wave] = 5;
+        auto p = plain();
+        p[P::DistAmount] = amount; p[P::DistHard] = (float) hard; p[P::Osc1Wave] = 5;
         return playNote (p, 57, 1.0);
     };
-    const double f0 = noteToHz (57), dry = toDb (rms (run (SoundCharacter::Classic, 0).left, 9600));
+    const double f0 = noteToHz (57), dry = toDb (rms (run (0, 1).left, 9600));
     auto dirt = [&] (const Audio& a) { double e = 0; for (int k = 2; k < 40; ++k) { const double v = toneAmplitude (a.left, a.fs, k * f0, 9600, 32768); e += v * v; } return toDb (std::sqrt (e) / toneAmplitude (a.left, a.fs, f0, 9600, 32768)); };
     for (float d : { 0.1f, 0.25f, 0.5f, 1.0f })
     {
         INFO (d);
-        const auto now = run (SoundCharacter::Classic, d), then = run (SoundCharacter::Version153, d);
-        CHECK (dirt (now) > dirt (then) + 1.0);
-        CHECK (dirt (now) > dirt (run (SoundCharacter::Classic, d, 0)) + 1.0);
-        CHECK (std::fabs (toDb (rms (now.left, 9600)) - dry) < 7.0);
+        const auto hard = run (d, 1);
+        CHECK (dirt (hard) > dirt (run (d, 0)) + 1.0);
+        CHECK (std::fabs (toDb (rms (hard.left, 9600)) - dry) < 7.0);
     }
-    CHECK (run (SoundCharacter::Classic, 0.6f, 0).left == run (SoundCharacter::Version153, 0.6f, 0).left);       // o Soft nao mudou
 }
 
-TEST_CASE ("Carater classico: as ondas do ES3 ganham agudos; as importadas ficam como sao", "[carater][osciladores]")
+TEST_CASE ("Brilho das ondas: as do ES3 ganham agudos; as importadas ficam como sao", "[carater][osciladores]")
 {
+    CHECK (sheen (1000) == Approx (0.0).margin (0.1));
+    CHECK (sheen (5000) < 1.6);
+    CHECK (sheen (10000) > 1.4);
+    CHECK (sheen (16000) > 2.2);
+    CHECK (sheen (19000) < 4.0);
+
     const double f0 = noteToHz (45);
     BasicWaves::Sources sources;
     auto& saw = sources[(size_t) BasicWave::Saw];
     saw.name = "saw"; saw.harmonics = 128;
     for (int k = 1; k <= kDigiHarmonics; ++k) saw.s[(size_t) k] = 1.0 / k;
     const BasicWaves imported (sources);
-    auto run = [&] (float wave, SoundCharacter c, const BasicWaves* waves)
+    auto run = [&] (float wave, const BasicWaves* waves)
     {
-        auto p = classicPatch();
-        p[P::Osc1Wave] = wave; p[P::Character] = (float) c;
+        auto p = plain();
+        p[P::Osc1Wave] = wave;
         Session s (p);
         s.engine.setBasicWaves (waves);
         s.engine.noteOn (45, 1.0f);
-        return s.render (1.0);
+        return harmonics (s.render (1.0), f0, 160);
+    };
+    auto pure = [] (float wave, int k)                      // o harmonico k da forma perfeita
+    {
+        if (wave == 4.0f) return std::fabs (std::sin (kPi * k / 3)) / std::sin (kPi / 3) / k;
+        if (wave != 2.0f && k % 2 == 0) return 0.0;
+        return wave == 1.0f ? 1.0 / (k * k) : 1.0 / k;
     };
     for (float wave : { 1.0f, 2.0f, 3.0f, 4.0f })
     {
-        INFO (wave);
-        const auto now = run (wave, SoundCharacter::Classic, nullptr), then = run (wave, SoundCharacter::Version153, nullptr);
-        auto gain = [&] (double lo, double hi) { return band (now, f0, lo, hi) - band (then, f0, lo, hi); };
-        CHECK (gain (100, 1000) == Approx (0.0).margin (0.1));
-        CHECK (gain (4000, 6000) < 1.5);
-        CHECK (gain (9000, 12000) > 1.4);
-        CHECK (gain (14000, 19000) > 2.2);
-        CHECK (gain (14000, 19000) < 4.0);
+        const auto h = run (wave, nullptr);
+        for (int k : { 5, 25, 49, 85, 125, 155 })
+        {
+            INFO ("forma " << wave << ", harmonico " << k);
+            CHECK (toDb (h[(size_t) k - 1] / h[0]) == Approx (toDb (pure (wave, k)) + sheen (k * f0) - sheen (f0)).margin (0.15));
+        }
     }
-    CHECK (run (2, SoundCharacter::Classic, &imported).left == run (2, SoundCharacter::Version153, &imported).left);
+    const auto h = run (2, &imported);
+    for (int k : { 5, 25, 49, 85, 125 }) { INFO (k); CHECK (toDb (h[(size_t) k - 1] / h[0]) == Approx (toDb (1.0 / k)).margin (0.15)); }
 }
 
 TEST_CASE ("Velocity: volume e pan ajustaveis para qualquer som", "[velocity]")
 {
-    auto p = classicPatch();
+    auto p = plain();
     auto level = [&] (float velocity) { const auto a = playNote (p, 57, 0.4, 48000, velocity); return std::pair { rms (a.left, 4800), rms (a.right, 4800) }; };
     CHECK (level (0.2f).first == Approx (level (1.0f).first).epsilon (0.001));        // ENV 3 Vel e os dois ajustes em zero
     p[P::VelVolume] = 1;
@@ -419,17 +410,46 @@ TEST_CASE ("Camadas do oscilador 1: tres formas juntas e duas oitavas abaixo", "
     CHECK (worst < 1.0e-4);
 }
 
-TEST_CASE ("Presets ate a 1.5.3 continuam com o som e o volume daquela versao", "[presets][carater]")
+TEST_CASE ("Presets com o som da 1.5.3: o volume e a frequencia do corte continuam os mesmos", "[presets][carater]")
 {
     std::string error;
-    const auto old = readPresets ("ES3 preset\nformat = 3\nname = Antigo\nflt1_cutoff = 800 Hz\n", error);
-    REQUIRE (old.size() == 1);
+    auto read = [&] (const std::string& text)
+    {
+        auto list = readPresets ("ES3 preset\n" + text, error);
+        INFO (error);
+        REQUIRE_FALSE (list.empty());
+        for (const auto& p : list) CHECK (p.patch[P::RetiredCharacter] == 0.0f);                 // nunca mais e gravado de outro jeito
+        return list;
+    };
+    auto hz = [] (const Preset& p, int cut) { return cutoffHz (cutFromKnob (p.patch[cut])); };
+
+    // ate a 1.5.3, o botao em 0,608 cortava em 1353 Hz; agora esse corte fica em 0,400. Quem escreveu em Hz ja disse o corte
+    const auto old = read ("format = 3\nname = Antigo\nflt1_cutoff = 800 Hz\nflt2_cutoff = 0.608\n");
     CHECK (old[0].patch[P::Volume] == -3.0f);
-    CHECK (old[0].patch.i (P::Character) == (int) SoundCharacter::Version153);
-    CHECK (cutoffHz (old[0].patch[P::Flt1Cut]) == Approx (800).epsilon (0.001));
-    const auto recent = readPresets ("ES3 preset\nformat = 4\nname = Da 1.5.4\nES3 preset\nformat = 5\nname = Novo\n", error);
+    CHECK (hz (old[0], P::Flt1Cut) == Approx (800).epsilon (0.001));
+    CHECK (old[0].patch[P::Flt2Cut] == Approx (0.4f).margin (0.001));
+    CHECK (hz (old[0], P::Flt2Cut) == Approx (cutoffHz (0.608f)).epsilon (0.001));
+
+    // da 1.5.4 a 1.5.6, o som antigo era uma opcao, escrita depois dos cortes
+    for (const char* value : { "1", "ES3 1.5.3" })
+    {
+        const auto chosen = read (std::string ("format = 5\nname = Escolhido\nflt1_cutoff = 0.608\nflt2_cutoff = 1.5 kHz\nsound_character = ") + value + "\n");
+        CHECK (chosen[0].patch[P::Flt1Cut] == Approx (0.4f).margin (0.001));
+        CHECK (hz (chosen[0], P::Flt2Cut) == Approx (1500).epsilon (0.001));
+        CHECK (chosen[0].unknown.empty());
+    }
+    for (const char* value : { "0", "Classic" })
+        CHECK (read (std::string ("name = De fabrica\nflt1_cutoff = 0.608\nsound_character = ") + value + "\n")[0].patch[P::Flt1Cut] == 0.608f);
+
+    const auto recent = read ("format = 4\nname = Da 1.5.4\nflt1_cutoff = 0.608\nES3 preset\nformat = 5\nname = Novo\n");
     REQUIRE (recent.size() == 2);
-    for (int i : { P::Volume, P::Character }) CHECK (recent[0].patch[i] == Patch()[i]);
+    CHECK (recent[0].patch[P::Flt1Cut] == 0.608f);
+    CHECK (recent[0].patch[P::Volume] == Patch()[P::Volume]);
     CHECK (recent[1].patch.v == Patch().v);
     CHECK (Patch()[P::Volume] == 0.0f);
+
+    // salvo de novo, o preset convertido abre igual
+    const auto again = readPresets (writePreset (old[0], true), error);
+    REQUIRE (again.size() == 1);
+    CHECK (again[0].patch.v == old[0].patch.v);
 }

@@ -12,6 +12,7 @@ namespace
 {
 constexpr double kFs = 48000.0;
 float cutFor (double hz) { return (float) (std::log2 (hz / 20.0) / 10.0); }
+float knobFor (double hz) { return knobFromCut (cutFor (hz)); }
 
 // Ganho (dB) da secao de filtros para uma senoide de amplitude dada.
 double gainDb (const FilterTargets& t, double hz, double amplitude = 0.01)
@@ -125,7 +126,7 @@ TEST_CASE ("Auto-oscilacao: com Flt Reset os filtros cantam na frequencia de cor
         p[P::FltOn] = 1; p[P::FltSeries] = 0; p[P::FltReset] = 1;
         p[P::Osc1On] = p[P::Osc2On] = p[P::Osc3On] = 0;
         p[P::FltBlend] = which == 1 ? -1.0f : 1.0f;
-        p[which == 1 ? P::Flt1Cut : P::Flt2Cut] = cutFor (880);
+        p[which == 1 ? P::Flt1Cut : P::Flt2Cut] = knobFor (880);
         p[which == 1 ? P::Flt1Res : P::Flt2Res] = 1;
         const auto a = playNote (p, 60, 1.0);
         INFO ("filtro " << which);
@@ -211,15 +212,15 @@ TEST_CASE ("Drive satura e da ganho, sem transformar as ondas em quadradas", "[f
             {
                 const auto now = run (series, shape, d);
                 INFO ((series ? "serie" : "paralelo") << ", forma " << shape << ", drive " << d << ": " << now.level - off.level << " dB, crista " << now.crest << ", 3o harmonico " << now.third << " dB");
-                REQUIRE (now.level > previous.level + 1.0);                     // cada passo soa mais alto...
-                REQUIRE (now.level < off.level + 11.0);
+                REQUIRE (now.level > previous.level + 0.5);                     // cada passo soa um pouco mais alto...
+                REQUIRE (now.level < off.level + 7.0);
                 REQUIRE (now.crest < previous.crest);                           // ...e mais saturado...
-                REQUIRE (now.crest > (shape == 0 ? 1.2 : 1.27));                // ...mas uma quadrada teria crista 1
-                if (shape == 0) REQUIRE (now.third > previous.third + 1.0);
+                REQUIRE (now.crest > (shape == 0 ? 1.1 : 1.18));                // ...mas uma quadrada teria crista 1
+                if (shape == 0) REQUIRE (now.third > previous.third + 0.5);
                 previous = now;
             }
-            REQUIRE (previous.level > off.level + 8.0);
-            if (shape == 0) REQUIRE (previous.third < -14.0);                   // quadrada: -9,5 dB
+            REQUIRE (previous.level > off.level + 5.5);
+            if (shape == 0) REQUIRE (previous.third < -11.5);                   // quadrada: -9,5 dB
         }
     REQUIRE (run (true, 0, 0.0f).third == Approx (-34).margin (5));             // gravacao: -38 dB em um caminho com um unico estagio
 }
@@ -247,9 +248,9 @@ TEST_CASE ("Filtro aberto: as tres qualidades e as taxas altas tem os mesmos agu
         for (auto q : { Quality::Default, Quality::HQ })
         {
             INFO (fs << " Hz, qualidade " << (int) q);
-            REQUIRE (loss (q, fs, 10000) > -1.6);
-            REQUIRE (loss (q, fs, 15000) > -2.6);
-            REQUIRE (loss (q, fs, 18000) > -5.0);
+            REQUIRE (loss (q, fs, 10000) > -3.2);                               // a saturacao do filtro ja tira 1,5 dB de uma serra a toda
+            REQUIRE (loss (q, fs, 15000) > -5.0);
+            REQUIRE (loss (q, fs, 18000) > -6.5);
         }
     REQUIRE (loss (Quality::HQ, 44100, 20000) > -7.0);                          // antes da correcao: -18 dB
 }
@@ -260,7 +261,7 @@ TEST_CASE ("FM do filtro 2: a senoide do oscilador 1 cria bandas laterais", "[fi
     p[P::FltOn] = 1; p[P::FltSeries] = 0; p[P::FltBlend] = 1;
     p[P::Osc1Wave] = 5; p[P::Osc2Wave] = 0; p[P::Osc2Coarse] = 19;       // oscilador 2 puro, inarmonico
     p[P::point (0, P::PtMixX)] = 0; p[P::point (0, P::PtMixY)] = 0.5f;
-    p[P::Flt2Cut] = cutFor (800);
+    p[P::Flt2Cut] = knobFor (800);
     const double f1 = noteToHz (45), f2 = noteToHz (64);
     auto side = [&] (float fm)
     {
@@ -275,7 +276,7 @@ TEST_CASE ("FM do filtro 2: a senoide do oscilador 1 cria bandas laterais", "[fi
 TEST_CASE ("Botao Filter desligado deixa o som dos osciladores intacto", "[filtros]")
 {
     auto p = plainPatch();
-    p[P::Flt1Cut] = 0.1f; p[P::Flt2Cut] = 0.1f; p[P::FltDrive] = 1;
+    p[P::Flt1Cut] = p[P::Flt2Cut] = knobFor (40); p[P::FltDrive] = 1;
     p[P::FltOn] = 0;
     const auto off = playNote (p, 57, 0.2);
     auto q = plainPatch();
@@ -304,7 +305,6 @@ TEST_CASE ("Filtros continuam estaveis com modulacao violenta", "[filtros][estab
                     t.mode1 = (Filter1Mode) (int) (rng.uni() * 5); t.slope2 = (int) (rng.uni() * 3);
                     t.blend = rng.bi(); t.drive = rng.uni(); t.cut1 = rng.bi() * 1.5f; t.cut2 = rng.bi() * 1.5f;
                     t.res1 = rng.uni(); t.res2 = rng.uni(); t.fm = rng.uni();
-                    t.classic = rng.uni() > 0.5f;
                     if (bands) for (auto& b : t.band) b = (ResonanceBand) (int) (rng.uni() * 4);
                 }
                 for (int k = 0; k < kTick; ++k) { x[k] = 4.0f * rng.bi(); s[k] = rng.bi(); }
@@ -312,6 +312,6 @@ TEST_CASE ("Filtros continuam estaveis com modulacao violenta", "[filtros][estab
                 f.process (kTick, x, s);
                 for (float v : x) { REQUIRE (std::isfinite (v)); top = std::max (top, (double) std::fabs (v)); }
             }
-            REQUIRE (top < (bands ? 400 : 130));        // entrada quatro vezes maior que a dos osciladores, com drive e ressonancia no maximo
+            REQUIRE (top < (bands ? 400 : 200));        // entrada quatro vezes maior que a dos osciladores, com drive e ressonancia no maximo
         }
 }

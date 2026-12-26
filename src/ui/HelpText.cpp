@@ -350,13 +350,12 @@ HelpTopic digiwaves()
 HelpTopic advanced()
 {
     Topic t (say ("Avançado", "Advanced"));
-    t.text ("O botão Avançado, na barra superior, troca o painel pelos ajustes. Qualidade, Aliasing, caráter, velocidade, camadas e transposição ficam salvos no projeto; o resto vale para todas as janelas do ES3 neste computador.",
-            "The Advanced button, in the top bar, switches the panel to the settings. Quality, Aliasing, character, velocity, layers and transpose are saved with the project; the rest applies to every ES3 window on this computer.");
+    t.text ("O botão Avançado, na barra superior, troca o painel pelos ajustes. Qualidade, Aliasing, velocidade, camadas e transposição ficam salvos no projeto; o resto vale para todas as janelas do ES3 neste computador.",
+            "The Advanced button, in the top bar, switches the panel to the settings. Quality, Aliasing, velocity, layers and transpose are saved with the project; the rest applies to every ES3 window on this computer.");
     t.head ("Som", "Sound")
      .control (say ("Qualidade", "Quality"), tip::Quality)
      .control (say ("Exportar em HQ", "Export in HQ"), tip::HqOffline)
      .control ("Aliasing", P::Aliasing)
-     .control (say ("Caráter do som", "Sound character"), P::Character)
      .control (say ("Ondas dos osciladores", "Oscillator waves"), tip::OscWaves)
      .control (say ("Velocidade > volume", "Velocity > volume"), P::VelVolume)
      .control (say ("Velocidade > panorama", "Velocity > pan"), P::VelPan)

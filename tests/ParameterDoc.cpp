@@ -63,7 +63,9 @@ void build()
     line ("> Arquivo gerado por `es3_parameter_doc` a partir de `src/params/Parameters.cpp`. Não edite à mão: um teste");
     line ("> automático falha se ele não corresponder ao código.");
     line();
-    line ("O ES3 tem **" + std::to_string (kNumParams) + " parâmetros automatizáveis**, mais o Bypass. Todos aparecem no FL Studio e em outros");
+    int automatable = 0;
+    for (int i = 0; i < kNumParams; ++i) automatable += spec (i).retired ? 0 : 1;
+    line ("O ES3 tem **" + std::to_string (automatable) + " parâmetros automatizáveis**, mais o Bypass. Todos aparecem no FL Studio e em outros");
     line ("programas de música com o nome da segunda coluna.");
     line();
     line ("O **ID** é a identidade permanente do parâmetro. Ele é usado nos projetos salvos e nos arquivos `.es3`, e por isso");
@@ -82,9 +84,16 @@ void build()
         line (std::string ("## ") + s.title);
         line();
         table();
-        for (int i = 0; i < kNumParams; ++i) if (spec (i).group == s.group) row (i);
+        for (int i = 0; i < kNumParams; ++i) if (spec (i).group == s.group && ! spec (i).retired) row (i);
         line();
     }
+
+    line ("## Sem efeito");
+    line();
+    line ("Ficam na lista só para não mudar a ordem dos outros no programa de música. O valor nunca sai do padrão:");
+    line();
+    for (int i = 0; i < kNumParams; ++i) if (spec (i).retired) line ("- `" + spec (i).id + "` (" + spec (i).name + ")");
+    line();
 
     line ("## Pontos do Vector Envelope");
     line();

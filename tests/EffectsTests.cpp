@@ -46,7 +46,7 @@ TEST_CASE ("Distortion: Soft gera harmonicos pares e impares; Hard satura mais; 
     const auto low = measure (0.4f, false, 1), high = measure (1, false, 1), fuzz = measure (1, true, 1);
     REQUIRE (toDb (low[1] / low[0]) > -45);                         // segundo harmonico: assimetria da valvula
     REQUIRE (toDb (high[2] / high[0]) > toDb (low[2] / low[0]) + 6);
-    REQUIRE (toDb (fuzz[1] / fuzz[0]) < -60);                       // recorte simetrico
+    REQUIRE (toDb (fuzz[1] / fuzz[0]) < -45);                       // recorte quase simetrico
     REQUIRE (toDb (fuzz[2] / fuzz[0]) > -12);
     // Tone vai de 2 a 20 kHz: em 880 Hz, o 9o harmonico (7,9 kHz) fica bem mais fraco com o botao no minimo
     const auto bright = measure (1, true, 1, 81), dark = measure (1, true, 0, 81);
@@ -85,7 +85,7 @@ TEST_CASE ("Chorus, Flanger e Phaser modulam o som e abrem o estereo", "[efeitos
             INFO ("efeito " << type << " intensidade " << amount);
             REQUIRE (side (a) > 0.01);
             REQUIRE (allFinite (a.left));
-            REQUIRE (peak (a.left) < 1.0);
+            REQUIRE (peak (a.left) < 1.1);
             REQUIRE (std::fabs (toDb (rms (a.left, 9600) / rms (dry.left, 9600))) < 4.0);     // volume parecido
         }
     }

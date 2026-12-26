@@ -90,7 +90,7 @@ juce::Result convertPst (const juce::MemoryBlock& data, const juce::String& name
         return juce::Result::fail (what + ":\n" + utf8 (error));
     for (const auto& n : out.notes) out.preset.comment += " " + n;           // os avisos acompanham o preset
     const auto prefs = juce::SharedResourcePointer<Settings>()->get();
-    for (int i : { es3::P::Aliasing, es3::P::Character }) out.preset.patch[i] = prefs.defaultOf (i);      // o arquivo nao diz nada sobre eles
+    out.preset.patch[es3::P::Aliasing] = prefs.defaultOf (es3::P::Aliasing);      // o arquivo nao diz nada sobre ele
     return juce::Result::ok();
 }
 }

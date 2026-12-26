@@ -84,13 +84,13 @@ vetor. Os itens selecionados e a intensidade dos botões ficam em verde.
 
 | Grupo | Opções |
 |---|---|
-| Som | qualidade **Draft**, **Default** ou **HQ**; exportar sempre em HQ; Aliasing; **caráter do som** (Clássico ou ES3 1.5.3); **ondas dos osciladores** (do ES3 ou do ES2); **velocity** para o volume e o pan; camadas do oscilador 1; transposição; vozes soando; uso do processador; silenciar tudo |
-| Valores padrão | *Salvar como padrão* guarda Aliasing, caráter, velocity, transposição e vozes. Eles passam a valer para os ES3 novos, o *Init* e o duplo clique; *Voltar aos de fábrica* desfaz |
+| Som | qualidade **Draft**, **Default** ou **HQ**; exportar sempre em HQ; Aliasing; **ondas dos osciladores** (do ES3 ou do ES2); **velocity** para o volume e o pan; camadas do oscilador 1; transposição; vozes soando; uso do processador; silenciar tudo |
+| Valores padrão | *Salvar como padrão* guarda Aliasing, velocity, transposição e vozes. Eles passam a valer para os ES3 novos, o *Init* e o duplo clique; *Voltar aos de fábrica* desfaz |
 | Aparência e avisos | skin, barra superior, idioma (automático, português ou inglês), tamanho da janela, janela de ajuda, animações, aviso de versão nova |
 | Mouse | roda do mouse e velocidade dos botões |
 | Presets e Digiwaves | importar e abrir as pastas |
 
-Qualidade, Aliasing, caráter, velocity, camadas e transposição ficam no projeto. As demais opções valem para todas as janelas do ES3 neste computador.
+Qualidade, Aliasing, velocity, camadas e transposição ficam no projeto. As demais opções valem para todas as janelas do ES3 neste computador.
 
 O **idioma** muda os menus, as abas dos presets de fábrica, os ajustes, a ajuda e as mensagens. O que está escrito no painel do sintetizador
 continua em inglês, como no original.
