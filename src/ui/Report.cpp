@@ -95,8 +95,8 @@ void ReportPage::redraw()
     {
         auto& f = field (i);
         f.applyFontToAllText (font (Face::Ui, 6.8f));
-        f.applyColourToAllText (col::lcdText);
-        f.setTextToShowWhenEmpty (example (i), col::lcdText.withMultipliedAlpha (0.42f));
+        f.applyColourToAllText (col::lcdText());
+        f.setTextToShowWhenEmpty (example (i), col::lcdText().withMultipliedAlpha (0.42f));
         f.setTitle (nameOf (i));
     }
     repaint();

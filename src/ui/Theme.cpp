@@ -16,7 +16,7 @@ using juce::Path;
 // ==================================================================== skins
 namespace
 {
-bool dark = false;
+Skin current = Skin::Classic;
 
 Palette classicPalette()
 {
@@ -37,6 +37,8 @@ Palette classicPalette()
 
     p.value = Colour (0xffee9238);     p.valueLight = Colour (0xfffbd3a2);
     p.track = Colour (0xff1f4d5a);
+    p.lcdBack = Colour (0xff050d0a);   p.lcdText = Colour (0xffe2e33c);          // na skin escura, os visores sao os mesmos
+    p.on = Colour (0xff7bdc2c);        p.off = Colour (0xff3b4e57);
     return p;
 }
 
@@ -60,6 +62,33 @@ Palette darkPalette()
 
     p.value = Colour (0xff86d036);     p.valueLight = Colour (0xffd5f5a8);
     p.track = Colour (0xff35596a);
+    p.lcdBack = Colour (0xff050d0a);   p.lcdText = Colour (0xffe2e33c);
+    p.on = Colour (0xff7bdc2c);        p.off = Colour (0xff4c6879);
+    return p;
+}
+
+// Grafite, com os valores em azul-gelo e as luzes em laranja.
+Palette modernPalette()
+{
+    Palette p;
+    p.glassTop = Colour (0xff06090d);  p.glassMid = Colour (0xff0a0e14);  p.glassLow = Colour (0xff10161e);
+    p.glassEdge = Colour (0xff05070a); p.glassRim = Colour (0xff39444f);
+    p.glyph = Colour (0xff61717f);     p.lit = Colour (0xff6fd3ff);
+    p.wire = Colour (0xff33414e);      p.node = Colour (0xff8296a6);      p.axis = Colour (0xff9fb3c2);
+    p.shutter = Colour (0xff1c2229);   p.shutterEdge = Colour (0xff3f4b57);
+    p.horn = Colour (0xff25455a);
+
+    p.bandTop = Colour (0xff05070a);   p.bandMid = Colour (0xff090c11);   p.bandLow = Colour (0xff0b0f15);
+    p.strip = Colour (0xff16222d);     p.title = Colour (0xff1a2631);     p.titleInk = Colour (0xff8fb3ca);
+    p.box = Colour (0xff0a0e14);       p.boxText = Colour (0xffdbe8f2);   p.boxDim = Colour (0xff55636f);
+    p.wellBack = Colour (0xff080c11);  p.rung = Colour (0xff233442);
+    p.plateOn = Colour (0xff1d6f9c);   p.plateOnInk = Colour (0xffffffff);
+    p.plateOff = Colour (0xff10161d);  p.plateOffInk = Colour (0xff7d93a4); p.plateFrame = Colour (0xff2b3946);
+
+    p.value = Colour (0xff4cc2f8);     p.valueLight = Colour (0xffc9edff);
+    p.track = Colour (0xff29323c);
+    p.lcdBack = Colour (0xff05080b);   p.lcdText = Colour (0xff8fdcff);
+    p.on = Colour (0xffff7a45);        p.off = Colour (0xff596673);
     return p;
 }
 
@@ -78,18 +107,21 @@ template <size_t N> Colour along (const Stop (&stops)[N], float t, juce::uint8 a
 
 const Palette& look()
 {
-    static const Palette classic = classicPalette(), night = darkPalette();
-    return dark ? night : classic;
+    static const Palette classic = classicPalette(), night = darkPalette(), modern = modernPalette();
+    return current == Skin::Classic ? classic : current == Skin::Dark ? night : modern;
 }
 
-bool darkSkin()             { return dark; }
-void setDarkSkin (bool b)   { dark = b; }
+Skin skinInUse()            { return current; }
+void setSkin (Skin s)       { current = s; }
 
 // Mantem a ordem do claro para o escuro, e com ela o relevo; so troca a faixa de tons.
 Colour metal (juce::uint32 argb)
 {
     const Colour c (argb);
-    if (! dark) return c;
+    if (current == Skin::Classic) return c;
+    static const Stop graphite[] = { { 0.0f, 0xff020304 }, { 0.15f, 0xff06080a }, { 0.35f, 0xff0c0f13 }, { 0.48f, 0xff12161b }, { 0.60f, 0xff171c22 },
+                                     { 0.70f, 0xff1c2229 }, { 0.80f, 0xff232a33 }, { 0.90f, 0xff303a45 }, { 1.0f, 0xff55636f } };
+    if (current == Skin::Modern) return along (graphite, luminance (c), c.getAlpha());
     static const Stop ramp[] = { { 0.0f, 0xff010406 }, { 0.15f, 0xff040a0f }, { 0.35f, 0xff0a141c }, { 0.48f, 0xff0f1d27 }, { 0.60f, 0xff14252f },
                                  { 0.70f, 0xff1a2f3b }, { 0.80f, 0xff223a48 }, { 0.90f, 0xff304d5d }, { 1.0f, 0xff5b7f92 } };
     return along (ramp, luminance (c), c.getAlpha());
@@ -99,7 +131,9 @@ Colour metal (juce::uint32 argb)
 Colour ink (juce::uint32 argb)
 {
     const Colour c (argb);
-    if (! dark) return c;
+    if (current == Skin::Classic) return c;
+    static const Stop light[] = { { 0.0f, 0xffe6edf3 }, { 0.22f, 0xffcdd7df }, { 0.38f, 0xffa5b3bf }, { 0.55f, 0xff7c8a96 }, { 0.75f, 0xff586571 }, { 1.0f, 0xff37424c } };
+    if (current == Skin::Modern) return along (light, luminance (c), c.getAlpha());
     static const Stop ramp[] = { { 0.0f, 0xffe3ecf0 }, { 0.22f, 0xffc9d8df }, { 0.38f, 0xffa3b9c4 }, { 0.55f, 0xff7c95a2 }, { 0.75f, 0xff56707e }, { 1.0f, 0xff34505f } };
     return along (ramp, luminance (c), c.getAlpha());
 }
@@ -333,8 +367,8 @@ Paint ringBody (float x, float y, float size)
     p.over (0x000000u, 0.34f * castShadow (x, y, size * 0.66f, size + 10.0f * scale) * smooth (size - 1.0f, size + 1.0f, r));       // sombra na chapa
     if (r < size + 1.5f)
     {
-        p.over (dark ? 0x05090du : 0x3e7287u, juce::jlimit (0.0f, 1.0f, 0.30f + 0.85f * c) * (r > size + 0.5f ? 1.0f : 0.0f));                 // contorno do lado da luz
-        p.over (dark ? 0x6b8c9du : 0xffffffu, juce::jlimit (0.0f, 1.0f, 0.10f - 1.05f * c) * (r > size + 0.5f ? 0.9f : 0.0f));             // fio claro do lado oposto
+        p.over (nightSkin() ? 0x05090du : 0x3e7287u, juce::jlimit (0.0f, 1.0f, 0.30f + 0.85f * c) * (r > size + 0.5f ? 1.0f : 0.0f));                 // contorno do lado da luz
+        p.over (nightSkin() ? 0x6b8c9du : 0xffffffu, juce::jlimit (0.0f, 1.0f, 0.10f - 1.05f * c) * (r > size + 0.5f ? 0.9f : 0.0f));             // fio claro do lado oposto
     }
     if (r > size + 0.5f) return p;
     p.over (0.955f - 0.05f * (1.0f - c), 1.0f);                                          // aro branco
@@ -374,7 +408,7 @@ Paint flatFace (float x, float y, float size)
 Paint dialShadow (float x, float y, float size)
 {
     Paint p;
-    p.over (0x000305u, (dark ? 0.55f : 0.95f) * castShadow (x, y, size * 0.93f, size * 2.1f));
+    p.over (0x000305u, (darkSkin() ? 0.55f : 0.95f) * castShadow (x, y, size * 0.93f, size * 2.1f));
     return p;
 }
 
@@ -412,14 +446,14 @@ Paint light (float x, float y, float size, bool on)
     const float r = std::sqrt (x * x + y * y), c = facing (x, y, r);
     if (r < size + 1.5f)
     {
-        p.over (dark ? 0x04080bu : 0x3f6c7cu, juce::jlimit (0.0f, 1.0f, 0.25f + 1.2f * c));
-        p.over (dark ? 0x62879au : 0xffffffu, juce::jlimit (0.0f, 1.0f, 0.15f - 1.25f * c));
+        p.over (nightSkin() ? 0x04080bu : 0x3f6c7cu, juce::jlimit (0.0f, 1.0f, 0.25f + 1.2f * c));
+        p.over (nightSkin() ? 0x62879au : 0xffffffu, juce::jlimit (0.0f, 1.0f, 0.15f - 1.25f * c));
     }
     if (r > size) return p;
     const float nx = x / size, ny = y / size, nz = std::sqrt (std::max (0.0f, 1.0f - nx * nx - ny * ny));
     const float l = std::max (0.0f, -0.50f * nx - 0.56f * ny + 0.66f * nz), gloss = std::pow (l, 16.0f);
     if (! on) { p.over (0.26f + 0.50f * l + 0.36f * gloss, 1.0f); return p; }
-    const Colour base = dark ? Colour (0xff5fbd1c) : Colour (0xfff08a12), shade = dark ? Colour (0xff14430a) : Colour (0xff5c2902);
+    const Colour base = darkSkin() ? Colour (0xff5fbd1c) : Colour (0xfff08a12), shade = darkSkin() ? Colour (0xff14430a) : Colour (0xff5c2902);
     p.over (shade.interpolatedWith (base, std::min (1.0f, 1.12f * l)).interpolatedWith (juce::Colours::white, 0.80f * gloss).getARGB(), 1.0f);
     return p;
 }
@@ -454,7 +488,7 @@ class Sprites
 public:
     const juce::Image& get (Part part, float size, float margin, float k, bool halfX, bool halfY, Shade shade)
     {
-        const auto key = std::make_tuple ((int) part * 8 + (halfX ? 1 : 0) + (halfY ? 2 : 0) + (dark ? 4 : 0), juce::roundToInt (size * 1000.0f), juce::roundToInt (k * 10000.0f));
+        const auto key = std::make_tuple ((int) part * 16 + (halfX ? 1 : 0) + (halfY ? 2 : 0) + 4 * (int) current, juce::roundToInt (size * 1000.0f), juce::roundToInt (k * 10000.0f));
         if (const auto found = images.find (key); found != images.end()) return found->second;
         if (images.size() > 200) images.clear();
 
@@ -533,7 +567,7 @@ void lcd (Graphics& g, Rect area)
     g.fillRoundedRectangle (r.expanded (one).translated (0.35f * one, 0.35f * one), 2.6f);
     g.setColour (metal (0xff36525e));
     g.fillRoundedRectangle (r.expanded (one).withTrimmedBottom (one).withTrimmedRight (one), 2.6f);
-    g.setColour (col::lcdBack);
+    g.setColour (col::lcdBack());
     g.fillRoundedRectangle (r, 2.0f);
     g.setColour (juce::Colours::black);
     g.fillRect (r.withHeight (one).reduced (1.5f, 0.0f));
@@ -551,7 +585,7 @@ void menuArrow (Graphics& g, Rect area)
     const auto c = r.getCentre();
     Path t;
     t.addTriangle (c.x - 2.8f, c.y - 1.5f, c.x + 2.8f, c.y - 1.5f, c.x, c.y + 2.1f);
-    g.setColour (darkSkin() ? Colour (0xffb9cbd3) : Colour (0xfff2f7f8));
+    g.setColour (nightSkin() ? Colour (0xffb9cbd3) : Colour (0xfff2f7f8));
     g.fillPath (t);
 }
 

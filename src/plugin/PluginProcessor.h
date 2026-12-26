@@ -64,8 +64,9 @@ public:
         std::vector<std::pair<std::string, std::string>> unknown;    // dados de versoes futuras, preservados
         juce::String author, comment;
         juce::String location;                                       // PresetManager::Entry::location
-        juce::String origin;                                         // es3::Preset::origin
+        juce::String origin, ui;                                     // es3::Preset::origin e ui
         es3::Synth synth() const                                     { return es3::synthFromKey (origin.toStdString()); }
+        es3::Synth face() const;                                     // a UI do preset: um dos cinco, ou Es3
     };
     PresetInfo presetInfo() const;
     void setPresetInfo (PresetInfo);
@@ -117,11 +118,24 @@ public:
     void forgetHistory()                                       { undoSteps.clear(); redoSteps.clear(); }
 
     // ---- estado da interface, salvo junto com o projeto
-    // Um preset RX1, RXM... traz o proprio painel (Own). Ate o proximo preset, o do ES3 pode ficar no lugar dele, para editar ou de vez.
-    enum class PanelChoice { Own, Editing, Es3 };
-    struct UiState { float scale = 0.0f; /* 0 = automatico */ bool routerPage = false; int rndGroup = 0; float rndAmount = 0.15f; bool midiStrip = false, macroOnly = false; PanelChoice panel = PanelChoice::Own; };
+    // Um preset RX1, RXM... traz a propria UI (Own). Ate o proximo preset, a do ES3 pode ficar no lugar dela, para editar ou de vez.
+    // Chosen: o usuario escolheu a UI, a de "face", seja qual for o preset.
+    enum class PanelChoice { Own, Editing, Es3, Chosen };
+    struct UiState
+    {
+        float scale = 0.0f;                                          // 0 = automatico
+        bool routerPage = false;
+        int rndGroup = 0;
+        float rndAmount = 0.15f;
+        bool midiStrip = false, macroOnly = false;
+        PanelChoice panel = PanelChoice::Own;
+        es3::Synth face = es3::Synth::Es3;                           // so com Chosen
+    };
     UiState uiState() const;
     void setUiState (UiState);
+    es3::Synth faceInUse() const;                                    // a UI a mostra: um dos cinco, ou Es3
+    void chooseFace (es3::Synth);                                    // escolhida a mao
+    void setPanelChoice (PanelChoice, es3::Synth face = es3::Synth::Es3);
 
     // ---- interface -> audio, sem travas
     void queueMidi (juce::uint8 status, juce::uint8 data1, juce::uint8 data2);      // teclado na tela
@@ -176,6 +190,8 @@ private:
         std::shared_ptr<const Sound> other;
         bool comparing = false;
         PresetInfo info;
+        PanelChoice panel = PanelChoice::Own;   // so volta quando o preset tambem volta
+        es3::Synth face = es3::Synth::Es3;
         juce::String what;
     };
     Step stepNow (const juce::String& what) const;

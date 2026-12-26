@@ -148,6 +148,7 @@ void PresetManager::startWith (es3::Preset p, const juce::String& name, const ju
 // ==================================================================== lista
 void PresetManager::rescan()
 {
+    examinedUpTo = 0;
     list.clear();
     userRoot = {};
     scan (userfolder::presets(), {}, userRoot, 0);
@@ -438,15 +439,17 @@ juce::String PresetManager::currentComment() const
 // ==================================================================== abrir e salvar
 void PresetManager::apply (const es3::Preset& p, const juce::String& name, const juce::String& category, bool factory, const juce::String& location)
 {
+    using Choice = ES3Processor::PanelChoice;
+    const auto shown = processor.faceInUse();
     processor.aboutToChange (name);
-    processor.setPresetInfo ({ name, category, factory, p.unknown, utf8 (p.author), utf8 (p.comment), location, utf8 (p.origin) });
+    processor.setPresetInfo ({ name, category, factory, p.unknown, utf8 (p.author), utf8 (p.comment), location, utf8 (p.origin), utf8 (p.ui) });
     auto patch = p.patch;                                                    // como tocar pela velocidade e escolha de quem toca, nao do preset
     for (int i : { es3::P::VelVolume, es3::P::VelPan }) patch[i] = processor.param (i).get();
     processor.setSound (patch, processor.withDefaultBank (patch, p.digiwaves));
     processor.markAsLoaded();
-    auto view = processor.uiState();                                         // cada preset aberto comeca pelo proprio painel
-    view.panel = ES3Processor::PanelChoice::Own;
-    processor.setUiState (view);
+    // cada preset traz a sua UI ou, se o usuario preferir, a que esta a mostra continua
+    if (juce::SharedResourcePointer<Settings>()->get().followSynth) processor.setPanelChoice (Choice::Own);
+    else processor.chooseFace (shown);
 }
 
 juce::Result PresetManager::load (int index)
@@ -490,9 +493,11 @@ es3::Preset PresetManager::currentPreset (const juce::String& name, const juce::
     p.patch = processor.getPatch();
     for (int o = 0; o < es3::kNumOscs; ++o) p.digiwaves[(size_t) o] = processor.digiwave (o);
     const auto info = processor.presetInfo();
+    const auto shown = processor.faceInUse();
     p.unknown = info.unknown;
     p.author = info.author.toStdString();
     p.origin = info.origin.toStdString();
+    p.ui = es3::isFamily (shown) ? es3::synthInfo (shown).key : es3::isFamily (info.synth()) ? es3::kEs3Ui : "";
     p.comment = info.factory ? std::string() : info.comment.toStdString();      // a descricao de fabrica pode nao valer para o som editado
     return p;
 }
@@ -507,7 +512,13 @@ juce::Result PresetManager::save (const juce::File& f)
 
     if (const auto r = folder.createDirectory(); r.failed()) return r;
     if (! f.replaceWithData (text.data(), text.size())) return cannotWrite (f);              // grava em arquivo temporario e troca no fim
-    processor.setPresetInfo ({ f.getFileNameWithoutExtension(), category, false, p.unknown, utf8 (p.author), utf8 (p.comment), locationOf (f), utf8 (p.origin) });
+    auto info = processor.presetInfo();                                      // a UI a mostra nao muda ao salvar
+    info.name = f.getFileNameWithoutExtension();
+    info.category = category;
+    info.factory = false;
+    info.comment = utf8 (p.comment);
+    info.location = locationOf (f);
+    processor.setPresetInfo (info);
     processor.markAsLoaded();
     rescan();
     return juce::Result::ok();
@@ -531,8 +542,22 @@ void PresetManager::step (int direction)
 
 void PresetManager::reset()
 {
-    const auto& p = factoryPresets.front();
-    startWith (p, utf8 (p.name), utf8 (p.category), true, utf8 (p.name));
+    const auto before = processor.uiState();
+    const auto shown = processor.faceInUse();
+    if (! es3::isFamily (shown))
+    {
+        const auto& p = factoryPresets.front();
+        startWith (p, utf8 (p.name), utf8 (p.category), true, utf8 (p.name));
+        return;
+    }
+    // Com a UI de um dos cinco, o som inicial e o dele, montado para todos os controles dela funcionarem. A UI continua como estava. Dos
+    // valores padrao do usuario so vale o Aliasing: a transposicao e as vozes sao controles do proprio sintetizador.
+    es3::Preset p;
+    p.patch = es3::familyStart (shown);
+    p.patch[es3::P::Aliasing] = juce::SharedResourcePointer<Settings>()->get().defaultOf (es3::P::Aliasing);
+    p.ui = es3::synthInfo (shown).key;
+    apply (p, say ("Inicial ", "Init ") + es3::synthInfo (shown).name, {}, false, {});
+    processor.setPanelChoice (before.panel, before.face);
 }
 
 juce::String PresetManager::copySound() const { return utf8 (es3::writePreset (currentPreset (currentName(), processor.presetInfo().category))); }
@@ -573,6 +598,40 @@ juce::Result PresetManager::savePst (const juce::File& f, juce::StringArray& not
 }
 
 // ==================================================================== importacao
+bool PresetManager::lookForSynths (std::array<bool, es3::kNumSynths>& found, int files)
+{
+    for (; examinedUpTo < list.size() && files > 0; ++examinedUpTo)
+    {
+        const auto& e = list[examinedUpTo];
+        if (e.factory || e.original >= 0 || ! examined.insert (e.location).second) continue;
+        --files;
+        std::string origin;
+        if (e.inBank >= 0)
+        {
+            const auto& presets = bankFile (e.file);
+            if (juce::isPositiveAndBelow (e.inBank, (int) presets.size())) origin = presets[(size_t) e.inBank].origin;
+        }
+        else if (juce::FileInputStream in (e.file); in.openedOk())
+        {
+            juce::MemoryBlock data;
+            const bool pst = e.file.hasFileExtension ("pst");
+            in.readIntoMemoryBlock (data, pst ? kMaxPresetFile : 4096);                // a linha vem no comeco, antes dos parametros
+            es3::PstFile raw;
+            std::string error;
+            if (pst)
+            {
+                if (es3::readPst (static_cast<const std::uint8_t*> (data.getData()), data.getSize(), raw, error))
+                    if (const auto s = es3::synthFromPlugin (raw.pluginId); s != es3::Synth::Count) origin = es3::synthInfo (s).key;
+            }
+            else
+                for (const auto& line : juce::StringArray::fromLines (data.toString()))
+                    if (line.upToFirstOccurrenceOf ("=", false, false).trim() == "origin") origin = line.fromFirstOccurrenceOf ("=", false, false).trim().toStdString();
+        }
+        found[(size_t) es3::synthFromKey (origin)] = true;
+    }
+    return examinedUpTo < list.size();
+}
+
 void PresetManager::addPst (const juce::MemoryBlock& data, const juce::String& what, const juce::String& folder, const juce::String& stem, ImportSummary& sum)
 {
     es3::Es2Import result;
@@ -588,6 +647,7 @@ void PresetManager::addPst (const juce::MemoryBlock& data, const juce::String& w
     const auto written = writeWithoutReplacing (userfolder::presets().getChildFile (folder).getChildFile (safeName (stem) + ".es3"), text.data(), text.size());
     if (written.outcome == SafeWrite::Outcome::Failed) { sum.failures.add (cannotWrite (written.file).getErrorMessage().replaceCharacter ('\n', ' ')); return; }
     ++(written.outcome == SafeWrite::Outcome::Written ? sum.converted : sum.existing);
+    sum.synths[(size_t) es3::synthFromKey (result.preset.origin)] = true;
     sum.last = written.file;
     if (! result.notes.empty()) ++sum.approximate;
     sum.folders.addIfNotAlreadyThere (folder.upToFirstOccurrenceOf ("/", false, false));
@@ -601,6 +661,7 @@ void PresetManager::addPresets (const juce::MemoryBlock& data, const juce::Strin
     std::string error;
     const auto presets = parse (data, error);
     if (presets.empty()) { sum.failures.add (what + ": " + utf8 (error)); return; }
+    for (const auto& p : presets) sum.synths[(size_t) es3::synthFromKey (p.origin)] = true;
     auto store = [&] (const juce::String& where, const juce::String& name, const void* bytes, size_t size)
     {
         const auto written = writeWithoutReplacing (userfolder::presets().getChildFile (where).getChildFile (safeName (name) + ".es3"), bytes, size);

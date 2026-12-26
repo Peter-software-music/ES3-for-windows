@@ -26,7 +26,8 @@ private:
     juce::Point<int> corner;                                 // canto da imagem, em pixels da tela
     float imageScale = 0.0f;
     int shift = 0;
-    bool imageDark = false, settled = false;
+    bool settled = false;
+    Skin imageSkin = Skin::Classic;
 };
 
 class Background final : public StillLayer

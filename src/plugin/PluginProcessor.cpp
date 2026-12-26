@@ -208,6 +208,27 @@ void ES3Processor::setPresetInfo (PresetInfo p)
 ES3Processor::UiState ES3Processor::uiState() const            { const juce::ScopedLock l (infoLock); return ui; }
 void ES3Processor::setUiState (UiState s)                      { const juce::ScopedLock l (infoLock); ui = s; }
 
+es3::Synth ES3Processor::PresetInfo::face() const
+{
+    const auto s = es3::synthFromKey ((ui.isNotEmpty() ? ui : origin).toStdString());
+    return es3::isFamily (s) ? s : es3::Synth::Es3;
+}
+
+es3::Synth ES3Processor::faceInUse() const
+{
+    const juce::ScopedLock l (infoLock);
+    return ui.panel == PanelChoice::Own ? currentPreset.face() : ui.panel == PanelChoice::Chosen ? ui.face : es3::Synth::Es3;
+}
+
+void ES3Processor::setPanelChoice (PanelChoice c, es3::Synth face)
+{
+    const juce::ScopedLock l (infoLock);
+    ui.panel = c;
+    ui.face = face;
+}
+
+void ES3Processor::chooseFace (es3::Synth s) { setPanelChoice (es3::isFamily (s) ? PanelChoice::Chosen : PanelChoice::Es3, es3::isFamily (s) ? s : es3::Synth::Es3); }
+
 // ==================================================================== parametros
 es3::Patch ES3Processor::getPatch() const
 {
@@ -409,6 +430,9 @@ ES3Processor::Step ES3Processor::stepNow (const juce::String& what) const
         s.comparing = comparing;
     }
     s.info = presetInfo();
+    const auto view = uiState();
+    s.panel = view.panel;
+    s.face = view.face;
     s.what = what;
     return s;
 }
@@ -416,6 +440,7 @@ ES3Processor::Step ES3Processor::stepNow (const juce::String& what) const
 void ES3Processor::restore (const Step& s)
 {
     setSound (s.sound.patch, s.sound.waves);
+    if (const auto now = presetInfo(); s.info.name != now.name || s.info.location != now.location) setPanelChoice (s.panel, s.face);
     setPresetInfo (s.info);
     const juce::ScopedLock l (waveLock);
     loaded = s.loaded;
@@ -538,6 +563,7 @@ void ES3Processor::getStateInformation (juce::MemoryBlock& dest)
     p->setAttribute ("comment", preset.comment);
     p->setAttribute ("location", preset.location);
     p->setAttribute ("origin", preset.origin);
+    p->setAttribute ("ui", preset.ui);
     for (const auto& [key, value] : preset.unknown)
     {
         auto* e = p->createNewChildElement ("extra");
@@ -554,6 +580,7 @@ void ES3Processor::getStateInformation (juce::MemoryBlock& dest)
     u->setAttribute ("midi_strip", view.midiStrip);
     u->setAttribute ("macro_only", view.macroOnly);
     u->setAttribute ("panel", (int) view.panel);
+    u->setAttribute ("face", es3::synthInfo (view.face).key);
     copyXmlToBinary (xml, dest);
 }
 
@@ -572,6 +599,7 @@ void ES3Processor::setStateInformation (const void* data, int size)
         preset.author = e->getStringAttribute ("author");
         preset.comment = e->getStringAttribute ("comment");
         preset.origin = e->getStringAttribute ("origin");
+        preset.ui = e->getStringAttribute ("ui");
         preset.location = e->getStringAttribute ("location", preset.factory ? preset.name : juce::String());
         for (const auto* extra : e->getChildWithTagNameIterator ("extra"))
             preset.unknown.emplace_back (extra->getStringAttribute ("key").toStdString(), extra->getStringAttribute ("value").toStdString());
@@ -594,10 +622,15 @@ void ES3Processor::setStateInformation (const void* data, int size)
     if (const auto* u = xml->getChildByName ("ui"))
     {
         const UiState d;
+        const auto face = es3::synthFromKey (u->getStringAttribute ("face").toStdString());
+        auto panel = (PanelChoice) juce::jlimit (0, 3, u->getIntAttribute ("panel"));
+        if (panel == PanelChoice::Chosen && ! es3::isFamily (face)) panel = PanelChoice::Es3;
+        // ate a 1.5.6, sem acompanhar os presets, a UI a mostra era a do ES3
+        if (! u->hasAttribute ("face") && panel == PanelChoice::Own && ! settings->get().followSynth) panel = PanelChoice::Es3;
         setUiState ({ juce::jlimit (0.0f, 4.0f, (float) u->getDoubleAttribute ("scale", d.scale)), u->getBoolAttribute ("router", d.routerPage),
                       u->getIntAttribute ("rnd_group", d.rndGroup), juce::jlimit (0.0f, 1.0f, (float) u->getDoubleAttribute ("rnd_amount", d.rndAmount)),
                       u->getBoolAttribute ("midi_strip", d.midiStrip), u->getBoolAttribute ("macro_only", d.macroOnly),
-                      (PanelChoice) juce::jlimit (0, 2, u->getIntAttribute ("panel")) });
+                      panel, es3::isFamily (face) ? face : es3::Synth::Es3 });
     }
 }
 

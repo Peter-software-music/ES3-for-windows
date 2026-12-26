@@ -11,10 +11,12 @@
 #pragma once
 
 #include <map>
+#include <set>
 
 #include <juce_core/juce_core.h>
 
 #include "ImportSource.h"
+#include "presets/Family.h"
 #include "presets/Preset.h"
 
 class ES3Processor;
@@ -54,7 +56,7 @@ public:
     juce::Result save (const juce::File&);
     juce::File currentFile() const;           // arquivo do usuario de onde veio o som atual, ou vazio
     void step (int direction);                // proximo / anterior, dando a volta no fim
-    void reset();                             // som inicial
+    void reset();                             // som inicial: o do ES3 ou, com a UI de um dos cinco a mostra, o dele
 
     // Grava as colecoes de fabrica que esta pasta ainda nao recebeu. Nas que ja recebeu, nenhuma pasta e nenhum arquivo aparece de novo: so
     // muda o conteudo de um arquivo em que ninguem mexeu, quando esta versao corrigiu o som. Com restore = true, tudo volta a ser como veio.
@@ -79,6 +81,7 @@ public:
     {
         int converted = 0, copied = 0, existing = 0, approximate = 0;      // .pst convertidos, .es3 copiados, ja presentes, com avisos
         juce::StringArray folders, failures;
+        std::array<bool, es3::kNumSynths> synths {};                       // de quais sintetizadores vieram
         juce::File report, last;                                           // last: o ultimo preset gravado ou ja presente
         juce::String log;
         int total() const { return converted + copied + existing; }
@@ -86,6 +89,10 @@ public:
     void importFrom (const ImportSource&, ImportSummary&);
     void importFiles (const juce::Array<juce::File>&, ImportSummary&);
     void finish (ImportSummary&);                                          // relatorio e nova leitura da pasta
+
+    // Quais UIs os presets que ja estavam na pasta liberam. So le o comeco de cada arquivo, uma vez, e alguns por chamada: chame de novo
+    // enquanto devolver true.
+    bool lookForSynths (std::array<bool, es3::kNumSynths>& found, int files);
 
     juce::StringArray soundbanks() const;                                  // pastas de primeiro nivel
     juce::Result createSoundbank (const juce::String& name, bool withCurrentSound);
@@ -117,4 +124,6 @@ private:
     Folder userRoot;
     struct BankFile { juce::File file; juce::Time time; juce::int64 size = 0; std::vector<es3::Preset> presets; };
     std::vector<BankFile> bankFiles;                                       // .es3bank ja lidos
+    std::set<juce::String> examined;                                       // para lookForSynths
+    size_t examinedUpTo = 0;
 };

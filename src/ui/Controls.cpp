@@ -294,7 +294,7 @@ void Lcd::draw (Graphics& g)
         t = t.upToFirstOccurrenceOf (" s", false, false);            // faixa do bend: so o numero, como no painel
     t = t.replace (" Hz", "Hz");
     const Point c (align == Align::Centre ? box.getCentreX() : (align == Align::Left ? box.getX() + 2.5f : box.getRight() - 2.5f), box.getCentreY());
-    text (g, t, c, 7.0f, col::lcdText, Face::Lcd, align, 0.0f, box.getWidth() - 3.0f);
+    text (g, t, c, 7.0f, col::lcdText(), Face::Lcd, align, 0.0f, box.getWidth() - 3.0f);
 }
 
 void Radio::mouseDown (const juce::MouseEvent& e)
@@ -749,7 +749,7 @@ void RandomBar::draw (Graphics& g)
     radio (g, place::rnd, pressed);
     sliderThumb (g, { place::rndLeft + (place::rndRight - place::rndLeft) * state.rndAmount, place::rnd.y }, 5.0f);
     const auto& names = es3::randomGroupNames();
-    text (g, String (names[(size_t) juce::jlimit (0, (int) names.size() - 1, state.rndGroup)]), place::rndGroup.getCentre(), 7.0f, col::lcdText, Face::Lcd, Align::Centre, 0.0f, place::rndGroup.getWidth() - 3.0f);
+    text (g, String (names[(size_t) juce::jlimit (0, (int) names.size() - 1, state.rndGroup)]), place::rndGroup.getCentre(), 7.0f, col::lcdText(), Face::Lcd, Align::Centre, 0.0f, place::rndGroup.getWidth() - 3.0f);
 }
 
 void RandomBar::roll()

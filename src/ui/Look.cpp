@@ -26,8 +26,8 @@ void Look::update (bool modernMenus)
     }
 
     setDefaultSansSerifTypeface (font (Face::Ui, 8.0f).getTypefacePtr());
-    setColour (juce::TextEditor::backgroundColourId, col::lcdBack);
-    setColour (juce::TextEditor::textColourId, col::lcdText);
+    setColour (juce::TextEditor::backgroundColourId, col::lcdBack());
+    setColour (juce::TextEditor::textColourId, col::lcdText());
     setColour (juce::TextEditor::highlightColourId, Colour (0xff2c5a4a));
     setColour (juce::TextEditor::highlightedTextColourId, juce::Colours::white);
     setColour (juce::TextEditor::outlineColourId, metal (0xff36525e));

@@ -8,6 +8,7 @@
 #include <juce_gui_basics/juce_gui_basics.h>
 
 #include "params/Parameters.h"
+#include "plugin/Settings.h"
 #include "plugin/Text.h"
 
 namespace ui
@@ -40,17 +41,29 @@ struct Palette
     // valores
     Colour value, valueLight;       // arcos e trilhos
     Colour track;                   // parte do anel que sobra
+
+    // visores e botoes com uma letra acesa
+    Colour lcdBack, lcdText;
+    Colour on, off;
 };
 
-const Palette& look();              // a skin em uso
-bool darkSkin();
-void setDarkSkin (bool);
+// Classica: o metal claro do ES2 e as UIs dos outros sintetizadores como nos originais. Escura: as mesmas UIs, com os tons trocados.
+// Moderna: outro desenho, em grafite, com os controles nos mesmos lugares (Modern.h).
+using Skin = Settings::Skin;
+Skin skinInUse();
+void setSkin (Skin);
+inline bool darkSkin()      { return skinInUse() == Skin::Dark; }
+inline bool modernSkin()    { return skinInUse() == Skin::Modern; }
+inline bool nightSkin()     { return skinInUse() != Skin::Classic; }         // letras claras sobre chapas escuras
+
+const Palette& look();                        // as cores da skin em uso
 Colour metal (juce::uint32 classic);          // chapas, curvas e relevos, escritos com a cor da skin classica
 Colour ink (juce::uint32 classic);            // textos e tracos sobre a chapa
 
 namespace col
 {
-const Colour lcdBack { 0xff050d0a }, lcdText { 0xffe2e33c };       // os visores sao iguais nas duas skins
+inline Colour lcdBack()   { return look().lcdBack; }
+inline Colour lcdText()   { return look().lcdText; }
 inline Colour label()     { return ink (0xff1e3a45); }             // textos sobre o metal
 inline Colour labelSoft() { return ink (0xff4a626c); }
 }

@@ -15,7 +15,9 @@ namespace
 const Rect kSound { 14, 54, 332, 416 }, kLooks { 354, 54, 332, 256 }, kFiles { 354, 320, 332, 150 };
 const Rect kTrack { 32, 178, 296, 8 };
 const Rect kGroove = kTrack.withSizeKeepingCentre (kTrack.getWidth(), 2.0f);       // a linha do trilho
-constexpr float kWavesRow = 244.0f, kVelocityRow = 284.0f, kLayersRow = 315.0f, kTransposeRow = 341.0f, kVoicesRow = 360.0f, kLoadRow = 379.0f;
+constexpr es3::Synth kFaces[] { es3::Synth::Es3, es3::Synth::Rx1, es3::Synth::RxM, es3::Synth::RxP, es3::Synth::RxE, es3::Synth::Rfm2 };
+constexpr float kWavesRow = 238.0f, kVelocityRow = 281.0f, kLayersRow = 314.0f, kTransposeRow = 341.0f, kVoicesRow = 361.0f, kLoadRow = 381.0f;
+constexpr float kSkinRow = 91.0f, kFaceRow = 112.0f, kFollowRow = 131.0f, kBarRow = 151.0f, kLanguageRow = 172.0f, kSizeRow = 193.0f, kNoticesRow = 215.0f, kSpeedRow = 283.0f;
 const Rect kVoices { 122, kVoicesRow - 5.5f, 44, 11 }, kLoad { 122, kLoadRow - 5.5f, 44, 11 };
 
 // visores que alteram um parametro
@@ -32,6 +34,15 @@ int countWaves (const DigiwaveLibrary::Folder& f)
     int n = (int) f.waves.size();
     for (const auto& s : f.folders) n += countWaves (s);
     return n;
+}
+
+void padlock (Graphics& g, Point c, Colour colour)
+{
+    g.setColour (colour);
+    g.fillRoundedRectangle (Rect (4.6f, 3.6f).withCentre (c.translated (0.0f, 1.1f)), 0.7f);
+    juce::Path shackle;
+    shackle.addCentredArc (c.x, c.y - 0.9f, 1.35f, 1.8f, 0.0f, -0.5f * juce::MathConstants<float>::pi, 0.5f * juce::MathConstants<float>::pi, true);
+    g.strokePath (shackle, juce::PathStrokeType (0.9f));
 }
 
 void label (Graphics& g, const String& s, float x, float y, float room = 0.0f) { text (g, s, { x, y }, 6.4f, ink (0xff1b3039), Face::Ui, Align::Left, 0.0f, room); }
@@ -54,6 +65,17 @@ void AdvancedPage::light (int tipKey, Point c, std::function<String()> caption, 
 void AdvancedPage::button (int tipKey, Rect area, std::function<String()> caption, std::function<void()> action)
 {
     options.push_back ({ tipKey, area, false, std::move (caption), {}, std::move (action), {} });
+}
+
+// Escolher uma UI nunca muda o som. A de um sintetizador que ainda nao apareceu em nenhum preset espera por um.
+void AdvancedPage::chooseFace (es3::Synth s)
+{
+    const String name (es3::synthInfo (s).name);
+    if (services.prefs.unlocked (s)) { services.processor.chooseFace (s); return; }
+    services.message (say ("UI do ", "The UI of ") + name,
+                      say ("Ela é liberada quando você importa ou abre um preset do ", "It is unlocked when you import or open a preset of the ") + name
+                          + say (", recente ou antigo. Basta um.\n\nDepois disso, você pode escolher esta UI quando quiser, também para criar os seus próprios presets.\n\nPara importar, use os botões de Presets e Digiwaves, nesta página, ou arraste os arquivos para a janela do ES3.",
+                                 ", recent or old. One is enough.\n\nAfter that you can choose this UI whenever you want, also to create your own presets.\n\nTo import, use the buttons in Presets and Digiwaves, on this page, or drag the files onto the ES3 window."));
 }
 
 AdvancedPage::AdvancedPage (Services& s) : ParamControl (s, { 0, 0, kWidth, kHeight }, -1)
@@ -93,27 +115,33 @@ AdvancedPage::AdvancedPage (Services& s) : ParamControl (s, { 0, 0, kWidth, kHei
 
     // ---- aparencia
     using Skin = Settings::Skin; using Bar = Settings::TopBar; using Lang = Settings::LanguageChoice;
-    const float x = 448.0f, w = 72.0f, step = 76.0f;
-    choice (tip::Skin,     { x, 88, w, 15 },             [] { return say ("Clássica", "Classic"); },   &V::skin, Skin::Classic);
-    choice (tip::Skin,     { x + step, 88, w, 15 },      [] { return say ("Escura", "Dark"); },        &V::skin, Skin::Dark);
-    choice (tip::TopBar,   { x, 109, w, 15 },            [] { return say ("Clássica", "Classic"); },   &V::topBar, Bar::Classic);
-    choice (tip::TopBar,   { x + step, 109, w, 15 },     [] { return say ("Moderna", "Modern"); },     &V::topBar, Bar::Modern);
-    choice (tip::Language, { x, 130, w, 15 },            [] { return say ("Automático", "Automatic"); }, &V::language, Lang::Automatic);
-    choice (tip::Language, { x + step, 130, w, 15 },     [] { return utf8 ("Português"); },            &V::language, Lang::Portuguese);
-    choice (tip::Language, { x + 2 * step, 130, w, 15 }, [] { return String ("English"); },            &V::language, Lang::English);
+    auto cell = [] (float row, int i, int columns, float left = 448.0f) { const float gap = 3.6f, w = (672.0f - left - gap * (float) (columns - 1)) / (float) columns; return Rect (left + (w + gap) * (float) i, row - 7.5f, w, 15.0f); };
+    choice (tip::Skin,     cell (kSkinRow, 0, 3),     [] { return say ("Clássica", "Classic"); },     &V::skin, Skin::Classic);
+    choice (tip::Skin,     cell (kSkinRow, 1, 3),     [] { return say ("Escura", "Dark"); },          &V::skin, Skin::Dark);
+    choice (tip::Skin,     cell (kSkinRow, 2, 3),     [] { return say ("Moderna", "Modern"); },       &V::skin, Skin::Modern);
+    for (int i = 0; i < (int) std::size (kFaces); ++i)
+        options.push_back ({ tip::ChooseFace, cell (kFaceRow, i, (int) std::size (kFaces)), false, [i] { return String (es3::synthInfo (kFaces[i]).name); },
+                             [this, i] { return services.processor.faceInUse() == kFaces[i]; }, [this, i] { chooseFace (kFaces[i]); }, {}, [this, i] { return ! services.prefs.unlocked (kFaces[i]); } });
+    light (tip::FollowPreset, { 374, kFollowRow }, [] { return say ("Mudar UI ao trocar preset", "Change UI when the preset changes"); }, &V::followSynth);
+    options.back().area.setWidth (174.0f);
+    // os controles da UI escolhida so funcionam todos em um som montado como o daquele sintetizador
+    button (tip::ChooseFace, cell (kFollowRow, 1, 2), [this] { return say ("Som inicial do ", "Initial sound of ") + es3::synthInfo (services.processor.faceInUse()).name; }, [&commands] { commands.resetSound(); });
+    options.back().shown = [this] { return ! seen.fits; };
+    choice (tip::TopBar,   cell (kBarRow, 0, 3),      [] { return say ("Clássica", "Classic"); },     &V::topBar, Bar::Classic);
+    choice (tip::TopBar,   cell (kBarRow, 1, 3),      [] { return say ("Moderna", "Modern"); },       &V::topBar, Bar::Modern);
+    choice (tip::Language, cell (kLanguageRow, 0, 3), [] { return say ("Automático", "Automatic"); }, &V::language, Lang::Automatic);
+    choice (tip::Language, cell (kLanguageRow, 1, 3), [] { return utf8 ("Português"); },              &V::language, Lang::Portuguese);
+    choice (tip::Language, cell (kLanguageRow, 2, 3), [] { return String ("English"); },              &V::language, Lang::English);
     for (int i = 0; i < (int) std::size (Commands::kSizes); ++i)
-        options.push_back ({ tip::View, { 368.0f + 38.3f * (float) i, 172, 35, 15 }, false, [i] { return String (Commands::kSizes[i]) + "%"; },
+        options.push_back ({ tip::View, cell (kSizeRow, i, (int) std::size (Commands::kSizes)), false, [i] { return String (Commands::kSizes[i]); },
                              [&commands, i] { return commands.currentSize() == Commands::kSizes[i]; }, [this, i] { services.requestScale ((float) Commands::kSizes[i] / 100.0f); }, {} });
-    light (tip::TipWindow, { 374, 202 }, [] { return say ("Janela de ajuda ao parar o mouse sobre um controle", "Help window when the mouse rests on a control"); }, &V::tips);
-    light (tip::Animations, { 374, 218 }, [] { return say ("Animações dos filtros e dos osciladores", "Filter and oscillator animations"); }, &V::animations);
-    light (tip::Updates, { 374, 234 }, [] { return say ("Avisar quando houver uma versão nova do ES3", "Tell me when there is a new version of ES3"); }, &V::updates);
-
-    light (tip::Wheel, { 374, 250 }, [] { return say ("A roda do mouse altera os controles", "The mouse wheel changes the controls"); }, &V::wheel);
-    choice (tip::KnobSpeed, { 488, 260.5f, 56, 15 }, [] { return say ("Lenta", "Slow"); },   &V::knobSpeed, 0);
-    choice (tip::KnobSpeed, { 548, 260.5f, 56, 15 }, [] { return say ("Normal", "Normal"); }, &V::knobSpeed, 1);
-    choice (tip::KnobSpeed, { 608, 260.5f, 56, 15 }, [] { return say ("Rápida", "Fast"); },  &V::knobSpeed, 2);
-
-    light (tip::FollowPreset, { 374, 288 }, [] { return say ("Mudar UI ao trocar preset", "Change UI when the preset changes"); }, &V::followSynth);
+    light (tip::TipWindow, { 374, kNoticesRow }, [] { return say ("Janela de ajuda ao parar o mouse sobre um controle", "Help window when the mouse rests on a control"); }, &V::tips);
+    light (tip::Animations, { 374, kNoticesRow + 16.0f }, [] { return say ("Animações dos filtros e dos osciladores", "Filter and oscillator animations"); }, &V::animations);
+    light (tip::Updates, { 374, kNoticesRow + 32.0f }, [] { return say ("Avisar quando houver uma versão nova do ES3", "Tell me when there is a new version of ES3"); }, &V::updates);
+    light (tip::Wheel, { 374, kNoticesRow + 48.0f }, [] { return say ("A roda do mouse altera os controles", "The mouse wheel changes the controls"); }, &V::wheel);
+    choice (tip::KnobSpeed, cell (kSpeedRow, 0, 3, 488.0f), [] { return say ("Lenta", "Slow"); },     &V::knobSpeed, 0);
+    choice (tip::KnobSpeed, cell (kSpeedRow, 1, 3, 488.0f), [] { return say ("Normal", "Normal"); },  &V::knobSpeed, 1);
+    choice (tip::KnobSpeed, cell (kSpeedRow, 2, 3, 488.0f), [] { return say ("Rápida", "Fast"); },    &V::knobSpeed, 2);
 
     // ---- pastas
     using What = Commands::What;
@@ -151,6 +179,16 @@ void AdvancedPage::refresh()
         s.es2 = processor.digiwaveLibrary().hasEs2();
         s.basic = processor.digiwaveLibrary().basicNames().size();
     }
+    s.face = processor.faceInUse();
+    s.fits = es3::familyFits (s.face, processor.getPatch());
+
+    // presets que ja estavam nas pastas tambem liberam as UIs. Le uns poucos por vez, e so enquanto faltar alguma
+    if (std::any_of (std::begin (kFaces), std::end (kFaces), [this] (auto f) { return ! services.prefs.unlocked (f); }))
+    {
+        std::array<bool, es3::kNumSynths> found {};
+        processor.presets().lookForSynths (found, 6);
+        services.settings->unlock (found);
+    }
     if (s == seen) return;
     seen = s;
     repaint();
@@ -174,14 +212,14 @@ Rect AdvancedPage::menuArea (int p) const
 
 int AdvancedPage::tipAt (Point p) const
 {
-    for (const auto& o : options) if (o.area.contains (p)) return o.tipKey;
+    for (const auto& o : options) if (o.visible() && o.area.contains (p)) return o.tipKey;
     if (Rect (28, kVoices.getY(), 138, 12).contains (p)) return tip::Voices;
     return Rect (28, kLoad.getY(), 138, 12).contains (p) ? (int) tip::Load : paramAt (p);
 }
 
 Rect AdvancedPage::tipArea (Point p) const
 {
-    for (const auto& o : options) if (o.area.contains (p)) return o.area;
+    for (const auto& o : options) if (o.visible() && o.area.contains (p)) return o.area;
     return ParamControl::tipArea (p);
 }
 
@@ -199,7 +237,7 @@ void AdvancedPage::mouseDown (const juce::MouseEvent& e)
     if (! e.mods.isPopupMenu())
     {
         for (const auto& o : options)
-            if (o.area.contains (p))
+            if (o.visible() && o.area.contains (p))
             {
                 const auto action = o.action;                                                      // a acao pode redesenhar tudo
                 if (! o.enabled || o.enabled()) action();
@@ -270,11 +308,12 @@ void AdvancedPage::drawBackdrop (Graphics& g)
 
     // ---- aparencia
     card (g, kLooks, say ("Aparência, avisos e mouse", "Appearance, notices and mouse"));
-    label (g, "Skin", 368, 95.5f);
-    label (g, say ("Barra superior", "Top bar"), 368, 116.5f);
-    label (g, say ("Idioma", "Language"), 368, 137.5f);
-    label (g, say ("Tamanho da janela", "Window size"), 368, 162);
-    label (g, say ("Velocidade dos botões", "Knob speed"), 368, 268);
+    label (g, "Skin", 368, kSkinRow);
+    label (g, "UI", 368, kFaceRow);
+    label (g, say ("Barra superior", "Top bar"), 368, kBarRow, 76);
+    label (g, say ("Idioma", "Language"), 368, kLanguageRow);
+    label (g, say ("Tamanho (%)", "Size (%)"), 368, kSizeRow, 76);
+    label (g, say ("Velocidade dos botões", "Knob speed"), 368, kSpeedRow, 114);
 
     // ---- pastas
     card (g, kFiles, say ("Presets e Digiwaves", "Presets and Digiwaves"));
@@ -294,13 +333,21 @@ void AdvancedPage::drawOptions (Graphics& g)
     const auto clip = g.getClipBounds().toFloat();
     for (const auto& o : options)
     {
-        if (! o.area.expanded (4.0f).intersects (clip)) continue;
+        if (! o.visible() || ! o.area.expanded (4.0f).intersects (clip)) continue;
         const bool lit = o.lit && o.lit();
         if (o.isLight)
         {
             const Point c (o.area.getX() + 6.0f, o.area.getCentreY());
             radio (g, c, lit);
             label (g, o.caption(), c.x + 10.0f, c.y);
+        }
+        else if (o.locked && o.locked())
+        {
+            bevelButton (g, o.area, {}, false, false);
+            const float w = textWidth (o.caption(), 5.6f, Face::UiBold), left = o.area.getCentreX() - 0.5f * (w + 7.0f);
+            const auto dim = ink (0xff0f171b).withMultipliedAlpha (0.5f);
+            padlock (g, { left + 2.3f, o.area.getCentreY() }, dim);
+            text (g, o.caption(), { left + 7.0f, o.area.getCentreY() }, 5.6f, dim, Face::UiBold, Align::Left);
         }
         else bevelButton (g, o.area, o.caption(), lit, ! o.enabled || o.enabled());
     }
@@ -317,10 +364,10 @@ void AdvancedPage::drawOptions (Graphics& g)
     g.fillRect (Pixels (g) (kGroove.withWidth (kTrack.getWidth() * value (P::Aliasing))));
     sliderThumb (g, { kTrack.getX() + kTrack.getWidth() * value (P::Aliasing), kTrack.getCentreY() }, 7.0f);
     text (g, textOf (P::Aliasing), { 332, 163 }, 6.4f, ink (0xff10262f), Face::UiBold, Align::Right);
-    for (const auto& f : kFields) text (g, textOf (f.param), f.area.getCentre(), 7.0f, col::lcdText, Face::Lcd, Align::Centre, 0.0f, f.area.getWidth() - 3.0f);
-    text (g, String (seen.voices), kVoices.getCentre(), 7.0f, col::lcdText, Face::Lcd);
+    for (const auto& f : kFields) text (g, textOf (f.param), f.area.getCentre(), 7.0f, col::lcdText(), Face::Lcd, Align::Centre, 0.0f, f.area.getWidth() - 3.0f);
+    text (g, String (seen.voices), kVoices.getCentre(), 7.0f, col::lcdText(), Face::Lcd);
     if (seen.rate > 0) label (g, String (seen.rate) + " Hz", kVoices.getRight() + 8.0f, kVoices.getCentreY());
-    text (g, String (seen.load) + "%", kLoad.getCentre(), 7.0f, col::lcdText, Face::Lcd);
+    text (g, String (seen.load) + "%", kLoad.getCentre(), 7.0f, col::lcdText(), Face::Lcd);
 
     // ---- o que a escolha das ondas esta fazendo
     const auto names = services.processor.digiwaveLibrary().basicNames();

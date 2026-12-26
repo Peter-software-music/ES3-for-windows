@@ -97,8 +97,7 @@ private:
     void announceUpdate();
     void leaveWelcome (WelcomePage::Next);
     void listen (double seconds);                               // nomes digitados no teclado do computador
-    void chooseFace();
-    void setPanelChoice (ES3Processor::PanelChoice);
+    void showFace();
     Header::Extra extra() const;
     bool covered() const                      { return window.isOpen() || welcome.isVisible() || report.isVisible() || (overlay != nullptr && overlay->isVisible()); }
     void updateTip (double seconds);
@@ -170,8 +169,6 @@ private:
     String typed;                                               // as ultimas letras
     double typedAt = 0.0;
     std::array<bool, 10> pressed {};
-    es3::Synth called = es3::Synth::Es3;                        // de quem e o painel, se o preset em uso for dele
-    bool hasFace = false;                                       // o preset em uso tem um painel proprio, a mostra ou nao
 };
 
 } // namespace ui

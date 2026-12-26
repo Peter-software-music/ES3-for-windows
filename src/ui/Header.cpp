@@ -50,7 +50,7 @@ Rect Header::areaOf (Button b) const
             case Name:     return { 82, 21, 150, 14 };
             case Side:     return { 607, 12, 82, 14 };
             case Back:     return now.extra != Extra::None ? Rect (238, 21, 52, 14) : Rect();
-            case Edit:     return now.extra != Extra::None ? Rect (294, 21, 96, 14) : Rect();
+            case Edit:     return now.extra == Extra::Shown || now.extra == Extra::Editing ? Rect (294, 21, 96, 14) : Rect();
             default:       return {};
         }
     switch (b)
@@ -69,7 +69,7 @@ Rect Header::areaOf (Button b) const
         case Side:     return { 575, 4, 108, 15 };
         case View:     return { 575, 22, 62, 14 };
         case Back:     return now.extra != Extra::None ? Rect (443, 4, 74, 15) : Rect();
-        case Edit:     return now.extra != Extra::None ? Rect (443, 22, 74, 14) : Rect();
+        case Edit:     return now.extra == Extra::Shown || now.extra == Extra::Editing ? Rect (443, 22, 74, 14) : Rect();
         default:       return {};
     }
 }
@@ -120,7 +120,7 @@ void Header::refresh (bool advancedOpen, Extra extra)
     s.name = processor.presets().currentName();
     if (s.name.isEmpty()) s.name = say ("Sem nome", "Untitled");
     s.modern = services.prefs.topBar == Settings::TopBar::Modern;
-    s.dark = darkSkin();
+    s.skin = skinInUse();
     s.english = es3::english();
     s.bypassed = processor.bypassParameter().get();
     s.side = services.commands().sideChainActive();
@@ -133,7 +133,7 @@ void Header::refresh (bool advancedOpen, Extra extra)
     s.size = services.commands().currentSize();
     s.extra = extra;
     if (s == now) return;
-    if (s.modern != now.modern || s.dark != now.dark) backdrop.redraw();
+    if (s.modern != now.modern || s.skin != now.skin) backdrop.redraw();
     now = s;
     repaint();
 }
@@ -240,11 +240,8 @@ void Header::paintClassic (Graphics& g)
     bevelButton (g, areaOf (Menu), {});     triangle (g, areaOf (Menu).getCentre(), 3.6f, 0.0f, arrowInk);
     bevelButton (g, areaOf (Name), now.name);
     bevelButton (g, areaOf (Advanced), say ("Avançado", "Advanced"), now.advanced);
-    if (now.extra != Extra::None)
-    {
-        bevelButton (g, areaOf (Back), say ("Voltar", "Back"));
-        bevelButton (g, areaOf (Edit), say ("Edição avançada", "Advanced edit"), now.extra == Extra::Editing);
-    }
+    if (! areaOf (Back).isEmpty()) bevelButton (g, areaOf (Back), say ("Voltar", "Back"));
+    if (! areaOf (Edit).isEmpty()) bevelButton (g, areaOf (Edit), say ("Edição avançada", "Advanced edit"), now.extra == Extra::Editing);
 
     const auto side = areaOf (Side);
     text (g, "Side Chain:", { side.getX() - 5.0f, side.getCentreY() }, 6.0f, ink (0xff10191d), Face::UiBold, Align::Right);
@@ -326,11 +323,14 @@ void Header::paintModern (Graphics& g)
     modernBox (g, areaOf (Advanced), now.advanced ? Colour (0xff243c6e) : fill (Advanced), 2.6f, now.advanced);
     caption (Advanced, say ("Avançado", "Advanced"), now.advanced ? Colour (0xffc9dcff) : kModernText);
 
-    if (now.extra != Extra::None)
+    if (! areaOf (Back).isEmpty())
     {
-        const bool editing = now.extra == Extra::Editing;
         modernBox (g, areaOf (Back), fill (Back), 2.6f);
         caption (Back, say ("Voltar", "Back"), kModernText);
+    }
+    if (! areaOf (Edit).isEmpty())
+    {
+        const bool editing = now.extra == Extra::Editing;
         modernBox (g, areaOf (Edit), editing ? Colour (0xff243c6e) : fill (Edit), 2.6f, editing);
         caption (Edit, say ("Edição avançada", "Advanced edit"), editing ? Colour (0xffc9dcff) : kModernText);
     }

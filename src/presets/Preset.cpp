@@ -57,6 +57,7 @@ std::string writePreset (const Preset& p, bool onlyChanged)
     if (! p.englishName.empty()) line ("name_en", p.englishName);
     line ("category", p.category);
     if (! p.origin.empty())  line ("origin", p.origin);
+    if (! p.ui.empty())      line ("ui", p.ui);
     if (! p.author.empty())  line ("author", p.author);
     if (! p.comment.empty()) line ("comment", p.comment);
     if (! p.englishComment.empty()) line ("comment_en", p.englishComment);
@@ -139,6 +140,7 @@ std::vector<Preset> readPresets (const std::string& text, std::string& error)
         else if (key == "name_en") p.englishName = value;
         else if (key == "category") p.category = value;
         else if (key == "origin") p.origin = value;
+        else if (key == "ui") p.ui = value;
         else if (key == "author") p.author = value;
         else if (key == "comment") p.comment = value;
         else if (key == "comment_en") p.englishComment = value;

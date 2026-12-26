@@ -620,6 +620,42 @@ int familyLikeness (Synth s)
     return all > 0.0f ? (int) std::lround (100.0f * sum / all) : 0;
 }
 
+// Compara as ligacoes, as chaves e as escolhas que nenhum controle do sintetizador muda. Vozes, afinacao, MIDI e macros nao contam: os controles
+// funcionam com qualquer valor deles.
+bool familyFits (Synth s, const Patch& p)
+{
+    static const auto fixed = []
+    {
+        std::array<std::vector<int>, (size_t) kNumSynths> all;
+        for (int n = 0; n < kNumSynths; ++n)
+        {
+            const auto& controls = familyControls ((Synth) n);
+            if (controls.empty()) continue;
+            const auto base = familyStart ((Synth) n);
+            std::array<bool, (size_t) kNumParams> free {};
+            free[P::VecSelected] = true;
+            for (const auto& c : controls)
+                for (float v : { c.min, c.max, 0.5f * (c.min + c.max), std::clamp (1.0f, c.min, c.max), std::clamp (-1.0f, c.min, c.max) })
+                {
+                    auto q = base;
+                    c.set (q, v);
+                    for (int i = 0; i < kNumParams; ++i) if (q[i] != base[i]) free[(size_t) i] = true;
+                }
+            for (int i = 0; i < kNumParams; ++i)
+            {
+                const auto group = spec (i).group;
+                const bool aside = group == Group::Global || group == Group::Midi || group == Group::Macros || group == Group::Advanced;
+                if (! free[(size_t) i] && ! aside && (spec (i).kind != ParamKind::Float || group == Group::Router)) all[(size_t) n].push_back (i);
+            }
+        }
+        return all;
+    }();
+    if (! isFamily (s)) return true;
+    const auto base = familyStart (s);
+    const auto& list = fixed[(size_t) s];
+    return std::all_of (list.begin(), list.end(), [&] (int i) { return std::fabs (p[i] - base[i]) < 0.001f; });
+}
+
 float FamilyControl::place (float v) const
 {
     v = std::clamp (v, min, max);

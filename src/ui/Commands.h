@@ -68,7 +68,7 @@ private:
     bool sideChainAvailable() const;                // o host ligou a entrada auxiliar
     void explainSideChain();
     void openPst (const juce::File&);
-    void summary (const PresetManager::ImportSummary&, const DigiwaveLibrary::ImportResult&, bool es2WavesAreNew);
+    void summary (const PresetManager::ImportSummary&, const DigiwaveLibrary::ImportResult&, bool es2WavesAreNew, const std::vector<es3::Synth>& unlocked);
 
     Services& services;
     ES3Processor& processor;

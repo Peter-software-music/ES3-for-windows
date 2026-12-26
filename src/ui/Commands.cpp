@@ -465,13 +465,14 @@ void Commands::receive (const Files& files, bool openSinglePreset)
     presets.importFiles (loosePresets, sum);
     library.importFiles (looseWaves, waves);
     presets.finish (sum);
+    const auto unlocked = services.settings->unlock (sum.synths);
     if (waves.waves + waves.basic > 0) processor.updateDigiwaves();
     if (sum.total() == 1 && sum.last.existsAsFile()) presets.loadFile (sum.last);                    // importou um so: ja fica aberto
     juce::MouseCursor::hideWaitCursor();
-    summary (sum, waves, library.hasEs2() && ! hadEs2);
+    summary (sum, waves, library.hasEs2() && ! hadEs2, unlocked);
 }
 
-void Commands::summary (const PresetManager::ImportSummary& sum, const DigiwaveLibrary::ImportResult& waves, bool es2WavesAreNew)
+void Commands::summary (const PresetManager::ImportSummary& sum, const DigiwaveLibrary::ImportResult& waves, bool es2WavesAreNew, const std::vector<es3::Synth>& unlocked)
 {
     juce::StringArray parts;
     if (sum.converted + sum.copied > 0)
@@ -480,6 +481,13 @@ void Commands::summary (const PresetManager::ImportSummary& sum, const DigiwaveL
         parts.add (counted (sum.existing, "preset já estava importado.", "presets já estavam importados.", "preset was already imported.", "presets were already imported."));
     if (sum.approximate > 0)
         parts.add (counted (sum.approximate, "tem alguma parte aproximada. O relatório diz qual.", "têm alguma parte aproximada. O relatório diz quais.", "has an approximated part. The report tells which.", "have approximated parts. The report tells which."));
+    if (! unlocked.empty())
+    {
+        juce::StringArray names;
+        for (auto s : unlocked) names.add (es3::synthInfo (s).name);
+        parts.add (counted (names.size(), "UI liberada: ", "UIs liberadas: ", "UI unlocked: ", "UIs unlocked: ") + names.joinIntoString (", ") + ". "
+                   + say ("Escolha em Avançado > Aparência e crie os seus próprios presets.", "Choose in Advanced > Appearance and create your own presets."));
+    }
     if (waves.waves > 0)
         parts.add (counted (waves.waves, "Digiwave importada", "Digiwaves importadas", "Digiwave imported", "Digiwaves imported") + say (", em ", ", under ") + quoted (waves.folders) + ".");
     if (waves.existing > 0)

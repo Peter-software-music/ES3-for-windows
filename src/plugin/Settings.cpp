@@ -46,7 +46,7 @@ void Settings::read()
     if (xml == nullptr) return;
     Values v;
     v.language = choice (*xml, "language", v.language, 2);
-    v.skin = choice (*xml, "skin", v.skin, 1);
+    v.skin = choice (*xml, "skin", v.skin, 2);
     v.topBar = choice (*xml, "topBar", v.topBar, 1);
     v.tips = xml->getBoolAttribute ("tips", v.tips);
     v.animations = xml->getBoolAttribute ("animations", v.animations);
@@ -60,6 +60,8 @@ void Settings::read()
         if (const auto name = "default_" + juce::String (es3::spec (kDefaults[i]).id); xml->hasAttribute (name))
             v.defaults[i] = es3::constrain (es3::spec (kDefaults[i]), (float) xml->getDoubleAttribute (name));
     v.followSynth = xml->getBoolAttribute ("followSynth", v.followSynth);
+    for (const auto& key : juce::StringArray::fromTokens (xml->getStringAttribute ("faces"), false))
+        if (const auto s = es3::synthFromKey (key.toStdString()); es3::isFamily (s)) v.faces[(size_t) s] = true;
     v.welcomed = xml->getStringAttribute ("welcomed");
     v.updates = xml->getBoolAttribute ("updates", v.updates);
     const auto scale = xml->getDoubleAttribute ("scale", 0.0);
@@ -76,6 +78,16 @@ void Settings::apply()
 }
 
 Settings::Values Settings::get() const { const juce::ScopedLock l (lock); return values; }
+
+std::vector<es3::Synth> Settings::unlock (const std::array<bool, es3::kNumSynths>& synths)
+{
+    std::vector<es3::Synth> fresh;
+    auto v = get();
+    for (int i = 0; i < es3::kNumSynths; ++i)
+        if (const auto s = (es3::Synth) i; synths[(size_t) i] && ! v.unlocked (s)) { v.faces[(size_t) i] = true; fresh.push_back (s); }
+    if (! fresh.empty()) set (v);
+    return fresh;
+}
 
 void Settings::set (const Values& v)
 {
@@ -97,6 +109,9 @@ void Settings::set (const Values& v)
     xml.setAttribute ("waves", (int) v.waves);
     for (size_t i = 0; i < kDefaults.size(); ++i) if (v.defaults[i]) xml.setAttribute (juce::Identifier ("default_" + juce::String (es3::spec (kDefaults[i]).id)), *v.defaults[i]);
     xml.setAttribute ("followSynth", v.followSynth);
+    juce::StringArray faces;
+    for (int s = 0; s < es3::kNumSynths; ++s) if (v.faces[(size_t) s]) faces.add (es3::synthInfo ((es3::Synth) s).key);
+    xml.setAttribute ("faces", faces.joinIntoString (" "));
     xml.setAttribute ("welcomed", v.welcomed);
     xml.setAttribute ("updates", v.updates);
     xml.setAttribute ("scale", v.scale);

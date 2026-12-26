@@ -62,8 +62,9 @@ WelcomePage::WelcomePage (Services& s, std::function<void (Next)> whenClosed)
     choice (0, 0, 3, [] { return say ("Automático", "Automatic"); }, &V::language, L::Automatic);
     choice (0, 1, 3, [] { return utf8 ("Português"); }, &V::language, L::Portuguese);
     choice (0, 2, 3, [] { return String ("English"); }, &V::language, L::English);
-    choice (1, 0, 2, [] { return say ("Clássica", "Classic"); }, &V::skin, Settings::Skin::Classic);
-    choice (1, 1, 2, [] { return say ("Escura", "Dark"); }, &V::skin, Settings::Skin::Dark);
+    choice (1, 0, 3, [] { return say ("Clássica", "Classic"); }, &V::skin, Settings::Skin::Classic);
+    choice (1, 1, 3, [] { return say ("Escura", "Dark"); }, &V::skin, Settings::Skin::Dark);
+    choice (1, 2, 3, [] { return say ("Moderna", "Modern"); }, &V::skin, Settings::Skin::Modern);
     choice (2, 0, 2, [] { return say ("Clássica", "Classic"); }, &V::topBar, Settings::TopBar::Classic);
     choice (2, 1, 2, [] { return say ("Moderna", "Modern"); }, &V::topBar, Settings::TopBar::Modern);
 

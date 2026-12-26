@@ -13,8 +13,9 @@ class Header final : public juce::Component,
 public:
     Header (Services&, std::function<void()> onAdvanced);
 
-    // Os dois botoes a mais que aparecem com um painel alternativo em uso: voltar e editar com o painel do ES3
-    enum class Extra { None, Shown, Editing };
+    // Os botoes a mais que aparecem com a UI de outro sintetizador em uso: voltar e editar com a UI do ES3. Quando foi o usuario
+    // que escolheu a UI (Chosen), so o de voltar.
+    enum class Extra { None, Shown, Editing, Chosen };
 
     void refresh (bool advancedOpen, Extra = Extra::None);                                   // chamada pelo relogio do painel
     void redraw() { backdrop.redraw(); repaint(); }                     // mudou a skin, a barra ou o idioma
@@ -47,7 +48,8 @@ private:
     struct State
     {
         String name;
-        bool modern = false, dark = false, english = false, bypassed = false, side = false, advanced = false, edited = false, comparing = false, canPaste = false, canUndo = false, canRedo = false;
+        Skin skin = Skin::Classic;
+        bool modern = false, english = false, bypassed = false, side = false, advanced = false, edited = false, comparing = false, canPaste = false, canUndo = false, canRedo = false;
         int size = 100;
         Extra extra = Extra::None;
         bool operator== (const State&) const = default;

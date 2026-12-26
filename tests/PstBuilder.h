@@ -6,6 +6,8 @@
 #include <string>
 #include <vector>
 
+#include "presets/Family.h"
+
 namespace es3::test
 {
 
@@ -64,5 +66,33 @@ struct PstBuilder
         return f;
     }
 };
+
+// Os valores iniciais dos cinco sintetizadores, vindos de projetos abertos que leram o Logic 12.4 (docs/PRESETS.md)
+inline std::vector<float> familyValues (Synth s)
+{
+    switch (s)
+    {
+        case Synth::Rx1: return { 0, 0, 0, 47, 34, 0, 0, 15.079f, 37.008f, 4.04f, 0.797f, 37.795f, 645, 37.7f, 0, 3.175f, 50.794f, 1, 1, 3, 2, 50, 1, 22.047f, 61.417f, 6, 0, 0, 2.362f, 25.197f, 30, 2, -3, 15, 0, 7.01f, -1, 0, 0, 0 };
+        case Synth::RxM: return { 0, 22.6f, 1, 0, 34.646f, 50.394f, 2400, 27, 65, 6050, 9, 0, 0, 12, -1, 0 };
+        case Synth::RxP: return { 0, 2, 0, 0, 28, 32, 100, 0, 22.047f, 33.071f, 100, 76, 100, 0, 1, 0, 568, 0, 40.3f, 36, 0, 0, 0.02f, 0, 12, -1, 0 };
+        case Synth::RxE: return { 0, 1, 1, 35.433f, 6.299f, 24, 53, 10, 240, 1280, 1, -0.8f, 1, 6, 12, -1, 0 };
+        default:
+        {
+            std::vector<float> v (70, 0.0f);
+            for (const auto& [i, x] : std::initializer_list<std::pair<int, float>> { { 2, 16.0f }, { 4, -12.0f }, { 6, 2.5f }, { 7, 0.64f }, { 13, 0.113f }, { 19, 1.0f }, { 30, 0.033f }, { 32, 240.0f }, { 33, 0.246f },
+                                                                                 { 34, 58.0f }, { 35, 0.63f }, { 41, 0.48f }, { 43, 500.0f }, { 44, 0.427f }, { 45, 72.0f }, { 49, 0.26f }, { 58, 7.0f }, { 63, 1.0f }, { 64, 0.28f }, { 65, -1.0f }, { 66, 0.2f }, { 69, 2.0f } }) v[(size_t) i] = x;
+            return v;
+        }
+    }
+}
+
+inline std::vector<std::uint8_t> familyPst (Synth s, std::vector<float> values, PstBuilder::Format format = PstBuilder::Format::Little)
+{
+    PstBuilder b ((int) values.size());
+    b.values = std::move (values);
+    b.pluginId = synthInfo (s).plugin;
+    return b.build (format);
+}
+inline std::vector<std::uint8_t> familyPst (Synth s) { return familyPst (s, familyValues (s)); }
 
 } // namespace es3::test

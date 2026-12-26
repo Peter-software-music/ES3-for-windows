@@ -14,7 +14,7 @@ class Settings
 {
 public:
     enum class LanguageChoice { Automatic, Portuguese, English };
-    enum class Skin { Classic, Dark };
+    enum class Skin { Classic, Dark, Modern };
     enum class TopBar { Classic, Modern };
     // De quem sao as ondas basicas dos osciladores, em todos os presets. Es2: as importadas; enquanto nao houver, as do ES3.
     enum class Waves { Es3 = 1, Es2 = 2 };
@@ -37,7 +37,8 @@ public:
         bool updates = true;                            // avisar quando houver uma versao nova
         float scale = 0.0f;                             // tamanho das janelas novas; 0 = automatico
         std::array<std::optional<float>, kDefaults.size()> defaults;       // vazio: o padrao de fabrica
-        bool followSynth = true;                        // cada preset traz o painel do sintetizador de onde veio
+        bool followSynth = true;                        // cada preset traz a UI com que foi salvo
+        std::array<bool, es3::kNumSynths> faces {};     // UIs que podem ser escolhidas a mao: as dos sintetizadores de que ja houve um preset
         juce::String welcomed;                          // a instalacao e a versao para as quais as boas-vindas ja apareceram
         bool operator== (const Values&) const = default;
 
@@ -46,6 +47,7 @@ public:
             for (size_t i = 0; i < kDefaults.size(); ++i) if (kDefaults[i] == param && defaults[i]) return *defaults[i];
             return es3::spec (param).def;
         }
+        bool unlocked (es3::Synth s) const              { return ! es3::isFamily (s) || faces[(size_t) s]; }
     };
 
     // Uma unica copia por programa: use juce::SharedResourcePointer<Settings>.
@@ -54,6 +56,7 @@ public:
     Values get() const;
     void set (const Values&);                           // grava no disco
     template <typename Change> void change (Change&& c) { auto v = get(); c (v); set (v); }
+    std::vector<es3::Synth> unlock (const std::array<bool, es3::kNumSynths>&);        // devolve as UIs que ainda nao estavam liberadas
 
     int revision() const noexcept   { return counter.load (std::memory_order_acquire); }      // muda quando algo muda; as janelas abertas consultam
     bool hqOffline() const noexcept { return offline.load (std::memory_order_relaxed); }      // pode ser lido pelo audio

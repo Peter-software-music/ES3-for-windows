@@ -248,7 +248,7 @@ TEST_CASE ("Todos os parametros podem ser alterados com o mouse", "[interface]")
     w.panel().setRouterPage (true);
     sweep (0, 277, 599, 361, 4);
     w.panel().setAdvancedVisible (true);
-    sweep (24, 174, 340, 236, 4);
+    sweep (24, 174, 340, 228, 4);
     sweep (24, 276, 340, 352, 4);
     w.panel().setAdvancedVisible (false);
 
@@ -1721,6 +1721,7 @@ TEST_CASE ("Pagina avancada: todas as opcoes fazem alguma coisa e ficam gravadas
         const auto& option = page.all()[i];
         keys.insert (option.tipKey);
         INFO ("opcao " << i << ": " << option.caption());
+        if (! option.visible()) continue;
         CHECK (option.caption().isNotEmpty());
         CHECK (ui::textWidth (option.caption(), option.isLight ? 6.4f : 6.0f, option.isLight ? ui::Face::Vector : ui::Face::VectorBold) <= option.area.getWidth() - (option.isLight ? 16.0f : 4.0f));
         const bool before = option.lit && option.lit();
@@ -1732,6 +1733,15 @@ TEST_CASE ("Pagina avancada: todas as opcoes fazem alguma coisa e ficam gravadas
         w.click (option.area.getCentre());
         w.panel().refreshNow();
         if (! available) { CHECK (keep.settings->get() == settingsBefore); CHECK_FALSE (w.dialog().isOpen()); continue; }
+        if (option.locked && option.locked())                                                       // com cadeado: so a explicacao
+        {
+            CHECK (keep.settings->get() == settingsBefore);
+            CHECK (w.messages.size() == 1);
+            CHECK (w.lastText.contains ("preset"));
+            CHECK_FALSE (option.lit());
+            w.dialog().close();
+            continue;
+        }
         if (option.tipKey == ui::tip::Report) { CHECK (w.panel().reportPage().isVisible()); w.panel().reportPage().press (ui::ReportPage::Close); continue; }
         if (option.lit) { CHECK (option.lit() == (option.isLight ? ! before : true)); }
         else CHECK ((w.shown != File() || w.suggested != File() || option.tipKey == ui::tip::Panic || option.tipKey == ui::tip::SaveDefaults));
@@ -1741,7 +1751,7 @@ TEST_CASE ("Pagina avancada: todas as opcoes fazem alguma coisa e ficam gravadas
     const auto saved = Settings().get();                                                                // relido do arquivo
     CHECK (saved == keep.settings->get());
     CHECK (saved.quality == es3::Quality::HQ);                                                          // a ultima de cada grupo
-    CHECK (saved.skin == Settings::Skin::Dark);
+    CHECK (saved.skin == Settings::Skin::Modern);
     CHECK (saved.topBar == Settings::TopBar::Modern);
     CHECK (saved.language == Settings::LanguageChoice::English);
     CHECK (saved.knobSpeed == 2);
@@ -1888,7 +1898,7 @@ TEST_CASE ("Boas-vindas: uma vez por instalacao e por versao, com as primeiras e
         for (const auto& other : page.all()) CHECK (ui::textWidth (other.caption(), 6.6f, ui::Face::UiBold) <= other.area.getWidth() - 4.0f);
         CHECK (page.isVisible());
     }
-    CHECK (Settings().get().skin == Settings::Skin::Dark);
+    CHECK (Settings().get().skin == Settings::Skin::Modern);
     CHECK (Settings().get().language == Settings::LanguageChoice::English);
     CHECK (Settings().get().topBar == Settings::TopBar::Modern);
 
@@ -2230,30 +2240,34 @@ TEST_CASE ("Paineis: quando mudam e quando voltam", "[interface][paineis]")
     CHECK (shown() == a);
     keys.word (Synth::Es3);
     CHECK (shown() == Synth::Es3);
-    keys.word (b);
-    CHECK (shown() == Synth::Es3);                                                                      // o preset em uso nao e deste
+    keys.word (b);                                                                                      // nao e a do preset: fica como escolhida
+    CHECK (shown() == b);
+    CHECK_FALSE (w.panel().topBar().areaOf (Bar::Back).isEmpty());
+    CHECK (w.panel().topBar().areaOf (Bar::Edit).isEmpty());
+    CHECK (reopened() == b);
+    keys.word (Synth::RxM);                                                                             // deste nunca houve um preset
+    CHECK (shown() == b);
     keys.word (a);
     CHECK (shown() == a);
+    CHECK_FALSE (w.panel().topBar().areaOf (Bar::Edit).isEmpty());
 
-    // sem acompanhar os presets, a tela e a do ES3, e o painel so aparece se for chamado
+    // sem acompanhar os presets, a UI que esta na tela continua, com qualquer preset
     keep.settings->change ([] (Settings::Values& v) { v.followSynth = false; });
     load (w, Synth::Es3);
     keys.step();
+    CHECK (shown() == a);
+    CHECK_FALSE (w.panel().topBar().areaOf (Bar::Back).isEmpty());
+    CHECK (w.panel().topBar().areaOf (Bar::Edit).isEmpty());
+    load (w, b);
+    keys.step();
+    CHECK (shown() == a);
+    w.click (Bar::Back);
+    CHECK (shown() == Synth::Es3);
+    CHECK (w.panel().topBar().areaOf (Bar::Back).isEmpty());
     load (w, a);
     keys.step();
     CHECK (shown() == Synth::Es3);
     CHECK (w.panel().topBar().areaOf (Bar::Back).isEmpty());
-    keys.word (a);
-    CHECK (shown() == a);
-    load (w, a, "Mais um");
-    keys.step();
-    CHECK (shown() == a);
-    load (w, b);
-    keys.step();
-    CHECK (shown() == Synth::Es3);
-    load (w, a);
-    keys.step();
-    CHECK (shown() == Synth::Es3);
 
     // letras apertadas quase juntas; uma pausa longa recomeca
     keys.down = { 'R' }; keys.step();
@@ -2267,4 +2281,127 @@ TEST_CASE ("Paineis: quando mudam e quando voltam", "[interface][paineis]")
     keys.down = { 'P' }; keys.step(); keys.down.clear(); keys.step();
     CHECK (shown() == Synth::Es3);
     w.panel().keyDown = nullptr;
+}
+
+TEST_CASE ("UI escolhida em Avancado: liberada por um preset do sintetizador, fica no Init e e gravada nos presets", "[interface][paineis][presets]")
+{
+    using es3::Synth;
+    OwnFolder own;
+    const WithSettings keep ([] (Settings::Values& v) { v.language = Settings::LanguageChoice::Portuguese; v.faces = {}; v.defaults[0] = 0.25f; });
+    Window w;
+    auto& page = w.panel().advancedPage();
+    auto option = [&] (const char* caption) -> const ui::AdvancedPage::Option& { for (const auto& o : page.all()) if (o.tipKey == ui::tip::ChooseFace && o.caption() == caption) return o; FAIL (caption); return page.all().front(); };
+    auto choose = [&] (const char* caption) { w.panel().setAdvancedVisible (true); w.panel().refreshNow(); w.click (option (caption).area.getCentre()); w.panel().refreshNow(); w.panel().setAdvancedVisible (false); };
+    auto shown = [&] { w.panel().refreshNow(); return w.panel().facePanel().shown(); };
+    auto shows = [&] (Bar::Button b) { w.panel().refreshNow(); return ! w.panel().topBar().areaOf (b).isEmpty(); };
+    auto drop = [&] (const File& f) { w.messages.clear(); w.dialog().close(); w.panel().filesDropped ({ f.getFullPathName() }, 0, 0); deliverMessages(); w.panel().refreshNow(); w.dialog().close(); };
+    auto unlocked = [&] { int n = 0; for (int i = 0; i < es3::kNumSynths; ++i) n += es3::isFamily ((Synth) i) && keep.settings->get().unlocked ((Synth) i) ? 1 : 0; return n; };
+
+    // ---- com cadeado: o clique so explica
+    choose ("RX1");
+    CHECK (shown() == Synth::Es3);
+    CHECK (w.messages.size() == 1);
+    CHECK (w.lastText.contains ("RX1"));
+    CHECK (option ("RX1").locked());
+    CHECK_FALSE (option ("ES3").locked());
+    CHECK (unlocked() == 0);
+    w.dialog().close();
+
+    // ---- um preset apenas salvo com aquela UI a mostra, mas nao libera a escolha
+    es3::Preset made;
+    made.name = "Feito por outra pessoa";
+    made.ui = "rx1";
+    drop (put (own.outside.getChildFile ("Outro.es3"), es3::writePreset (made)));
+    CHECK (shown() == Synth::Rx1);
+    CHECK (unlocked() == 0);
+    drop (put (own.outside.getChildFile ("Comum.es3"), es3::writePreset ({ .name = "Comum" })));
+    CHECK (shown() == Synth::Es3);
+
+    // ---- importar uma pasta libera as UIs dos sintetizadores que ela tem, e o aviso diz quais
+    put (own.outside.getChildFile ("Meus/Baixo.pst"), familyPst (Synth::Rx1));
+    put (own.outside.getChildFile ("Meus/Cordas.pst"), familyPst (Synth::RxE));
+    drop (own.outside.getChildFile ("Meus"));
+    CHECK (w.lastText.contains (utf8 ("UIs liberadas: RX1, RXE")));
+    CHECK (unlocked() == 2);
+    CHECK (Settings().get().unlocked (Synth::RxE));                                          // relido do arquivo
+    drop (own.outside.getChildFile ("Meus"));
+    CHECK_FALSE (w.lastText.contains ("liberada"));
+    CHECK (option ("RXP").locked());
+
+    // ---- os que ja estavam na pasta de presets tambem liberam, quando a pagina e aberta
+    put (userfolder::presets().getChildFile ("Antigos/Orgao.pst"), familyPst (Synth::RxP));
+    w.processor.presets().rescan();
+    w.panel().setAdvancedVisible (true);
+    for (int i = 0; i < 100 && unlocked() < 3; ++i) w.panel().refreshNow();
+    CHECK (unlocked() == 3);
+    w.panel().refreshNow();
+    CHECK_FALSE (option ("RXP").locked());
+
+    // ---- escolher: o som nao muda, e na barra so aparece o botao de voltar
+    drop (own.outside.getChildFile ("Comum.es3"));
+    w.processor.param (P::Flt1Cut).setFromUi (0.3f);
+    const auto before = w.processor.getPatch();
+    choose ("RX1");
+    CHECK (shown() == Synth::Rx1);
+    CHECK (w.processor.getPatch().v == before.v);
+    CHECK (shows (Bar::Back));
+    CHECK_FALSE (shows (Bar::Edit));
+
+    // ---- o som do ES3 nao tem as ligacoes do RX1: a pagina oferece o som inicial dele, e o Init faz o mesmo
+    w.panel().setAdvancedVisible (true);
+    w.panel().refreshNow();
+    REQUIRE (option ("Som inicial do RX1").visible());
+    w.click (option ("Som inicial do RX1").area.getCentre());
+    w.panel().refreshNow();
+    CHECK_FALSE (option ("Som inicial do RX1").visible());
+    w.panel().setAdvancedVisible (false);
+    auto start = es3::familyStart (Synth::Rx1);
+    start[P::Aliasing] = 0.25f;                                                              // o padrao do usuario
+    for (int i = 0; i < es3::kNumParams; ++i) { INFO (es3::spec (i).id); CHECK (w.value (i) == Approx (start[i]).margin (0.001)); }
+    CHECK (shown() == Synth::Rx1);
+    CHECK (w.processor.presets().currentName() == "Inicial RX1");
+    CHECK_FALSE (shows (Bar::Edit));
+
+    // ---- salvar guarda a UI: no preset, no soundbank, na copia e no projeto
+    auto textOf = [] (const File& f) { return f.loadFileAsString(); };
+    const auto mine = userfolder::presets().getChildFile ("Meu baixo.es3");
+    REQUIRE (w.processor.presets().save (mine).wasOk());
+    CHECK (textOf (mine).contains ("ui = rx1"));
+    CHECK (shown() == Synth::Rx1);
+    CHECK_FALSE (shows (Bar::Edit));                                                         // salvar nao muda os botoes
+    CHECK (w.processor.presets().copySound().contains ("ui = rx1"));
+    juce::MemoryBlock state;
+    w.processor.getStateInformation (state);
+    {
+        Window other;
+        other.processor.setStateInformation (state.getData(), (int) state.getSize());
+        other.panel().refreshNow();
+        CHECK (other.panel().facePanel().shown() == Synth::Rx1);
+        CHECK (other.panel().topBar().areaOf (Bar::Edit).isEmpty());
+        CHECK_FALSE (other.panel().topBar().areaOf (Bar::Back).isEmpty());
+    }
+
+    // ---- voltar redefine para a UI do ES3; ai o Init volta a ser o do ES3
+    w.click (Bar::Back);
+    CHECK (shown() == Synth::Es3);
+    CHECK_FALSE (shows (Bar::Back));
+    w.commands().resetSound();
+    CHECK (shown() == Synth::Es3);
+    CHECK (w.processor.presets().currentName() == "Inicial");
+
+    // ---- aberto de novo, o preset traz a UI dele; desfazer traz de volta o som e a UI de antes
+    drop (mine);
+    CHECK (shown() == Synth::Rx1);
+    CHECK (shows (Bar::Edit));
+    w.processor.undo();
+    CHECK (shown() == Synth::Es3);
+    w.processor.redo();
+    CHECK (shown() == Synth::Rx1);
+
+    // ---- editado e salvo com a UI do ES3, e ela que fica no preset
+    w.click (Bar::Edit);
+    REQUIRE (w.processor.presets().save (mine).wasOk());
+    CHECK_FALSE (textOf (mine).contains ("ui = rx1"));
+    choose ("ES3");
+    CHECK (shown() == Synth::Es3);
 }

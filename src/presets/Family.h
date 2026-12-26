@@ -29,6 +29,7 @@ struct SynthInfo
 const SynthInfo& synthInfo (Synth);
 Synth synthFromKey (const std::string&);                // Es3 se vazio ou desconhecido
 Synth synthFromPlugin (std::uint32_t);                  // Count se nao for da familia
+constexpr bool isFamily (Synth s)                       { return s >= Synth::Rx1 && s <= Synth::Rfm2; }       // os cinco, que tem a propria UI
 
 enum class Reading { Percent, Time, Decibels, Cents, Semitones, BendDown, Hertz, Rate, Number, Fraction, Signed, Pulse, Choice };
 
@@ -54,6 +55,7 @@ const FamilyControl* familyControl (Synth, const std::string& name);
 
 Patch familyStart (Synth);                              // o ES3 montado como o outro sintetizador, com os valores iniciais dele
 int familyLikeness (Synth);                             // 0 a 100: estimativa feita com a tabela, nao com medidas
+bool familyFits (Synth, const Patch&);                  // o som esta montado como o do sintetizador: todos os controles da UI dele funcionam
 
 // Qualquer .pst da familia, inclusive do ES2.
 bool convertPst (const PstFile&, const std::string& name, Es2Import& out, std::string& error);

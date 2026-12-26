@@ -70,7 +70,7 @@ void Panel::addToDisc (Args&&... args) { discPieces.push_back (add<T> (std::forw
 Panel::Panel (ES3Processor& p, ScaleRequest onScale) : Services (p), scaleRequest (std::move (onScale))
 {
     using namespace place;
-    setDarkSkin (prefs.skin == Settings::Skin::Dark);
+    setSkin (prefs.skin);
     lookAndFeel.update (prefs.topBar == Settings::TopBar::Modern);
     setLookAndFeel (&lookAndFeel);
     setSize (kWidth, kHeight);
@@ -201,8 +201,7 @@ Panel::Panel (ES3Processor& p, ScaleRequest onScale) : Services (p), scaleReques
     header->onExtra = [this] (Header::Button b)
     {
         using Choice = ES3Processor::PanelChoice;
-        if (b == Header::Back) called = es3::Synth::Es3;
-        setPanelChoice (b == Header::Back ? Choice::Es3 : processor.uiState().panel == Choice::Editing ? Choice::Own : Choice::Editing);
+        processor.setPanelChoice (b == Header::Back ? Choice::Es3 : processor.uiState().panel == Choice::Editing ? Choice::Own : Choice::Editing);
         refreshNow();
     };
     addChildComponent (welcome);
@@ -254,7 +253,7 @@ void Panel::refreshNow()
     vector->refresh();
     router->refresh();
     advanced->refresh();
-    chooseFace();
+    showFace();
     header->refresh (advancedVisible(), extra());
     animate (clock, true);
     plate.settle (true);
@@ -275,7 +274,7 @@ void Panel::tick (double seconds)
     router->refresh();
     advanced->refresh();
     listen (seconds);
-    chooseFace();
+    showFace();
     header->refresh (advancedVisible(), extra());
     learn();
     announceUpdate();
@@ -292,7 +291,7 @@ void Panel::settingsChanged()
     settingsSeen = settings->revision();
     const auto before = prefs;
     prefs = settings->get();
-    setDarkSkin (prefs.skin == Settings::Skin::Dark);
+    setSkin (prefs.skin);
     lookAndFeel.update (prefs.topBar == Settings::TopBar::Modern);
     if (prefs.language != before.language) processor.presets().rescan();          // nomes das categorias de fabrica
     if (prefs.waves != before.waves) foldersChanged();
@@ -431,27 +430,26 @@ void Panel::leaveWelcome (WelcomePage::Next next)
     if (next == WelcomePage::Next::Presets) header->click (Header::Name);
 }
 
-// ==================================================================== paineis alternativos
-Header::Extra Panel::extra() const { return face.isVisible() ? Header::Extra::Shown : hasFace ? Header::Extra::Editing : Header::Extra::None; }
-
-void Panel::setPanelChoice (ES3Processor::PanelChoice c)
-{
-    auto s = processor.uiState();
-    s.panel = c;
-    processor.setUiState (s);
-}
-
-// Um preset RX1, RXM, RXP, RXE ou RFM2 traz o painel dele. Sem acompanhar os presets, o painel so aparece quando chamado pelo
-// nome, e fica enquanto os presets forem do mesmo sintetizador.
-void Panel::chooseFace()
+// ==================================================================== as UIs dos outros sintetizadores
+Header::Extra Panel::extra() const
 {
     using Choice = ES3Processor::PanelChoice;
-    const auto origin = processor.presetInfo().synth();
     const auto choice = processor.uiState().panel;
-    if (prefs.followSynth) called = origin;
-    else if (called != origin) called = es3::Synth::Es3;
-    hasFace = called == origin && choice != Choice::Es3 && ! es3::familyControls (origin).empty();
-    face.show (hasFace && choice == Choice::Own ? origin : es3::Synth::Es3);
+    if (choice == Choice::Chosen) return Header::Extra::Chosen;
+    if (choice == Choice::Es3 || processor.presetInfo().face() == es3::Synth::Es3) return Header::Extra::None;
+    return choice == Choice::Editing ? Header::Extra::Editing : Header::Extra::Shown;
+}
+
+// Um preset RX1, RXM, RXP, RXE ou RFM2 traz a UI dele; o usuario tambem pode escolher uma. Abrir um preset de um deles libera a UI para isso.
+void Panel::showFace()
+{
+    if (const auto origin = processor.presetInfo().synth(); ! prefs.unlocked (origin))
+    {
+        std::array<bool, es3::kNumSynths> one {};
+        one[(size_t) origin] = true;
+        settings->unlock (one);
+    }
+    face.show (processor.faceInUse());
     face.refresh();
 }
 
@@ -488,12 +486,15 @@ void Panel::listen (double seconds)
             if (continues (typed + now.substring (i, i + 1)) > continues (typed + now.substring (best, best + 1))) best = i;
         typed = (typed + now.substring (best, best + 1)).getLastCharacters (8);
         now = now.substring (0, best) + now.substring (best + 1);
-        const auto origin = processor.presetInfo().synth();
-        const bool home = typed.endsWith (name (es3::Synth::Es3));
-        if (! home && (es3::familyControls (origin).empty() || ! typed.endsWith (name (origin)))) continue;
-        typed = {};
-        called = home ? es3::Synth::Es3 : origin;
-        setPanelChoice (home ? ES3Processor::PanelChoice::Es3 : ES3Processor::PanelChoice::Own);
+        for (int i = 0; i < es3::kNumSynths; ++i)
+        {
+            const auto s = (es3::Synth) i;
+            if (s == es3::Synth::Es2 || ! typed.endsWith (name (s)) || ! prefs.unlocked (s)) continue;
+            typed = {};
+            if (es3::isFamily (s) && s == processor.presetInfo().face()) processor.setPanelChoice (ES3Processor::PanelChoice::Own);
+            else processor.chooseFace (s);
+            break;
+        }
     }
 }
 

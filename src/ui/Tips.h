@@ -17,7 +17,7 @@ enum : int
     RouterPage, VectorPage, Brand,
     MacroStrip, MidiStrip, MacroOnly,
     PresetName, PresetArrows, Bypass, Compare, Copy, Paste, Undo, Redo, Advanced, SideChain, View,
-    Quality, HqOffline, Skin, TopBar, Language, TipWindow, Animations, Wheel, KnobSpeed, Voices, Load, Panic, Presets, Digiwaves, OscWaves, SaveDefaults, FollowPreset, Updates, Report
+    Quality, HqOffline, Skin, TopBar, Language, TipWindow, Animations, Wheel, KnobSpeed, Voices, Load, Panic, Presets, Digiwaves, OscWaves, SaveDefaults, FollowPreset, ChooseFace, Updates, Report
 };
 }
 

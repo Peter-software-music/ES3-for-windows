@@ -5,6 +5,7 @@
 //   name = Nome do som
 //   category = Baixos
 //   origin = rx1           (de qual sintetizador o som foi convertido; so aparece nesses)
+//   ui = rx1               (a UI que estava em uso quando o preset foi salvo; sem a linha, a do sintetizador de origem)
 //   osc1_wave = 2.0
 //   ...
 //
@@ -36,11 +37,14 @@ struct DigiwaveRef
 };
 constexpr const char* kEs2Bank = "es2";       // as 100 ondas do ES2, quando importadas pelo usuario
 
+constexpr const char* kEs3Ui = "es3";         // em Preset::ui: convertido de outro sintetizador, mas salvo com a UI do ES3
+
 struct Preset
 {
     std::string name, category, author, comment;
     std::string englishName, englishComment;                    // so nos presets de fabrica
     std::string origin;                                         // SynthInfo::key do sintetizador de onde veio; vazio = feito no ES3
+    std::string ui;                                             // SynthInfo::key da UI em uso ao salvar, ou kEs3Ui; vazio = a da origem
     Patch patch;
     std::array<DigiwaveRef, (size_t) kNumOscs> digiwaves;
     std::vector<std::pair<std::string, std::string>> unknown;

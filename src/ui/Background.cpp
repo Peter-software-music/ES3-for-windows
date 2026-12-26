@@ -17,7 +17,7 @@ void StillLayer::paint (Graphics& g)
     const auto moved = juce::AffineTransform::translation (0.0f, px ((float) shift));  // sempre um numero inteiro de pixels
     if (! still) { g.addTransform (moved); render (g); return; }
 
-    const bool sameLook = image.isValid() && imageDark == darkSkin();
+    const bool sameLook = image.isValid() && imageSkin == skinInUse();
     if (! sameLook || std::fabs (px.k - imageScale) > 0.0001f)
     {
         if (sameLook && ! settled && isShowing())              // a janela esta mudando de tamanho: capricha quando ela parar
@@ -41,7 +41,7 @@ void StillLayer::paint (Graphics& g)
         }
         image = juce::NativeImageType().convert (fresh);
         imageScale = px.k;
-        imageDark = darkSkin();
+        imageSkin = skinInUse();
     }
     g.drawImageTransformed (image, juce::AffineTransform::translation ((float) corner.x, (float) corner.y).scaled (1.0f / px.k));
 }

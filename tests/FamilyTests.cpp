@@ -1,5 +1,5 @@
-// Presets que viram RX1, RXM, RXP, RXE e RFM2. Os arquivos sao montados aqui; os valores iniciais de cada sintetizador vieram
-// de projetos abertos que leram o Logic 12.4 (docs/PRESETS.md), e os tamanhos dos arquivos antigos, do Logic de 2007.
+// Presets que viram RX1, RXM, RXP, RXE e RFM2. Os arquivos sao montados em PstBuilder.h, com os valores iniciais de cada sintetizador; os
+// tamanhos dos arquivos antigos sao os do Logic de 2007.
 #include <catch2/catch_approx.hpp>
 #include <catch2/catch_test_macros.hpp>
 
@@ -15,30 +15,11 @@ namespace
 {
 const Synth kFamily[] { Synth::Rx1, Synth::RxM, Synth::RxP, Synth::RxE, Synth::Rfm2 };
 
-std::vector<float> initial (Synth s)
-{
-    switch (s)
-    {
-        case Synth::Rx1: return { 0, 0, 0, 47, 34, 0, 0, 15.079f, 37.008f, 4.04f, 0.797f, 37.795f, 645, 37.7f, 0, 3.175f, 50.794f, 1, 1, 3, 2, 50, 1, 22.047f, 61.417f, 6, 0, 0, 2.362f, 25.197f, 30, 2, -3, 15, 0, 7.01f, -1, 0, 0, 0 };
-        case Synth::RxM: return { 0, 22.6f, 1, 0, 34.646f, 50.394f, 2400, 27, 65, 6050, 9, 0, 0, 12, -1, 0 };
-        case Synth::RxP: return { 0, 2, 0, 0, 28, 32, 100, 0, 22.047f, 33.071f, 100, 76, 100, 0, 1, 0, 568, 0, 40.3f, 36, 0, 0, 0.02f, 0, 12, -1, 0 };
-        case Synth::RxE: return { 0, 1, 1, 35.433f, 6.299f, 24, 53, 10, 240, 1280, 1, -0.8f, 1, 6, 12, -1, 0 };
-        default:
-        {
-            std::vector<float> v (70, 0.0f);
-            for (const auto& [i, x] : std::initializer_list<std::pair<int, float>> { { 2, 16.0f }, { 4, -12.0f }, { 6, 2.5f }, { 7, 0.64f }, { 13, 0.113f }, { 19, 1.0f }, { 30, 0.033f }, { 32, 240.0f }, { 33, 0.246f },
-                                                                                 { 34, 58.0f }, { 35, 0.63f }, { 41, 0.48f }, { 43, 500.0f }, { 44, 0.427f }, { 45, 72.0f }, { 49, 0.26f }, { 58, 7.0f }, { 63, 1.0f }, { 64, 0.28f }, { 65, -1.0f }, { 66, 0.2f }, { 69, 2.0f } }) v[(size_t) i] = x;
-            return v;
-        }
-    }
-}
+std::vector<float> initial (Synth s) { return familyValues (s); }
 
 PstFile file (Synth s, std::vector<float> values, PstBuilder::Format format = PstBuilder::Format::Little)
 {
-    PstBuilder b ((int) values.size());
-    b.values = std::move (values);
-    b.pluginId = synthInfo (s).plugin;
-    const auto bytes = b.build (format);
+    const auto bytes = familyPst (s, std::move (values), format);
     PstFile f;
     std::string error;
     REQUIRE (readPst (bytes.data(), bytes.size(), f, error));
@@ -103,6 +84,26 @@ TEST_CASE ("Familia: cada controle le de volta o que gravou, em qualquer ordem",
             for (float x : { 0.0f, 0.2f, 0.5f, 0.8f, 1.0f }) { CHECK (c.place (c.valueAt (x)) == Catch::Approx (x).margin (c.isStepped() || c.reading == Reading::Number || c.reading == Reading::Pulse || c.reading == Reading::Rate ? 0.51 : 1e-3)); CHECK_FALSE (c.text (c.valueAt (x)).empty()); }
             CHECK (c.start >= c.min);
             CHECK (c.start <= c.max);
+        }
+    }
+}
+
+TEST_CASE ("Familia: um som e reconhecido como do sintetizador se todos os controles dele funcionam", "[familia]")
+{
+    CHECK (familyFits (Synth::Es3, Patch()));
+    for (const auto s : kFamily)
+    {
+        INFO (synthInfo (s).name);
+        CHECK_FALSE (familyFits (s, Patch()));                                    // o Init do ES3 nao tem as ligacoes dele
+        for (const auto other : kFamily) { INFO ("som do " << synthInfo (other).name); CHECK (familyFits (s, familyStart (other)) == (s == other)); }
+        CHECK (familyFits (s, converted (s, initial (s)).patch));
+        Random rng (11);
+        for (int round = 0; round < 60; ++round)
+        {
+            auto p = familyStart (s);
+            for (const auto& c : familyControls (s)) c.set (p, c.valueAt (rng.uni()));
+            for (int i : { P::Aliasing, P::Transpose, P::Voices, P::VelVolume, P::Tune, P::CtrlA, P::MacroCutoff }) p[i] = constrain (spec (i), fromNormalised (spec (i), rng.uni()));
+            CHECK (familyFits (s, p));
         }
     }
 }
