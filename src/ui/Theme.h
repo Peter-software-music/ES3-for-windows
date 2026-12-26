@@ -83,8 +83,8 @@ public:
 };
 
 // ==================================================================== texto
-// Label a VectorBold sao as letras do painel; Ui e UiBold, as de menus, janelas, dicas e da barra moderna.
-enum class Face { Label, Small, Heavy, Lcd, Vector, VectorBold, Ui, UiBold };
+// Label a VectorBold sao as letras do painel; Ui e UiBold, as de menus, janelas, dicas e da barra moderna; Book a Title, as do RX1 e do RFM2 classicos.
+enum class Face { Label, Small, Heavy, Lcd, Vector, VectorBold, Ui, UiBold, Book, BookBold, Title };
 enum class Align { Left, Centre, Right };
 
 // "cap" e a altura das maiusculas, em unidades do painel. Sem rotacao, as letras sao ajustadas a grade de pixels.

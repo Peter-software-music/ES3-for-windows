@@ -32,6 +32,7 @@ uma versão fechada seria preciso contratar a licença comercial do JUCE e rever
 | Fonte Share Tech | visores | SIL OFL 1.1 |
 | Fonte Inter | menus, avisos, dicas, manual e páginas | SIL OFL 1.1 |
 | Fonte Bitstream Vera | envelope vetorial, Router, o nome *es3* do painel | Bitstream Vera |
+| Fontes Fira Sans e K2D | textos dos painéis clássicos RX1 e RFM2 | SIL OFL 1.1 |
 
 Os textos completos estão em `LICENCAS-DE-TERCEIROS.txt` e nos arquivos `LICENCA-*.txt` das fontes. O instalador
 copia todos para `C:\Program Files\ES3\Licencas`.

@@ -1,5 +1,7 @@
 #include "Faces.h"
 
+#include "Replicas.h"
+
 namespace ui
 {
 
@@ -8,23 +10,32 @@ using es3::Synth;
 
 namespace
 {
-constexpr float kSweep = 135.0f;
-
-// As ondas ocupam um bom pedaco do curso; a largura do pulso, o resto.
+// As ondas, a 45 graus uma da outra; dali em diante, a largura do pulso.
+struct WaveTurn { float square, turn; };
+WaveTurn waveTurn (const FamilyControl& c) { return c.min == 0.0f ? WaveTurn { 2.0f, 1.0f / 3.0f } : WaveTurn { 2.0f, 1.0f / 6.0f }; }
+}
 float placeOf (const FamilyControl& c, float v)
 {
     if (c.reading != es3::Reading::Pulse) return c.place (v);
-    const float square = c.min + (c.min == 0.0f ? 2.0f : 1.0f), turn = c.min == 0.0f ? 0.4f : 0.3f;
+    const auto [square, turn] = waveTurn (c);
     return v <= square ? turn * (v - c.min) / (square - c.min) : turn + (1.0f - turn) * (v - square) / (c.max - square);
 }
+float centreOf (const FamilyControl& c) { return c.min < 0.0f && c.max > 0.0f && c.reading != es3::Reading::BendDown && c.reading != es3::Reading::Decibels && c.reading != es3::Reading::Rate ? placeOf (c, 0.0f) : 0.0f; }
+
+int FaceSpot::keyOf (float v) const { return juce::roundToInt ((v - control->min) / (control->max - control->min) * (float) (keys.size() - 1)); }
+float FaceSpot::valueOf (int key) const { return control->min + (control->max - control->min) * (float) key / (float) (keys.size() - 1); }
+
+namespace
+{
+constexpr float kSweep = 135.0f;
+
 float valueAt (const FamilyControl& c, float x)
 {
     x = juce::jlimit (0.0f, 1.0f, x);
     if (c.reading != es3::Reading::Pulse) return c.valueAt (x);
-    const float square = c.min + (c.min == 0.0f ? 2.0f : 1.0f), turn = c.min == 0.0f ? 0.4f : 0.3f;
+    const auto [square, turn] = waveTurn (c);
     return std::round (x <= turn ? c.min + (square - c.min) * x / turn : square + (c.max - square) * (x - turn) / (1.0f - turn));
 }
-float centreOf (const FamilyControl& c) { return c.min < 0.0f && c.max > 0.0f && c.reading != es3::Reading::BendDown && c.reading != es3::Reading::Decibels && c.reading != es3::Reading::Rate ? placeOf (c, 0.0f) : 0.0f; }
 bool isResonance (const FamilyControl& c) { return String (c.name) == "Resonance"; }                  // nos quatro paineis que a tem, e a do filtro 2
 bool isStepped (const FamilyControl& c) { return c.isStepped() || c.reading == es3::Reading::Pulse || (c.reading == es3::Reading::Number && c.max > 9.0f); }
 
@@ -183,9 +194,13 @@ void glowBar (Graphics& g, Rect r, Colour lit)
     g.setColour (lit);                   g.fillRoundedRectangle (r, 1.2f);
 }
 
-Rect rail (const FacePanel::Spot& s)
+Rect keyArea (const FaceSpot& s, int i)
 {
-    return s.kind == FacePanel::Kind::Fader ? s.area.withSizeKeepingCentre (s.area.getWidth() - 14.0f, 4.0f) : s.area.withSizeKeepingCentre (4.0f, s.area.getHeight() - 12.0f);
+    const int n = (int) s.control->choices.size();
+    if (s.kind == FaceSpot::Kind::Row) { const float w = (s.area.getWidth() - 3.0f * (float) (n - 1)) / (float) n; return { s.area.getX() + (w + 3.0f) * (float) i, s.area.getY(), w, s.area.getHeight() }; }
+    const float h = n > 6 ? 12.0f : n == 6 ? 12.0f : n == 5 ? 17.0f : s.area.getWidth() > 70.0f ? 18.0f : 15.0f;
+    const float step = n > 1 ? (s.area.getHeight() - h) / (float) (n - 1) : 0.0f;
+    return { s.area.getX(), s.area.getY() + step * (float) i, s.area.getWidth(), h };
 }
 
 constexpr Icon kLfoShapes[] { Icon::Triangle, Icon::SawUp, Icon::SawDown, Icon::SquareBi, Icon::RandomStep, Icon::RandomSmooth };
@@ -200,13 +215,20 @@ FacePanel::FacePanel (Services& s) : services (s)
 
 void FacePanel::show (Synth s)
 {
-    const bool visible = s != Synth::Es3 && s != Synth::Es2 && s != Synth::Count;
-    if (visible == isVisible() && (! visible || s == synth)) return;
+    const bool visible = es3::isFamily (s);
+    if (visible == isVisible() && (! visible || (s == synth && modern == modernSkin()))) return;
     if (held >= 0) end();
     held = -1;
-    if (visible && s != synth) { synth = s; arrange(); backdrop.redraw(); }
+    if (visible && (s != synth || modern != modernSkin())) { synth = s; arrange(); backdrop.redraw(); }
     setVisible (visible);
     refresh();
+}
+
+void FacePanel::redraw()
+{
+    if (es3::isFamily (synth) && modern != modernSkin()) { if (held >= 0) end(); held = -1; arrange(); }
+    backdrop.redraw();
+    repaint();
 }
 
 void FacePanel::refresh()
@@ -235,19 +257,26 @@ FacePanel::Style FacePanel::style() const
             default:          return { Colour (0xff5b5a77), Colour (0xff2a2940), Colour (0xff12111e), Colour (0xffeeecfb), Colour (0xffb3b0d2), Colour (0xffff8b4a), Colour (0xff7a798c), Colour (0xff48466a) };
         }
     }();
-    if (darkSkin()) { s.high = s.high.darker (0.75f); s.low = s.low.darker (0.75f); s.edge = s.edge.darker (0.7f); s.knob = s.knob.darker (0.5f); }
     return s;
 }
 
 void FacePanel::arrange()
 {
+    modern = modernSkin();
+    if (! modern) { list = replicas::arrange (synth); return; }
     list.clear();
     auto find = [this] (const char* name) { return es3::familyControl (synth, name); };
     auto put = [&] (Kind kind, const char* name, Rect area, String caption = {}, bool pictures = false, const char* second = nullptr)
     {
         const auto* c = find (name);
         jassert (c != nullptr);
-        list.push_back ({ kind, c, second != nullptr ? find (second) : nullptr, area, std::move (caption), pictures });
+        Spot s { kind, c, second != nullptr ? find (second) : nullptr, area.translated (0.0f, -(float) kHeader), std::move (caption), pictures };        // aqui embaixo, as posicoes contam a partir do alto da janela
+        s.centre = s.area.getCentre();
+        s.radius = 0.5f * s.area.getWidth();
+        s.way = kind == Kind::Fader ? s.area.withSizeKeepingCentre (area.getWidth() - 14.0f, 4.0f) : s.area.withSizeKeepingCentre (4.0f, area.getHeight() - 12.0f);
+        if (kind == Kind::List || kind == Kind::Row)
+            for (int i = 0; i < (int) c->choices.size(); ++i) { const auto k = keyArea (s, i); s.keys.push_back ({ rounded (k.expanded (1.0f), 1.0f), k.getCentre() }); }
+        list.push_back (std::move (s));
     };
     auto knob   = [&] (const char* name, float x, float y, float r, const char* caption) { put (Kind::Knob, name, Rect (2 * r, 2 * r).withCentre ({ x, y }), caption); };
     auto slider = [&] (const char* name, float x, float top, float bottom, const char* caption) { put (Kind::Slider, name, { x - 10.0f, top, 20.0f, bottom - top }, caption); };
@@ -388,30 +417,36 @@ void FacePanel::arrange()
             slider ("Vol Release", 542, 382, 464, "R");
             knob ("Velocity", 592, 414, 18, "Velocity");
             knob ("Main Level", 648, 414, 22, "Main Level");
-            list.push_back ({ Kind::Random, nullptr, nullptr, { 264, 462, 172, 17 }, "Randomize", false });
+            list.push_back ({ Kind::Random, nullptr, nullptr, { 264, 462.0f - kHeader, 172, 17 }, "Randomize" });
             break;
         default: break;
     }
-    // as posicoes acima contam a partir do alto da janela; o componente comeca logo abaixo da barra
-    for (auto& s : list) s.area.translate (0.0f, -(float) kHeader);
-}
-
-Rect FacePanel::keyArea (const Spot& s, int i) const
-{
-    const int n = (int) s.control->choices.size();
-    if (s.kind == Kind::Row) { const float w = (s.area.getWidth() - 3.0f * (float) (n - 1)) / (float) n; return { s.area.getX() + (w + 3.0f) * (float) i, s.area.getY(), w, s.area.getHeight() }; }
-    const float h = n > 6 ? 12.0f : n == 6 ? 12.0f : s.control->choices.size() == 5 ? 17.0f : s.area.getWidth() > 70.0f ? 18.0f : 15.0f;
-    const float step = n > 1 ? (s.area.getHeight() - h) / (float) (n - 1) : 0.0f;
-    return { s.area.getX(), s.area.getY() + step * (float) i, s.area.getWidth(), h };
 }
 
 // ==================================================================== mexer
+namespace
+{
+// Em que ponto do arco esta o mouse: 0 em uma ponta, 1 na outra
+float arcPlace (const FaceSpot& s, Point p)
+{
+    const float middle = 0.5f * (s.from + s.to), a = juce::radiansToDegrees (std::atan2 (p.x - s.centre.x, s.centre.y - p.y));
+    return 0.5f + std::remainder (a - middle, 360.0f) / (s.to - s.from);
+}
+}
+
 int FacePanel::spotAt (Point p) const
 {
     for (int i = 0; i < (int) list.size(); ++i)
     {
         const auto& s = list[(size_t) i];
-        if (s.kind == Kind::Knob ? s.area.getCentre().getDistanceFrom (p) <= 0.5f * s.area.getWidth() + 4.0f : s.area.expanded (1.0f, s.kind == Kind::Slider || s.kind == Kind::Span ? 4.0f : 1.0f).contains (p)) return i;
+        switch (s.kind)
+        {
+            case Kind::Knob: if (s.centre.getDistanceFrom (p) <= s.radius + 4.0f) return i; break;
+            case Kind::Arc: if (std::fabs (s.centre.getDistanceFrom (p) - s.radius) <= 11.0f && arcPlace (s, p) > -0.08f && arcPlace (s, p) < 1.08f) return i; break;
+            case Kind::List: case Kind::Row: for (const auto& k : s.keys) if (k.shape.contains (p)) return i; break;
+            case Kind::Slider: case Kind::Span: if (s.area.expanded (1.0f, 4.0f).contains (p)) return i; break;
+            default: if (s.area.expanded (1.0f).contains (p)) return i; break;
+        }
     }
     return -1;
 }
@@ -500,19 +535,23 @@ void FacePanel::mouseDown (const juce::MouseEvent& e)
     if (s.kind == Kind::Random) { if (e.position.x < s.area.getRight() - 50.0f) { randomise(); held = -1; } else position = amount; return; }
 
     moving = s.control;
-    if (s.second != nullptr)                                                       // o cursor mais perto; juntos, o do lado do mouse
+    if (s.second != nullptr)                                                       // o cursor mais perto; juntos, o que o desenho poe do lado do mouse
     {
-        const auto r = rail (s);
-        const float low = r.getBottom() - r.getHeight() * placeOf (*s.control, value (*s.control)), high = r.getBottom() - r.getHeight() * placeOf (*s.second, value (*s.second));
-        const bool other = std::fabs (low - high) < 5.0f ? e.position.x > r.getCentreX() : std::fabs (e.position.y - high) < std::fabs (e.position.y - low);
-        if (other) moving = s.second;
+        const float low = placeOf (*s.control, value (*s.control)), high = placeOf (*s.second, value (*s.second)), length = s.way.getHeight();
+        const float at = (s.way.getBottom() - e.position.y) / length;
+        if (std::fabs (low - high) * length < 5.0f ? (modern ? e.position.x > s.way.getCentreX() : at > low) : std::fabs (at - high) < std::fabs (at - low)) moving = s.second;
     }
     const auto& c = *moving;
     if (e.mods.isPopupMenu() || (s.kind == Kind::Screen && ! c.choices.empty())) { menu (s, c); held = -1; moving = nullptr; return; }
     if (s.kind == Kind::Lamp) { once (c, value (c) > 0.5f ? 0.0f : 1.0f); held = -1; return; }
     if (s.kind == Kind::List || s.kind == Kind::Row)
     {
-        for (int i = 0; i < (int) c.choices.size(); ++i) if (keyArea (s, i).expanded (1.0f).contains (e.position)) { once (c, c.min + (float) i); break; }
+        for (int i = 0; i < (int) s.keys.size(); ++i)
+            if (s.keys[(size_t) i].shape.contains (e.position))
+            {
+                once (c, s.valueOf (s.keys.front().shape.isEmpty() && s.keyOf (value (c)) == i ? 0 : i));                       // sem uma tecla para desligar, a acesa desliga
+                break;
+            }
         held = -1;
         return;
     }
@@ -538,8 +577,13 @@ void FacePanel::mouseDrag (const juce::MouseEvent& e)
     if (moving == nullptr) return;
     constexpr float speeds[] = { 2.0f, 1.0f, 0.55f };
     const float knob = 170.0f * speeds[(size_t) juce::jlimit (0, 2, services.prefs.knobSpeed)];
-    if (s.kind == Kind::Fader) position += moved.x / rail (s).getWidth() * fine;
-    else if (s.kind == Kind::Slider || s.kind == Kind::Span) position -= moved.y / rail (s).getHeight() * fine;
+    if (s.kind == Kind::Fader) position += moved.x / s.way.getWidth() * fine;
+    else if (s.kind == Kind::Slider || s.kind == Kind::Span) position -= moved.y / s.way.getHeight() * fine;
+    else if (s.kind == Kind::Arc)                                                  // so conta o que anda ao longo do arco
+    {
+        const float a = juce::degreesToRadians (s.angle (juce::jlimit (0.0f, 1.0f, position)));
+        position += (moved.x * std::cos (a) + moved.y * std::sin (a)) / (s.radius * juce::degreesToRadians (s.to - s.from)) * fine;
+    }
     else position -= moved.y / knob * fine;
     change (*moving, valueAt (*moving, position));
     tell (s, *moving);
@@ -571,9 +615,10 @@ void FacePanel::mouseWheelMove (const juce::MouseEvent& e, const juce::MouseWhee
     const auto& s = list[(size_t) i];
     const auto& c = s.second != nullptr && e.position.x > s.area.getCentreX() ? *s.second : *s.control;
     wheel += w.deltaY * (w.isReversed ? -1.0f : 1.0f) * 4.0f;
-    const bool stepped = isStepped (c) || c.reading == es3::Reading::Choice;
+    const bool stepped = isStepped (c) || c.reading == es3::Reading::Choice || ! s.keys.empty();
     if (stepped && std::fabs (wheel) < 1.0f) return;
-    if (stepped) once (c, value (c) + (wheel > 0 ? 1.0f : -1.0f));
+    if (! s.keys.empty()) once (c, s.valueOf (juce::jlimit (0, (int) s.keys.size() - 1, s.keyOf (value (c)) + (wheel > 0 ? 1 : -1))));
+    else if (stepped) once (c, value (c) + (wheel > 0 ? 1.0f : -1.0f));
     else once (c, valueAt (c, placeOf (c, value (c)) + wheel * (e.mods.isShiftDown() ? 0.002f : 0.02f)));
     wheel = 0.0f;
     tell (s, c);
@@ -622,7 +667,7 @@ void FacePanel::paintStill (Graphics& g, const Spot& s, const Style& st)
         }
         case Kind::Slider: case Kind::Span: case Kind::Fader:
         {
-            const auto way = rail (s);
+            const auto way = s.way;
             const bool flat = s.kind == Kind::Fader;
             for (int i = 0; i <= 10; ++i)
             {
@@ -641,12 +686,13 @@ void FacePanel::paintStill (Graphics& g, const Spot& s, const Style& st)
             name (r.getBottom() + 11.0f);
             break;
         case Kind::Row: name (r.getBottom() + 11.0f); break;
-        case Kind::List: case Kind::Lamp: case Kind::Random: break;
+        case Kind::Arc: case Kind::List: case Kind::Lamp: case Kind::Random: break;
     }
 }
 
 void FacePanel::paintBackdrop (Graphics& g)
 {
+    if (! modern) { replicas::paintStill (g, synth, list); return; }
     const Pixels px (g);
     const auto st = style();
     const Rect page (0, 0, kWidth, kHeight - kHeader);
@@ -683,7 +729,7 @@ void FacePanel::paintBackdrop (Graphics& g)
             title ("LFO", 24, 284); title ("Router", 301, 284, Align::Centre); title ("Modulation Envelope", 536, 284, Align::Right);
             small ("Wave", 116, 167);
             // as formas em volta do botao: triangulo, serra, quadrada e pulso cada vez mais fino
-            const std::pair<Icon, float> shapes[] { { Icon::Triangle, 0.0f }, { Icon::Saw, 0.2f }, { Icon::Square, 0.4f }, { Icon::Pulse, 0.7f }, { Icon::ThinPulse, 1.0f } };
+            const std::pair<Icon, float> shapes[] { { Icon::Triangle, 0.0f }, { Icon::Saw, 1.0f / 6.0f }, { Icon::Square, 1.0f / 3.0f }, { Icon::Pulse, 2.0f / 3.0f }, { Icon::ThinPulse, 1.0f } };
             for (const auto& [i, x] : shapes) { const auto p = polar ({ 116, 122 }, 44.0f, -kSweep + 2 * kSweep * x); wave (i, p.x, p.y, 11, 6); }
             small ("Sub", 116, 184);
             small ("Osc", 184, 78); small ("Sub", 184, 244);
@@ -755,7 +801,7 @@ void FacePanel::paintBackdrop (Graphics& g)
             text (g, "Wave", { 128, 206 - (float) kHeader + 8.0f }, 6.4f, st.ink, Face::VectorBold);
             text (g, "Cutoff", { 350, 206 - (float) kHeader + 8.0f }, 6.4f, st.ink, Face::VectorBold);
             text (g, "Chorus / Ensemble", { 572, 98 - (float) kHeader }, 5.6f, st.ink, Face::VectorBold);
-            for (const auto& [i, x] : { std::pair { Icon::Saw, 0.0f }, { Icon::Square, 0.3f }, { Icon::Pulse, 0.65f }, { Icon::ThinPulse, 1.0f } }) { const auto p = polar ({ 128, 156 }, 58.0f, -kSweep + 2 * kSweep * x); wave (i, p.x, p.y, 12, 7); }
+            for (const auto& [i, x] : { std::pair { Icon::Saw, 0.0f }, { Icon::Square, 1.0f / 6.0f }, { Icon::Pulse, 0.58f }, { Icon::ThinPulse, 1.0f } }) { const auto p = polar ({ 128, 156 }, 58.0f, -kSweep + 2 * kSweep * x); wave (i, p.x, p.y, 12, 7); }
             well ({ 20, 346, 660, 82 });
             title ("AR", 34, 387); title ("Output", 398, 387);
             well ({ 24, 436, 652, 64 });
@@ -817,7 +863,7 @@ void FacePanel::paintMoving (Graphics& g, const Spot& s, const Style& st)
         }
         case Kind::Slider: case Kind::Fader:
         {
-            const auto way = rail (s);
+            const auto way = s.way;
             const float x = placeOf (*s.control, v), zero = centreOf (*s.control);
             if (s.kind == Kind::Fader)
             {
@@ -832,7 +878,7 @@ void FacePanel::paintMoving (Graphics& g, const Spot& s, const Style& st)
         }
         case Kind::Span:
         {
-            const auto way = rail (s);
+            const auto way = s.way;
             const float a = way.getBottom() - way.getHeight() * placeOf (*s.control, v), b = way.getBottom() - way.getHeight() * placeOf (*s.second, value (*s.second));
             glowBar (g, { way.getCentreX() - 1.2f, std::min (a, b), 2.4f, std::fabs (a - b) }, st.lit);
             cap (g, { way.getCentreX() - 11.0f, a - 4.5f, 10.5f, 9.0f }, st.knob.darker (0.3f), st.ink, true);
@@ -866,6 +912,7 @@ void FacePanel::paintMoving (Graphics& g, const Spot& s, const Style& st)
             text (g, String (juce::roundToInt (100.0f * amount)) + " %", screen.getCentre(), 7.0f, st.lit, Face::Lcd);
             break;
         }
+        case Kind::Arc: break;
     }
     if (s.control != nullptr && isResonance (*s.control))                                         // embaixo do nome
         bandMark (g, { r.getCentreX(), r.getBottom() + (s.kind == Kind::Slider ? 20.0f : 24.0f) }, (es3::ResonanceBand) juce::roundToInt (patch[es3::P::Flt2Band]), st.lit, juce::Colours::black.withAlpha (0.5f));
@@ -873,6 +920,7 @@ void FacePanel::paintMoving (Graphics& g, const Spot& s, const Style& st)
 
 void FacePanel::paintOverChildren (Graphics& g)
 {
+    if (! modern) { for (const auto& s : list) replicas::paintMoving (g, synth, s, patch, amount); return; }
     const auto st = style();
     for (const auto& s : list) paintMoving (g, s, st);
 }

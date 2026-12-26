@@ -144,7 +144,7 @@ namespace
 struct Faces
 {
     struct Entry { std::unique_ptr<FontFile> file; juce::Typeface::Ptr typeface; float heightPerCap = 2.0f; };
-    std::array<Entry, 8> face;
+    std::array<Entry, 11> face;
 
     Faces()
     {
@@ -156,6 +156,9 @@ struct Faces
         load (Face::VectorBold, ES3Assets::VeraBd_ttf, ES3Assets::VeraBd_ttfSize);
         load (Face::Ui, ES3Assets::InterMedium_ttf, ES3Assets::InterMedium_ttfSize);
         load (Face::UiBold, ES3Assets::InterSemiBold_ttf, ES3Assets::InterSemiBold_ttfSize);
+        load (Face::Book, ES3Assets::FiraSansRegular_ttf, ES3Assets::FiraSansRegular_ttfSize);
+        load (Face::BookBold, ES3Assets::FiraSansMedium_ttf, ES3Assets::FiraSansMedium_ttfSize);
+        load (Face::Title, ES3Assets::K2DBold_ttf, ES3Assets::K2DBold_ttfSize);
     }
 
     void load (Face f, const char* data, int size)

@@ -34,6 +34,9 @@ juce_add_binary_data(ES3Assets
         ${PROJECT_SOURCE_DIR}/resources/fonts/VeraBd.ttf
         ${PROJECT_SOURCE_DIR}/resources/fonts/Inter-Medium.ttf
         ${PROJECT_SOURCE_DIR}/resources/fonts/Inter-SemiBold.ttf
+        ${PROJECT_SOURCE_DIR}/resources/fonts/FiraSans-Regular.ttf
+        ${PROJECT_SOURCE_DIR}/resources/fonts/FiraSans-Medium.ttf
+        ${PROJECT_SOURCE_DIR}/resources/fonts/K2D-Bold.ttf
         ${PROJECT_SOURCE_DIR}/docs/TERMOS-DE-USO.txt
         ${PROJECT_SOURCE_DIR}/docs/TERMS-OF-USE.txt
         ${PROJECT_SOURCE_DIR}/resources/presets/fabrica.es3bank
@@ -70,6 +73,10 @@ target_sources(ES3 PRIVATE
     src/ui/Look.h
     src/ui/Panel.cpp
     src/ui/Panel.h
+    src/ui/Relief.cpp
+    src/ui/Relief.h
+    src/ui/Replicas.cpp
+    src/ui/Replicas.h
     src/ui/Report.cpp
     src/ui/Report.h
     src/ui/Strip.cpp

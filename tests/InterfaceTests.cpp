@@ -2018,10 +2018,36 @@ struct Keys
 };
 }
 
-TEST_CASE ("Paineis: todos os controles respondem ao mouse, sem textos cortados", "[interface][paineis]")
+namespace
+{
+using Kind = ui::FacePanel::Kind;
+
+void wear (const WithSettings& keep, Settings::Skin skin)
+{
+    keep.settings->change ([=] (Settings::Values& v) { v.skin = skin; });
+}
+
+// Onde se pega o controle: o cursor, a tecla ou o centro do botao.
+Point grip (const ui::FaceSpot& s, float value)
+{
+    const float at = s.kind == Kind::List || s.kind == Kind::Row ? 0.0f : ui::placeOf (*s.control, value);
+    switch (s.kind)
+    {
+        case Kind::Knob:   return s.centre;
+        case Kind::Arc:    return ui::polar (s.centre, s.radius, s.angle (at));
+        case Kind::Slider: return { s.way.getCentreX(), s.way.getBottom() - s.way.getHeight() * at };
+        case Kind::Fader:  return { s.way.getX() + s.way.getWidth() * at, s.way.getCentreY() };
+        case Kind::List: case Kind::Row: return s.keys[(size_t) std::max (0, s.keyOf (value))].centre;
+        default: return s.area.getCentre();
+    }
+}
+
+// Mexe em todos os controles dos cinco paineis, um por um, com a skin pedida.
+void tryFaces (Settings::Skin skin)
 {
     OwnFolder own;
     const WithSettings keep;
+    wear (keep, skin);
     Window w;
     Keys keys (w);
     for (int i = 2; i < es3::kNumSynths; ++i)
@@ -2033,71 +2059,139 @@ TEST_CASE ("Paineis: todos os controles respondem ao mouse, sem textos cortados"
         auto& face = w.panel().facePanel();
         REQUIRE (face.shown() == s);
         const auto origin = face.getPosition().toFloat();
-        size_t used = 0;
+        const auto whole = Rect (0, 0, (float) face.getWidth(), (float) face.getHeight());
+        std::set<juce::String> found;
         for (const auto& spot : face.spots())
         {
             if (spot.control == nullptr) continue;
             const auto& c = *spot.control;
             INFO (c.name);
-            CHECK (Rect (0, 0, (float) face.getWidth(), (float) face.getHeight()).contains (spot.area));
-            used += spot.second != nullptr ? 2 : 1;
+            CHECK (whole.contains (spot.area));
+            CHECK (found.insert (c.name).second);
+            if (spot.second != nullptr) CHECK (found.insert (spot.second->name).second);
             load (w, s);
             keys.step();
-            const float before = c.get (w.processor.getPatch());
-            const auto r = spot.area.translated (origin.x, origin.y);
+            auto value = [&] { return c.get (w.processor.getPatch()); };
+            auto place = [&] { return ui::placeOf (c, value()); };
+            const float before = value();
+            const auto held = grip (spot, before) + origin;
+            CHECK (whole.contains (held - origin));
             w.answer = [] (const juce::PopupMenu&) { return 0; };
-            using K = ui::FacePanel::Kind;
             switch (spot.kind)
             {
-                case K::List: case K::Row:
-                {
-                    std::set<int> heard;
-                    for (float t = 0.02f; t < 1.0f; t += 0.04f)
+                case Kind::List: case Kind::Row:
+                    REQUIRE (spot.keys.size() >= 2);
+                    for (size_t k = 0; k < spot.keys.size(); ++k)
                     {
-                        w.click (spot.kind == K::Row ? Point (r.getX() + r.getWidth() * t, r.getCentreY()) : Point (r.getCentreX(), r.getY() + r.getHeight() * t));
-                        heard.insert (juce::roundToInt (c.get (w.processor.getPatch())));
+                        INFO ("tecla " << k);
+                        const auto& key = spot.keys[k];
+                        if (key.shape.isEmpty()) { CHECK (k == 0); continue; }      // sem tecla de desligar, a acesa desliga
+                        CHECK (whole.contains (key.centre));
+                        CHECK (key.shape.contains (key.centre));
+                        if (spot.keyOf (value()) == (int) k) continue;
+                        w.click (key.centre + origin);
+                        CHECK (spot.keyOf (value()) == (int) k);
+                        CHECK (value() == Catch::Approx (spot.valueOf ((int) k)).margin (0.51));
                     }
-                    CHECK (heard.size() == c.choices.size());
+                    if (spot.keys.front().shape.isEmpty())
+                    {
+                        w.click (spot.keys.back().centre + origin);
+                        CHECK (spot.keyOf (value()) == 0);
+                    }
                     break;
-                }
-                case K::Lamp: w.click (r.getCentre()); CHECK (c.get (w.processor.getPatch()) != before); break;
-                case K::Span:
+                case Kind::Lamp: w.click (held); CHECK (value() != before); w.click (held); CHECK (value() == before); break;
+                case Kind::Span:
                 {
-                    const float other = spot.second->get (w.processor.getPatch());
-                    w.drag ({ r.getCentreX() - 5, r.getBottom() - 8 }, { r.getCentreX() - 5, r.getY() + 8 });
-                    CHECK ((c.get (w.processor.getPatch()) != before || spot.second->get (w.processor.getPatch()) != other));
+                    // o cursor de baixo desce, o de cima sobe; cada um mexe so no seu valor
+                    auto other = [&] { return spot.second->get (w.processor.getPatch()); };
+                    const Rect way = spot.way.translated (origin.x, origin.y);
+                    auto at = [&] (float x, float v) { return Point (way.getCentreX() + x, way.getBottom() - way.getHeight() * ui::placeOf (c, v)); };
+                    { const auto patch = w.processor.getPatch(); auto apart = patch; c.set (apart, c.valueAt (0.4f)); spot.second->set (apart, spot.second->valueAt (0.6f)); w.processor.setPatch (apart); keys.step(); }
+                    const float low = value(), high = other();
+                    REQUIRE (ui::placeOf (c, high) - ui::placeOf (c, low) > 0.1f);
+                    w.drag (at (0, low), at (0, low).translated (0, 0.3f * way.getHeight()));
+                    CHECK (ui::placeOf (c, value()) == Catch::Approx (ui::placeOf (c, low) - 0.3f).margin (0.03));
+                    CHECK (other() == Catch::Approx (high).margin (0.02));
+                    const float now = value();
+                    w.drag (at (0, high), at (0, high).translated (0, -0.3f * way.getHeight()));
+                    CHECK (ui::placeOf (c, other()) == Catch::Approx (ui::placeOf (c, high) + 0.3f).margin (0.03));
+                    CHECK (value() == Catch::Approx (now).margin (0.02));
                     break;
                 }
-                case K::Fader: w.drag (r.getCentre(), { r.getX() + 4, r.getCentreY() }); { const float low = c.get (w.processor.getPatch()); w.drag (r.getCentre(), { r.getRight() - 4, r.getCentreY() }); CHECK (c.get (w.processor.getPatch()) != low); } break;
+                case Kind::Slider: case Kind::Fader: case Kind::Arc:
+                {
+                    // o cursor acompanha o mouse
+                    const float start = place(), to = start < 0.5f ? start + 0.25f : start - 0.25f;
+                    const Point away = spot.kind == Kind::Arc ? ui::polar (spot.centre, spot.radius, spot.angle (to)) + origin
+                                     : spot.kind == Kind::Slider ? held.translated (0, (start - to) * spot.way.getHeight()) : held.translated ((to - start) * spot.way.getWidth(), 0);
+                    w.drag (held, away);
+                    const float slack = c.isStepped() ? 0.5f / std::max (1.0f, c.max - c.min) : 0.0f;
+                    CHECK (place() == Catch::Approx (to).margin (0.05 + slack));
+                    break;
+                }
                 default:
                 {
-                    if (spot.kind == K::Screen && ! c.choices.empty())
+                    if (spot.kind == Kind::Screen && ! c.choices.empty())
                     {
                         w.answer = [] (const juce::PopupMenu& m) { std::vector<MenuItem> items; list (m, items); for (const auto& x : items) if (! x.ticked) return x.id; return 0; };
-                        w.click (r.getCentre());
-                        CHECK (c.get (w.processor.getPatch()) != before);
+                        w.click (held);
+                        CHECK (value() != before);
                         break;
                     }
-                    w.drag (r.getCentre(), r.getCentre().translated (0, 60));
-                    const float low = c.get (w.processor.getPatch());
-                    w.drag (r.getCentre(), r.getCentre().translated (0, -90));
-                    CHECK (c.get (w.processor.getPatch()) != low);
+                    w.drag (held, held.translated (0, 60));
+                    const float low = value();
+                    w.drag (held, held.translated (0, -90));
+                    CHECK (ui::placeOf (c, value()) > ui::placeOf (c, low));
                 }
             }
-            if (spot.kind != K::List && spot.kind != K::Row) { w.doubleClick (r.getCentre()); }
-            w.wheel (r.getCentre(), 0.2f);
+            if (spot.kind != Kind::List && spot.kind != Kind::Row) w.doubleClick (held);
+            w.wheel (held, 0.2f);
         }
-        CHECK (used >= es3::familyControls (s).size() - 4);
-        for (bool dark : { false, true })
-        {
-            keep.settings->change ([dark] (Settings::Values& v) { v.skin = dark ? Settings::Skin::Dark : Settings::Skin::Classic; v.topBar = dark ? Settings::TopBar::Modern : Settings::TopBar::Classic; });
-            keys.step();
-            const auto image = w.picture();
-            keys.step();
-            CHECK (same (image, w.picture()));
-        }
+        std::set<juce::String> all;
+        for (const auto& c : es3::familyControls (s)) all.insert (c.name);
+        all.erase ("FM Controller"); all.erase ("Vibrato Controller");              // o original tambem nao os mostra: vem do preset
+        CHECK (found == all);                               // nenhum outro controle fica de fora
     }
     CHECK (w.processor.canUndo());
+}
+}
+
+TEST_CASE ("Paineis classicos: todos os controles respondem ao mouse", "[interface][paineis][skins]") { tryFaces (Settings::Skin::Classic); }
+TEST_CASE ("Paineis modernos: todos os controles respondem ao mouse", "[interface][paineis][skins]")  { tryFaces (Settings::Skin::Modern); }
+
+TEST_CASE ("Paineis: cada skin tem o seu desenho, na mesma janela, e volta identica", "[interface][paineis][skins]")
+{
+    OwnFolder own;
+    const WithSettings keep;
+    Window w;
+    Keys keys (w);
+    using Skin = Settings::Skin;
+    for (int i = 2; i < es3::kNumSynths; ++i)
+    {
+        INFO ("painel " << i);
+        load (w, (es3::Synth) i);
+        std::vector<juce::Image> pictures;
+        std::vector<Rect> where[3];
+        const auto patch = w.processor.getPatch();
+        for (auto skin : { Skin::Classic, Skin::Dark, Skin::Modern, Skin::Classic })
+        {
+            wear (keep, skin);
+            keep.settings->change ([=] (Settings::Values& v) { v.topBar = skin == Skin::Dark ? Settings::TopBar::Modern : Settings::TopBar::Classic; });
+            keys.step();
+            REQUIRE (w.panel().facePanel().shown() == (es3::Synth) i);
+            auto& places = where[(size_t) skin];
+            places.clear();
+            for (const auto& spot : w.panel().facePanel().spots()) places.push_back (spot.area);
+            pictures.push_back (w.picture());
+            keys.step();
+            CHECK (same (pictures.back(), w.picture()));
+        }
+        CHECK (same (pictures[0], pictures[3]));
+        for (size_t a = 0; a < 3; ++a) for (size_t b = 0; b < a; ++b) CHECK_FALSE (same (pictures[a], pictures[b], 40));
+        CHECK (where[(size_t) Skin::Classic] == where[(size_t) Skin::Dark]);        // a escura muda as cores; a moderna, o painel inteiro
+        CHECK (where[(size_t) Skin::Classic] != where[(size_t) Skin::Modern]);
+        CHECK (equal (w.processor.getPatch(), patch));
+    }
 }
 
 TEST_CASE ("Banda da ressonancia: no botao direito, com o desenho dela no botao, no painel do ES3 e nos outros", "[interface][ressonancia][paineis]")
@@ -2148,8 +2242,10 @@ TEST_CASE ("Banda da ressonancia: no botao direito, com o desenho dela no botao,
     w.answer = [] (const juce::PopupMenu& m) { CHECK (find (itemsOf (m), "Banda") == nullptr); return 0; };        // so a ressonancia tem a opcao
     w.click (place::cut1, kRight); w.click (place::cut2, kRight); w.click (place::fm2, kRight);
 
+    for (auto skin : { Settings::Skin::Classic, Settings::Skin::Modern })
     for (auto s : { Synth::Rx1, Synth::RxM, Synth::RxP, Synth::RxE })
     {
+        wear (keep, skin);
         load (w, s);
         keys.step();
         auto& face = w.panel().facePanel();
@@ -2159,7 +2255,7 @@ TEST_CASE ("Banda da ressonancia: no botao direito, com o desenho dela no botao,
         {
             if (spot.control == nullptr || juce::String (spot.control->name) != "Resonance") continue;
             ++found;
-            const auto at = spot.area.getCentre() + face.getPosition().toFloat();
+            const auto at = grip (spot, spot.control->get (w.processor.getPatch())) + face.getPosition().toFloat();
             const auto before = w.picture (2.0f);
             for (int band : { 1, 2, 3 })
             {

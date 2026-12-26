@@ -271,6 +271,8 @@ int main (int argc, char** argv)
             info.name = juce::String ("Preset ") + es3::synthInfo (s).name;
             info.origin = es3::synthInfo (s).key;
             processor.setPresetInfo (info);
+            shoot ((juce::String (prefix) + es3::synthInfo (s).name + "-100").toRawUTF8(), false, 1.0f);
+            shoot ((juce::String (prefix) + es3::synthInfo (s).name + "-137").toRawUTF8(), false, 1.37f);
             shoot ((juce::String (prefix) + es3::synthInfo (s).name + "-200").toRawUTF8(), false, 2.0f);
             set (P::Flt2Band, 3);
             shoot ((juce::String ("banda-") + prefix + es3::synthInfo (s).name + "-200").toRawUTF8(), false, 2.0f);
