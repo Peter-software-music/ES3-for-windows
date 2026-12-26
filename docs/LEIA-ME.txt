@@ -86,6 +86,10 @@ Criador geral: Peter Afton. Programador e co-criador: Adriel Gibran.
    semelhança estimada é de 82%, 85%, 84%, 82% e 82%. É uma estimativa feita
    com a documentação pública, sem comparação com o som original.
 
+   Importar um preset de um deles também libera o painel dele em "Avançado",
+   na linha "UI", para você criar presets nele. Cada preset guarda a UI em
+   que foi salvo.
+
 
 5. DIGIWAVES DO ES2
 
@@ -118,9 +122,10 @@ Criador geral: Peter Afton. Programador e co-criador: Adriel Gibran.
                 áspero.
    Velocity     leva a força das notas ao volume e ao pan em qualquer som.
    Padrões      "Salvar como padrão" guarda os seus valores.
-   Aparência    skin clássica ou escura, barra superior clássica ou moderna,
-                idioma, tamanho da janela, dicas, animações e o aviso de
-                versão nova.
+   Aparência    skin clássica, escura ou moderna, a UI do ES3 ou de outro
+                sintetizador, barra superior clássica ou moderna, idioma,
+                tamanho da janela, dicas, animações e o aviso de versão
+                nova.
 
    Na faixa de baixo do painel, "Macro" mostra nove botões que mudam vários
    parâmetros de uma vez, "MIDI" mostra os controladores Ctrl A a F e

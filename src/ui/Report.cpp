@@ -30,7 +30,7 @@ String example (int field)
         case ReportPage::Screen:    return "1920 x 1080, 125%";
         case ReportPage::Host:      return "FL Studio 2024";
         case ReportPage::Audio:     return "ASIO, 48000 Hz, 512";
-        case ReportPage::Program:   return "ES3 1.5.6, VST3";
+        case ReportPage::Program:   return "ES3 1.5.7, VST3";
         case ReportPage::Title:     return say ("O som estala quando toco acordes", "The sound crackles when I play chords");
         default:                    return say ("O que você fez, o que esperava e o que aconteceu", "What you did, what you expected and what happened");
     }

@@ -58,6 +58,10 @@ General creator: Peter Afton. Programmer and co-creator: Adriel Gibran.
    estimated similarity is 82%, 85%, 84%, 82% and 82%. This estimate comes
    from the public documentation, not from comparing the original sound.
 
+   Importing a preset of one of them also unlocks its panel in "Advanced",
+   in the "UI" row, so that you can create presets on it. Every preset
+   stores the UI it was saved with.
+
 
 5. ES2 DIGIWAVES
 
@@ -78,9 +82,10 @@ General creator: Peter Afton. Programmer and co-creator: Adriel Gibran.
 6. "ADVANCED" BUTTON
 
    Quality (Draft, Default, HQ), aliasing (40% by default), oscillator waves,
-   velocity to volume and pan, your own default values, classic or dark skin,
-   classic or modern top bar, language, window size, help window, animations
-   and the new version notice.
+   velocity to volume and pan, your own default values, classic, dark or
+   modern skin, the UI of ES3 or of another synthesizer, classic or modern
+   top bar, language, window size, help window, animations and the new
+   version notice.
 
    In the strip at the bottom of the panel, "Macro" shows nine knobs that
    change several parameters at once, "MIDI" shows the controllers Ctrl A to

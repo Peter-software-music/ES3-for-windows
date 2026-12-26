@@ -59,7 +59,9 @@ ficava em `%APPDATA%\ES3`, e desinstalar a apagava: na instalação seguinte, as
 - O painel tem 700 × 514 unidades e é desenhado por código em qualquer tamanho. O que não se move fica guardado em uma imagem com
   **exatamente os pixels da tela** (`StillLayer`), copiada sem redimensionar.
 - As letras são ajustadas à grade de pixels pelo FreeType (`Glyphs`). Trilhos, molduras e botões usam a mesma grade (`Pixels`).
-- As cores vêm de uma paleta por skin (`Theme`). Menus, avisos e dicas têm os textos em dois idiomas, escritos com `say ("pt", "en")`.
+- As cores vêm de uma paleta por skin (`Theme`). A skin Moderna tem também um desenho próprio (`Modern`), com cada controle no mesmo lugar.
+- As telas dos outros cinco sintetizadores (`Faces`) têm dois desenhos: o dos originais (`Replicas`), nas skins Clássica e Escura, e o próprio do ES3, na Moderna.
+- Menus, avisos e dicas têm os textos em dois idiomas, escritos com `say ("pt", "en")`.
 - O que os menus e botões fazem está em `Commands`, separado do desenho.
 - Menus, dicas, valores, avisos e páginas usam a fonte Inter e o desenho de `Look` e `Dialog`. O texto do manual está em `HelpText`, e as explicações
   dos parâmetros são as mesmas das dicas.
@@ -102,11 +104,11 @@ As preferências (idioma, skin, barra, dicas, mouse) valem para todos os projeto
 | filtros, o *shelf* e as bandas da ressonância | `src/dsp/Filters.h`, `src/dsp/Filters.cpp` |
 | macros | `src/params/Macros.cpp` |
 | conversão de presets do ES2 | `src/presets/Es2Import.cpp` |
-| conversão dos presets RX1, RXM, RXP, RXE e RFM2, e os painéis deles | `src/presets/Family.cpp`, `src/ui/Faces.cpp` |
+| conversão dos presets RX1, RXM, RXP, RXE e RFM2, e os painéis deles | `src/presets/Family.cpp`, `src/ui/Faces.cpp`, `src/ui/Replicas.cpp` |
 | Digiwaves e ondas básicas importadas | `src/dsp/DigiwaveImport.cpp`, `src/dsp/BasicWaves.cpp`, `src/plugin/DigiwaveLibrary.cpp` |
 | um controle da tela | `src/ui/Controls.cpp` |
 | o giro dos filtros | `src/ui/FilterDisc.cpp` |
-| cores das skins | `src/ui/Theme.cpp` |
+| cores das skins; o desenho da Moderna | `src/ui/Theme.cpp`, `src/ui/Modern.cpp` |
 | textos das dicas, do manual e da lista de mudanças | `src/ui/Tips.cpp`, `src/ui/HelpText.cpp`, `src/ui/Changes.cpp` |
 | aviso de versão nova | `src/plugin/UpdateNotice.cpp` |
 | relato de problemas | `src/ui/Report.cpp`, `src/plugin/Machine.cpp` |

@@ -115,8 +115,7 @@ Os `.pst` de outros cinco sintetizadores clássicos do Logic abrem do mesmo jeit
 e avisa o que foi aproximado. As ondas são as do ES3, ou as do ES2 se você as importou; *Avançado* > *Ondas dos osciladores* escolhe.
 
 **O painel.** Abrir um desses presets troca a tela por um painel só com os controles daquele sintetizador. Ele não é outro programa: é outra vista do mesmo ES3, e cada
-controle escreve nos parâmetros dele. *Edição avançada* mostra o mesmo som no painel completo, e *Voltar* deixa o painel do ES3 até o próximo preset. Para a tela nunca
-mudar, desligue *Avançado* > *Mudar UI ao trocar preset*.
+controle escreve nos parâmetros dele. *Edição avançada* mostra o mesmo som no painel completo, e *Voltar* deixa o painel do ES3 até o próximo preset.
 
 | Sintetizador | Semelhança estimada | O que fica diferente |
 |---|---|---|
@@ -142,6 +141,19 @@ aos controles que faltam o valor padrão. Conferido com 261 presets reais de um 
 | RFM2 | 115 | 60 ou 67 | 70 |
 
 Todos abriram e produziram som. Nenhum foi comparado de ouvido com o original.
+
+### Escolher a UI
+
+Esses painéis também servem para criar os seus presets. Em *Avançado* > *Aparência, avisos e mouse*, a linha *UI* tem um botão para cada um.
+
+- **Liberar:** cada UI é liberada quando você importa ou abre um preset daquele sintetizador, recente ou antigo. Um só já basta, e os que já estão na sua pasta valem. Até lá,
+  o botão mostra um cadeado.
+- **Trocar** de UI não muda o som. Se o som na tela não cabe nos controles dela, aparece um botão para começar pelo som inicial daquele sintetizador.
+- **Init** mantém a UI e começa pelo som inicial dela.
+- **Salvar:** o preset guarda a UI em que foi salvo, na linha `ui = rx1` do arquivo `.es3`, e o soundbank leva essa informação junto. Quem abrir o preset em outro
+  computador vê a mesma UI, mas isso não libera os botões de *Avançado*.
+- **Voltar** devolve o painel do ES3. Com uma UI escolhida por você, é o único botão que aparece; *Edição avançada* é para os presets que trazem a UI deles.
+- ***Mudar UI ao trocar preset*:** ligado, cada preset abre com a UI dele. Desligado, a UI que está na tela continua.
 
 ## Dentro do arquivo `.pst`
 

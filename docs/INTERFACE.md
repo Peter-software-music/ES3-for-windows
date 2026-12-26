@@ -75,10 +75,20 @@ não altera o painel do sintetizador.
 Um preset de um desses sintetizadores troca a tela por um painel só com os controles dele ([os presets](PRESETS.md#presets-rx1-rxm-rxp-rxe-e-rfm2)). É outra vista do mesmo ES3: cada
 controle escreve nos parâmetros dele, com os mesmos gestos da tabela acima. Na barra aparecem *Voltar* e *Edição avançada*, que levam ao painel completo.
 
+Também dá para escolher a tela em *Avançado*, depois que ela é liberada por um preset ([como](PRESETS.md#escolher-a-ui)). Nesse caso, só *Voltar* aparece.
+
 ## Skins
 
-**Clássica** é a padrão. A **Escura** usa o azul que já existe nos osciladores, no vetor e no Router, e leva os tons claros para dentro do
-vetor. Os itens selecionados e a intensidade dos botões ficam em verde.
+| Skin | ES3 | RX1, RXM, RXP, RXE e RFM2 |
+|---|---|---|
+| **Clássica**, a padrão | metal, como o ES2 | o desenho de cada original |
+| **Escura** | o mesmo desenho, com o azul dos osciladores, do vetor e do Router nos fundos e o verde nos valores | os mesmos desenhos, em tons escuros |
+| **Moderna** | grafite, botões pretos, valores em azul e luzes laranja | cinco telas próprias do ES3 |
+
+Os controles do ES3 ficam no mesmo lugar nas três, e o som não muda. Menus, dicas, avisos e páginas acompanham a skin.
+
+As telas clássicas dos cinco sintetizadores foram refeitas por código, a partir de imagens de referência, com os nomes do ES3 no lugar dos originais. Os controles que o
+original não mostra na frente, como a afinação e o alcance do *bend*, ficam em uma faixa na parte de baixo.
 
 ## Avançado
 
@@ -86,8 +96,7 @@ vetor. Os itens selecionados e a intensidade dos botões ficam em verde.
 |---|---|
 | Som | qualidade **Draft**, **Default** ou **HQ**; exportar sempre em HQ; Aliasing; **ondas dos osciladores** (do ES3 ou do ES2); **velocity** para o volume e o pan; camadas do oscilador 1; transposição; vozes soando; uso do processador; silenciar tudo |
 | Valores padrão | *Salvar como padrão* guarda Aliasing, velocity, transposição e vozes. Eles passam a valer para os ES3 novos, o *Init* e o duplo clique; *Voltar aos de fábrica* desfaz |
-| Aparência e avisos | skin, barra superior, idioma (automático, português ou inglês), tamanho da janela, janela de ajuda, animações, aviso de versão nova |
-| Mouse | roda do mouse e velocidade dos botões |
+| Aparência, avisos e mouse | skin; **UI** do ES3, RX1, RXM, RXP, RXE ou RFM2; mudar UI ao trocar preset; barra superior; idioma (automático, português ou inglês); tamanho da janela; janela de ajuda; animações; aviso de versão nova; roda do mouse e velocidade dos botões |
 | Presets e Digiwaves | importar e abrir as pastas |
 
 Qualidade, Aliasing, velocity, camadas e transposição ficam no projeto. As demais opções valem para todas as janelas do ES3 neste computador.
@@ -150,5 +159,5 @@ nos pixels da tela, em qualquer tamanho de janela, e as letras pequenas são ger
 ## Diferenças em relação às imagens de referência
 
 - Nome e emblema próprios, no lugar dos da Apple.
-- Acréscimos: página de ajustes avançados, manual, dicas, skin escura e, no programa independente, um teclado na parte de baixo.
-- A página do Router foi refeita a partir da descrição do manual, porque as imagens mostram a página Vector.
+- Acréscimos: página de ajustes avançados, manual, dicas, skins Escura e Moderna e, no programa independente, um teclado na parte de baixo.
+- A página do Router foi refeita a partir da descrição do manual, porque as primeiras imagens mostravam a página Vector. Os cliques e a intensidade seguem um vídeo do ES2.

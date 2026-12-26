@@ -314,12 +314,23 @@ HelpTopic presets()
     t.head ("Presets RX1, RXM, RXP, RXE e RFM2", "RX1, RXM, RXP, RXE and RFM2 presets")
      .text ("Os .pst de outros cinco sintetizadores clássicos do Logic também abrem, do mesmo jeito. No ES3 eles têm nomes próprios: RX1, RXM (mono), RXP (poly), RXE (ensemble) e RFM2 (FM). Os osciladores são os do ES3, com as ondas escolhidas em Avançado.",
             "The .pst files of five other classic Logic synthesizers open the same way. In ES3 they have names of their own: RX1, RXM (mono), RXP (poly), RXE (ensemble) and RFM2 (FM). The oscillators are ES3's, with the waves chosen in Advanced.")
-     .text ("Ao abrir um deles, a tela muda para um painel só com os controles daquele sintetizador. Edição avançada mostra o mesmo som no painel completo do ES3, e Voltar deixa o painel do ES3 até o próximo preset. Para a tela nunca mudar, desligue Avançado > Mudar UI ao trocar preset.",
-            "When you open one of them, the screen changes to a panel with only the controls of that synthesizer. Advanced edit shows the same sound on the full ES3 panel, and Back keeps the ES3 panel until the next preset. To never change the screen, turn off Advanced > Change UI when the preset changes.")
+     .text ("Ao abrir um deles, a tela muda para a UI daquele sintetizador: um painel só com os controles que ele tem. Edição avançada mostra o mesmo som no painel completo do ES3, e Voltar deixa o painel do ES3 até o próximo preset.",
+            "When you open one of them, the screen changes to the UI of that synthesizer: a panel with only the controls it has. Advanced edit shows the same sound on the full ES3 panel, and Back keeps the ES3 panel until the next preset.")
      .text ("A porcentagem estima quanto do comportamento de cada um o ES3 reproduz. Ela vem da comparação dos controles, um a um, com a documentação pública, não de medidas do som original.",
             "The percentage estimates how much of the behaviour of each one ES3 reproduces. It comes from comparing the controls, one by one, with the public documentation, not from measurements of the original sound.");
     for (auto s : { es3::Synth::Rx1, es3::Synth::RxM, es3::Synth::RxP, es3::Synth::RxE, es3::Synth::Rfm2 })
         t.t.items.push_back ({ HelpItem::Entry, es3::synthInfo (s).name, String (es3::familyLikeness (s)) + say ("% de semelhança estimada.", "% estimated similarity.") });
+    t.head ("Escolher a UI", "Choosing the UI")
+     .text ("As UIs do RX1, RXM, RXP, RXE e RFM2 também servem para criar os seus presets. Cada uma é liberada quando você importa presets daquele sintetizador, recentes ou antigos: um só já basta. Até lá, ela aparece com um cadeado.",
+            "The UIs of RX1, RXM, RXP, RXE and RFM2 can also be used to create your own presets. Each one is unlocked when you import presets of that synthesizer, recent or old: a single one is enough. Until then it shows a padlock.")
+     .entry ("Trocar", "Changing", "Em Avançado > Aparência, avisos e mouse, a linha UI tem um botão para cada uma. Trocar de UI não muda o som.",
+             "In Advanced > Appearance, notices and mouse, the UI row has a button for each one. Changing the UI does not change the sound.")
+     .entry ("Começar um som", "Starting a sound", "Init mantém a UI que está na tela e começa pelo som inicial dela.", "Init keeps the UI on the screen and starts from its initial sound.")
+     .entry ("Salvar", "Saving", "Cada preset guarda a UI em que foi salvo, e um soundbank leva essa informação junto. Quem abrir o preset vê a mesma UI.",
+             "Every preset stores the UI it was saved with, and a soundbank carries that along. Whoever opens the preset sees the same UI.")
+     .entry ("Voltar", "Back", "Devolve o painel do ES3. Com a UI escolhida por você, é o único botão que aparece; Edição avançada surge quando é o preset que traz a UI.",
+             "Returns to the ES3 panel. With a UI you chose yourself, it is the only button shown; Advanced edit appears when it is the preset that brings the UI.")
+     .entry ("Mudar UI ao trocar preset", "Change UI when the preset changes", "Ligado, cada preset abre com a UI dele. Desligado, a UI que está na tela continua.", "When on, each preset opens with its own UI. When off, the UI on the screen stays.");
     return t.t;
 }
 
@@ -366,21 +377,21 @@ HelpTopic advanced()
      .control (say ("Silenciar tudo", "All notes off"), tip::Panic)
      .control (say ("Relatar um problema", "Report a problem"), tip::Report)
      .control (say ("Salvar como padrão", "Save as default"), tip::SaveDefaults);
-    t.head ("Aparência", "Appearance")
+    t.head ("Aparência, avisos e mouse", "Appearance, notices and mouse")
      .control ("Skin", tip::Skin)
+     .control ("UI", tip::ChooseFace)
+     .control (say ("Mudar UI ao trocar preset", "Change UI when the preset changes"), tip::FollowPreset)
      .control (say ("Barra superior", "Top bar"), tip::TopBar)
      .control (say ("Idioma", "Language"), tip::Language)
      .control (say ("Tamanho", "Size"), tip::View)
      .control (say ("Janela de ajuda", "Help window"), tip::TipWindow)
-     .control (say ("Animações", "Animations"), tip::Animations);
-    t.head ("Mouse", "Mouse")
+     .control (say ("Animações", "Animations"), tip::Animations)
+     .control (say ("Versão nova", "New version"), tip::Updates)
      .control (say ("Roda do mouse", "Mouse wheel"), tip::Wheel)
-     .control (say ("Velocidade", "Speed"), tip::KnobSpeed);
+     .control (say ("Velocidade dos botões", "Knob speed"), tip::KnobSpeed);
     t.head ("Presets e Digiwaves", "Presets and Digiwaves")
      .control ("Presets", tip::Presets)
-     .control ("Digiwaves", tip::Digiwaves)
-     .control (say ("Versão nova", "New version"), tip::Updates)
-     .control (say ("Mudar UI", "Change UI"), tip::FollowPreset);
+     .control ("Digiwaves", tip::Digiwaves);
     return t.t;
 }
 

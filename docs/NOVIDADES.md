@@ -1,5 +1,34 @@
 # Novidades
 
+## 1.5.7
+
+**Três skins**
+
+- **Clássica:** o ES3 de sempre, e cinco telas novas. RX1, RXM, RXP, RXE e RFM2 agora têm o desenho dos sintetizadores originais, refeito por código a partir de imagens
+  de referência.
+- **Escura:** as mesmas telas, para pouca luz.
+- **Moderna:** um painel novo para o ES3, em grafite, com botões pretos e valores em azul. Cada controle continua no mesmo lugar. As cinco telas da versão anterior
+  passaram para esta skin.
+- A escolha fica em *Avançado* e nas boas-vindas, e vale para todos os projetos ([detalhes](INTERFACE.md#skins)).
+
+**Escolher a UI**
+
+- **As UIs do RX1, RXM, RXP, RXE e RFM2 voltaram a *Avançado***, para você criar presets nelas. Cada uma é liberada quando você importa um preset daquele sintetizador,
+  recente ou antigo. Até lá, ela aparece com um cadeado.
+- **O preset guarda a UI** em que foi salvo, e o soundbank leva essa informação junto. O *Init* mantém a UI que está na tela e começa pelo som inicial dela.
+- Com uma UI escolhida por você, só aparece o botão *Voltar*. *Edição avançada* surge quando é o preset que traz a UI ([detalhes](PRESETS.md#escolher-a-ui)).
+
+**Router e Vector**
+
+- **Cliques como no ES2:** o campo acende enquanto está pressionado, ou enquanto o menu dele está aberto.
+- **Intensidade** com o desenho do ES2: um "+", um "-" e uma bolinha no zero, que zera a ligação. Com um *via*, o triângulo se divide em dois, um para cada limite.
+
+**Avançado**
+
+- A página foi reorganizada para receber as UIs. Tudo o que havia nela continua lá, menos o *Caráter do som*.
+- **O som clássico é o único.** Presets e projetos feitos com a opção *ES3 1.5.3* mantêm a frequência do corte e passam a ter o Drive e o brilho clássicos. Uma automação
+  do Cut gravada no programa de música até a 1.5.3 vai soar mais aberta.
+
 ## 1.5.6
 
 **Presets RX1, RXM, RXP, RXE e RFM2**

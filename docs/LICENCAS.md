@@ -68,8 +68,9 @@ Image-Line. Elas aparecem apenas para indicar compatibilidade ou referência.
 O ES3 funciona da mesma forma nos dois casos. As diferenças são:
 
 - **Público:** qualquer pessoa vê e copia o código, e cópias feitas não podem ser desfeitas. O download na página
-  *Releases* dispensa conta no GitHub, e o tempo de compilação no GitHub é gratuito. A aparência do ES3 lembra a do
-  ES2; o risco de a Apple questionar isso existe e é maior com o projeto público.
+  *Releases* dispensa conta no GitHub, e o tempo de compilação no GitHub é gratuito. Nas skins Clássica e Escura, a
+  aparência lembra a do ES2 e a de outros cinco sintetizadores da Apple, refeita por código; o risco de ela questionar isso
+  existe e é maior com o projeto público. A skin Moderna tem desenho próprio.
 - **Privado:** só quem tem acesso vê o código e baixa os arquivos. Se você entregar o programa a alguém, essa pessoa
   continua tendo direito ao código-fonte: basta enviar junto o ZIP do projeto.
 

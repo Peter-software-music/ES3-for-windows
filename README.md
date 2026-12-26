@@ -31,8 +31,8 @@ O que mudou em cada versão está em **[Novidades](docs/NOVIDADES.md)**.
 
 - 125 presets próprios, em duas pastas: uma mostra cada recurso, a outra traz sons para pop, eurodance e trance
 - **abre, converte e salva presets do ES2 (`.pst`)**, um a um, em pastas ou em ZIP
-- **abre também os de mais cinco sintetizadores do Logic**, que aqui se chamam RX1, RXM, RXP, RXE e RFM2. Cada um tem o seu painel, e a semelhança
-  é estimada entre 82% e 85% ([detalhes](docs/PRESETS.md#presets-rx1-rxm-rxp-rxe-e-rfm2))
+- **abre também os de mais cinco sintetizadores do Logic**, que aqui se chamam RX1, RXM, RXP, RXE e RFM2. Cada um tem o seu painel, que serve também para criar
+  presets novos, e a semelhança é estimada entre 82% e 85% ([detalhes](docs/PRESETS.md#presets-rx1-rxm-rxp-rxe-e-rfm2))
 - **importa as Digiwaves do ES2** que você tiver, e os `.pst` passam a usar a onda certa ([como](docs/DIGIWAVES.md))
 - troca até as ondas básicas dos osciladores pelas suas
 - presets e ondas, também os de fábrica, organizados pelo Explorador do Windows. Uma atualização não mexe na sua organização
@@ -41,11 +41,13 @@ O que mudou em cada versão está em **[Novidades](docs/NOVIDADES.md)**.
 **Tela**
 
 - nítida de 75% a 300%, toda desenhada por código
-- skin clássica ou escura, barra superior clássica ou moderna
+- skins clássica, escura e moderna, e barra superior clássica ou moderna
 - filtros que giram e osciladores que se fecham, como no original
 - desfazer e refazer, dicas ao parar o mouse e um manual completo, em português ou inglês
 - aviso quando há uma versão nova, também com o ES3 já aberto
 - página para **relatar um problema** pelo GitHub ([como](docs/INTERFACE.md#relatar-um-problema))
+
+![Skin moderna](docs/imagens/painel-moderno.png)
 
 ![Skin escura com a barra superior moderna](docs/imagens/painel-escuro.png)
 

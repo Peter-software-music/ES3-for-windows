@@ -3,7 +3,7 @@ cmake_minimum_required(VERSION 3.22)
 # Runtime do Visual C++ ligado estaticamente: o usuario nao precisa instalar o "Visual C++ Redistributable".
 set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded$<$<CONFIG:Debug>:Debug>" CACHE STRING "" FORCE)
 
-project(ES3 VERSION 1.5.6 DESCRIPTION "Sintetizador inspirado no ES2 classico" LANGUAGES C CXX)
+project(ES3 VERSION 1.5.7 DESCRIPTION "Sintetizador inspirado no ES2 classico" LANGUAGES C CXX)
 
 if(NOT CMAKE_BUILD_TYPE AND NOT CMAKE_CONFIGURATION_TYPES)
     set(CMAKE_BUILD_TYPE Release CACHE STRING "" FORCE)

@@ -13,6 +13,28 @@ struct Release { const char* version; std::vector<Change> changes; };
 const std::vector<Release>& releases()
 {
     static const std::vector<Release> list {
+        { "1.5.7", {
+            { "Três skins", "Three skins",
+              "Clássica: as telas como nos sintetizadores originais. Escura: as mesmas telas, para pouca luz. Moderna: telas com desenho próprio do ES3.",
+              "Classic: the screens as on the original synthesizers. Dark: the same screens, for low light. Modern: screens designed for ES3." },
+            { "Um ES3 moderno", "A modern ES3",
+              "Na skin Moderna, o painel é novo: grafite, botões pretos e valores em azul. Cada controle continua no mesmo lugar.",
+              "In the Modern skin the panel is new: graphite, black knobs and blue values. Every control stays in the same place." },
+            { "RX1, RXM, RXP, RXE e RFM2 clássicos", "Classic RX1, RXM, RXP, RXE and RFM2",
+              "Nas skins Clássica e Escura, cada um tem agora a tela do sintetizador original. As telas que você já conhecia estão na Moderna.",
+              "In the Classic and Dark skins, each one now has the screen of the original synthesizer. The screens you already knew are in Modern." },
+            { "Escolha a UI", "Choose the UI",
+              "Em Avançado, as UIs desses cinco também servem para criar os seus presets. Cada uma é liberada quando você importa um preset daquele sintetizador.",
+              "In Advanced, the UIs of those five can also be used to create your own presets. Each one is unlocked when you import a preset of that synthesizer." },
+            { "A UI vai com o preset", "The UI goes with the preset",
+              "Presets e soundbanks guardam a UI em que foram salvos. O Init mantém a que está na tela.",
+              "Presets and soundbanks store the UI they were saved with. Init keeps the one on the screen." },
+            { "Cliques do Router", "Router clicks",
+              "O campo clicado acende, como no ES2, e o controle de intensidade foi redesenhado.",
+              "The clicked field lights up, as in the ES2, and the depth slider was redrawn." },
+            { "Sai o Caráter do som", "No more Sound character",
+              "O som clássico é o único. O resto da página Avançado continua lá, em uma ordem nova.",
+              "The classic sound is the only one. The rest of the Advanced page is still there, in a new order." } } },
         { "1.5.6", {
             { "RX1, RXM, RXP, RXE e RFM2", "RX1, RXM, RXP, RXE and RFM2",
               "São os nomes, no ES3, de cinco sintetizadores clássicos do Logic. Os presets deles agora abrem: a versão anterior recusava os arquivos de versões antigas do Logic.",
