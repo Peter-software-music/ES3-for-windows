@@ -19,6 +19,7 @@ constexpr es3::Synth kFaces[] { es3::Synth::Es3, es3::Synth::Rx1, es3::Synth::Rx
 constexpr float kWavesRow = 238.0f, kVelocityRow = 281.0f, kLayersRow = 314.0f, kTransposeRow = 341.0f, kVoicesRow = 361.0f, kLoadRow = 381.0f;
 constexpr float kSkinRow = 91.0f, kFaceRow = 112.0f, kFollowRow = 131.0f, kBarRow = 151.0f, kLanguageRow = 172.0f, kSizeRow = 193.0f, kNoticesRow = 215.0f, kSpeedRow = 283.0f;
 const Rect kVoices { 122, kVoicesRow - 5.5f, 44, 11 }, kLoad { 122, kLoadRow - 5.5f, 44, 11 };
+constexpr float kPanicLeft = 212.0f;                       // os dois botoes ao lado delas; a taxa de amostragem cabe no meio
 
 // visores que alteram um parametro
 struct Field { int param; Rect area; };
@@ -43,6 +44,13 @@ void padlock (Graphics& g, Point c, Colour colour)
     juce::Path shackle;
     shackle.addCentredArc (c.x, c.y - 0.9f, 1.35f, 1.8f, 0.0f, -0.5f * juce::MathConstants<float>::pi, 0.5f * juce::MathConstants<float>::pi, true);
     g.strokePath (shackle, juce::PathStrokeType (0.9f));
+}
+
+// 44100 -> "44,1 kHz"
+String kiloHertz (int rate)
+{
+    auto s = String (rate * 0.001, 3).trimCharactersAtEnd ("0").trimCharactersAtEnd (".");
+    return (es3::english() ? s : s.replaceCharacter ('.', ',')) + " kHz";
 }
 
 void label (Graphics& g, const String& s, float x, float y, float room = 0.0f) { text (g, s, { x, y }, 6.4f, ink (0xff1b3039), Face::Ui, Align::Left, 0.0f, room); }
@@ -94,8 +102,8 @@ AdvancedPage::AdvancedPage (Services& s) : ParamControl (s, { 0, 0, kWidth, kHei
                              [this, q = qualities[i].first] { return services.processor.quality() == q; },
                              [this, q = qualities[i].first] { services.processor.setQuality (q); services.settings->change ([q] (V& v) { v.quality = q; }); }, {} });
     light (tip::HqOffline, { 34, 145 }, [] { return say ("Exportar a música sempre em HQ", "Always export the song in HQ"); }, &V::hqOffline);
-    button (tip::Panic, { 212, kVoicesRow - 7.5f, 120, 15 }, [] { return say ("Silenciar tudo", "All notes off"); }, [this] { services.processor.silence(); });
-    button (tip::Report, { 212, kLoadRow - 7.5f, 120, 15 }, [] { return say ("Relatar um problema…", "Report a problem…"); }, [this] { services.showReport(); });
+    button (tip::Panic, { kPanicLeft, kVoicesRow - 7.5f, 120, 15 }, [] { return say ("Silenciar tudo", "All notes off"); }, [this] { services.processor.silence(); });
+    button (tip::Report, { kPanicLeft, kLoadRow - 7.5f, 120, 15 }, [] { return say ("Relatar um problema…", "Report a problem…"); }, [this] { services.showReport(); });
 
     // as ondas basicas: sem as do ES2 neste computador tocam as do ES3, e a outra opcao espera por elas
     for (bool es2 : { false, true })
@@ -320,8 +328,8 @@ void AdvancedPage::drawBackdrop (Graphics& g)
                { 368, 438, 304, 0 }, 6.0f, 11.6f, ink (0xff3c5661));
 
     text (g, "ES3 " JucePlugin_VersionString, { 16, 484 }, 6.4f, ink (0xff1b3039), Face::UiBold, Align::Left);
-    paragraph (g, say ("Projeto independente, gratuito e sem vínculo com a Apple. ES2 e Logic são marcas da Apple Inc. Licença GNU AGPL versão 3. As ondas nativas, os presets e os desenhos são próprios do ES3.",
-                       "Independent, free project, not affiliated with Apple. ES2 and Logic are trademarks of Apple Inc. GNU AGPL version 3 licence. The native waves, presets and drawings are ES3's own."),
+    paragraph (g, say ("Projeto independente, gratuito e sem vínculo com a Apple. ES2 e Logic são marcas da Apple Inc. Licença GNU AGPL versão 3. As ondas nativas e os presets são do próprio ES3, e as telas são desenhadas por código.",
+                       "Independent, free project, not affiliated with Apple. ES2 and Logic are trademarks of Apple Inc. GNU AGPL version 3 licence. The native waves and presets are ES3's own, and the screens are drawn by code."),
                { 72, 478, 600, 0 }, 6.0f, 11.6f, ink (0xff3c5661));
 }
 
@@ -363,7 +371,7 @@ void AdvancedPage::drawOptions (Graphics& g)
     text (g, textOf (P::Aliasing), { 332, 163 }, 6.4f, ink (0xff10262f), Face::UiBold, Align::Right);
     for (const auto& f : kFields) text (g, textOf (f.param), f.area.getCentre(), 7.0f, col::lcdText(), Face::Lcd, Align::Centre, 0.0f, f.area.getWidth() - 3.0f);
     text (g, String (seen.voices), kVoices.getCentre(), 7.0f, col::lcdText(), Face::Lcd);
-    if (seen.rate > 0) label (g, String (seen.rate) + " Hz", kVoices.getRight() + 8.0f, kVoices.getCentreY());
+    if (seen.rate > 0) label (g, kiloHertz (seen.rate), kVoices.getRight() + 8.0f, kVoices.getCentreY(), kPanicLeft - kVoices.getRight() - 12.0f);
     text (g, String (seen.load) + "%", kLoad.getCentre(), 7.0f, col::lcdText(), Face::Lcd);
 
     // ---- o que a escolha das ondas esta fazendo

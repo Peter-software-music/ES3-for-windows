@@ -2454,6 +2454,37 @@ TEST_CASE ("Paineis: quando mudam e quando voltam", "[interface][paineis]")
     w.panel().keyDown = nullptr;
 }
 
+TEST_CASE ("Avancado: a taxa de amostragem cabe entre o visor de vozes e o botao ao lado, em qualquer taxa", "[interface]")
+{
+    using Skin = Settings::Skin; using Lang = Settings::LanguageChoice;
+    const WithSettings keep;
+    Window w;
+    w.panel().setAdvancedVisible (true);
+    float button = 0.0f;
+    for (const auto& o : w.panel().advancedPage().all()) if (o.tipKey == ui::tip::Panic) button = o.area.getX();
+    REQUIRE (button > 170.0f);
+    for (auto skin : { Skin::Classic, Skin::Modern })
+        for (auto language : { Lang::Portuguese, Lang::English })
+        {
+            keep.settings->change ([=] (Settings::Values& v) { v.skin = skin; v.language = language; });
+            auto at = [&] (double rate) { w.processor.setRateAndBufferSizeDetails (rate, 512); return w.picture (2.0f); };
+            const auto without = at (0.0);
+            for (double rate : { 11025.0, 22050.0, 44100.0, 48000.0, 88200.0, 176400.0, 192000.0 })
+            {
+                INFO (rate << " Hz, skin " << (int) skin << ", idioma " << (int) language);
+                const auto with = at (rate);
+                juce::Rectangle<int> changed;
+                for (int y = 0; y < with.getHeight(); ++y)
+                    for (int x = 0; x < with.getWidth(); ++x)
+                        if (with.getPixelAt (x, y) != without.getPixelAt (x, y)) changed = changed.isEmpty() ? juce::Rectangle<int> (x, y, 1, 1) : changed.getUnion ({ x, y, 1, 1 });
+                REQUIRE_FALSE (changed.isEmpty());
+                CHECK (changed.getX() > 2 * 168);                                   // o visor termina em 166
+                CHECK (changed.getRight() < 2 * (int) button - 3);
+                CHECK (changed.getHeight() < 24);                                   // uma linha so
+            }
+        }
+}
+
 TEST_CASE ("UI escolhida em Avancado: liberada por um preset do sintetizador, fica no Init e e gravada nos presets", "[interface][paineis][presets]")
 {
     using es3::Synth;

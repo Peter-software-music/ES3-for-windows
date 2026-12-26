@@ -325,7 +325,8 @@ HelpTopic presets()
             "The UIs of RX1, RXM, RXP, RXE and RFM2 can also be used to create your own presets. Each one is unlocked when you import presets of that synthesizer, recent or old: a single one is enough. Until then it shows a padlock.")
      .entry ("Trocar", "Changing", "Em Avançado > Aparência, avisos e mouse, a linha UI tem um botão para cada uma. Trocar de UI não muda o som.",
              "In Advanced > Appearance, notices and mouse, the UI row has a button for each one. Changing the UI does not change the sound.")
-     .entry ("Começar um som", "Starting a sound", "Init mantém a UI que está na tela e começa pelo som inicial dela.", "Init keeps the UI on the screen and starts from its initial sound.")
+     .entry ("Começar um som", "Starting a sound", "Init mantém a UI que está na tela e começa pelo som inicial dela. Use-o antes de criar um preset: em um som feito em outra UI, alguns controles podem não ter efeito.",
+             "Init keeps the UI on the screen and starts from its initial sound. Use it before creating a preset: with a sound made on another UI, some controls may have no effect.")
      .entry ("Salvar", "Saving", "Cada preset guarda a UI em que foi salvo, e um soundbank leva essa informação junto. Quem abrir o preset vê a mesma UI.",
              "Every preset stores the UI it was saved with, and a soundbank carries that along. Whoever opens the preset sees the same UI.")
      .entry ("Voltar", "Back", "Devolve o painel do ES3. Com a UI escolhida por você, é o único botão que aparece; Edição avançada surge quando é o preset que traz a UI.",

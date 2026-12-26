@@ -148,7 +148,8 @@ int main (int argc, char** argv)
     auto state = processor.uiState();
     state.scale = 1.0f;
     processor.setUiState (state);
-    processor.prepareToPlay (48000.0, 512);
+    processor.setPlayConfigDetails (0, 2, 44100.0, 512);
+    processor.prepareToPlay (44100.0, 512);
 
     bool ok = true;
     using Change = std::function<void (ui::Panel&)>;
